@@ -5,9 +5,11 @@ import { corDeIcone, useCores } from '@/tema';
 /**
  * As abas do nutricionista.
  *
- * Quatro, fixas: aqui não há chaves por pessoa. A ficha de cada paciente é
- * uma pilha dentro de `paciente/[id]`, fora da barra de abas — abrir um
- * paciente é entrar, e sair de lá é voltar.
+ * Quatro, fixas: aqui não há chaves por pessoa. A ficha de cada paciente
+ * NÃO mora aqui dentro: é uma pilha própria em `app/paciente/[id]`, que
+ * abre POR CIMA das abas. Dentro das abas ela não navegava — a aba oculta
+ * voltava para a lista no mesmo instante — e, pensando bem, por cima é o
+ * certo: abrir um paciente é entrar nele, não trocar de aba.
  */
 export default function LayoutDoNutricionista() {
   const cores = useCores();
@@ -58,7 +60,6 @@ export default function LayoutDoNutricionista() {
         }}
       />
       <Tabs.Screen name="novo-paciente" options={{ href: null }} />
-      <Tabs.Screen name="paciente" options={{ href: null }} />
     </Tabs>
   );
 }

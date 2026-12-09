@@ -64,7 +64,11 @@ export default function ProgressoDoPaciente() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Botao titulo="Ficha" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+        <Botao titulo="Ficha" variante="texto"
+          icone="chevron-back"
+          onPress={() => router.back()}
+          style={{ alignSelf: 'flex-start' }}
+        />
         <Txt tipo="titulo">Progresso</Txt>
 
         {erro ? <Aviso texto={erro} /> : null}

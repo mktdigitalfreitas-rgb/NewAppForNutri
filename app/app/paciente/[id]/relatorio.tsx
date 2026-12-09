@@ -47,7 +47,11 @@ export default function ResumoDeConsulta() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Botao titulo="Ficha" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+        <Botao titulo="Ficha" variante="texto"
+          icone="chevron-back"
+          onPress={() => router.back()}
+          style={{ alignSelf: 'flex-start' }}
+        />
         <View style={{ gap: 2 }}>
           <Txt tipo="titulo">Resumo de consulta</Txt>
           {dados ? (

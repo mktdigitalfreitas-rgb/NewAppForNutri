@@ -36,7 +36,10 @@ function Roteador() {
     // só queremos comparar texto, então lemos como lista de strings.
     const partes = segmentos as readonly string[];
     const grupo = partes[0];
-    const naEntrada = grupo === 'entrada' || grupo === undefined;
+    // `undefined` é a rota raiz, e ela NÃO conta como estar na entrada: a
+    // raiz é uma tela de abertura que não decide nada, e tratá-la como
+    // entrada deixava o app parado nela para sempre, sem nunca redirecionar.
+    const naEntrada = grupo === 'entrada';
 
     if (!token || !usuario) {
       if (!naEntrada) router.replace('/entrada/entrar');
@@ -51,7 +54,11 @@ function Roteador() {
     const destino = usuario.role === 'nutritionist' ? '/(nutricionista)' : '/(paciente)';
     const grupoCerto =
       usuario.role === 'nutritionist' ? '(nutricionista)' : '(paciente)';
-    if (grupo !== grupoCerto) router.replace(destino);
+    // A ficha de um paciente é uma pilha fora das abas, e pertence à área do
+    // nutricionista: sem esta exceção o roteador a devolveria para a lista no
+    // instante em que ela abrisse.
+    const naFichaDeAlguem = grupo === 'paciente' && usuario.role === 'nutritionist';
+    if (grupo !== grupoCerto && !naFichaDeAlguem) router.replace(destino);
   }, [carregando, token, usuario, segmentos, router]);
 
   if (carregando) return <Carregando texto="Abrindo…" />;
@@ -62,6 +69,7 @@ function Roteador() {
       <Stack.Screen name="entrada" />
       <Stack.Screen name="(paciente)" />
       <Stack.Screen name="(nutricionista)" />
+      <Stack.Screen name="paciente/[id]" />
     </Stack>
   );
 }

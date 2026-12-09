@@ -104,7 +104,11 @@ export default function DiarioDoPaciente() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Botao titulo="Ficha" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+        <Botao titulo="Ficha" variante="texto"
+          icone="chevron-back"
+          onPress={() => router.back()}
+          style={{ alignSelf: 'flex-start' }}
+        />
         <Txt tipo="titulo">Diário</Txt>
 
         {erro ? <Aviso texto={erro} /> : null}
@@ -140,7 +144,7 @@ export default function DiarioDoPaciente() {
             texto="Este paciente não registrou refeições no período. Talvez valha uma mensagem."
             acao={{
               titulo: 'Abrir a conversa',
-              onPress: () => router.push(`/(nutricionista)/paciente/${id}/conversa`),
+              onPress: () => router.push(`/paciente/${id}/conversa`),
             }}
           />
         ) : (

@@ -104,7 +104,11 @@ export default function Energia() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela>
-        <Botao titulo="Ficha" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+        <Botao titulo="Ficha" variante="texto"
+          icone="chevron-back"
+          onPress={() => router.back()}
+          style={{ alignSelf: 'flex-start' }}
+        />
         <Txt tipo="titulo">Gasto energético</Txt>
         <Txt tipo="legenda" cor="fraco">
           Deixe em branco o que já está na ficha. O que você digitar aqui vale só para este
@@ -114,7 +118,7 @@ export default function Energia() {
         {erro ? <Aviso texto={erro} /> : null}
 
         <Cartao style={{ gap: espaco.lg }}>
-          <Linha style={{ gap: espaco.sm }}>
+          <Linha style={{ gap: espaco.sm, alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}>
               <Campo rotulo="Peso (kg)" valor={peso} onChange={setPeso} keyboardType="decimal-pad" />
             </View>
@@ -127,7 +131,7 @@ export default function Energia() {
               />
             </View>
           </Linha>
-          <Linha style={{ gap: espaco.sm }}>
+          <Linha style={{ gap: espaco.sm, alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}>
               <Campo rotulo="Idade" valor={idade} onChange={setIdade} keyboardType="number-pad" />
             </View>

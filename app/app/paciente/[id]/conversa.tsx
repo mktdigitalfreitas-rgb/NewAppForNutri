@@ -75,7 +75,11 @@ export default function ConversaComPaciente() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Tela atualizando={atualizando} onAtualizar={recarregar}>
-          <Botao titulo="Ficha" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+          <Botao titulo="Ficha" variante="texto"
+          icone="chevron-back"
+          onPress={() => router.back()}
+          style={{ alignSelf: 'flex-start' }}
+        />
           <Txt tipo="titulo">Conversa</Txt>
           {erro ? <Aviso texto={erro} /> : null}
 

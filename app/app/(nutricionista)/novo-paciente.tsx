@@ -100,7 +100,7 @@ export default function NovoPaciente() {
 
           <Botao
             titulo="Abrir a ficha"
-            onPress={() => router.replace(`/(nutricionista)/paciente/${criado.patient.id}`)}
+            onPress={() => router.replace(`/paciente/${criado.patient.id}`)}
           />
           <Botao
             titulo="Voltar para a lista"

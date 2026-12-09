@@ -58,7 +58,7 @@ export default function Feed() {
             {itens.map((item) => (
               <Pressable
                 key={`${item.kind}-${item.refId}`}
-                onPress={() => router.push(`/(nutricionista)/paciente/${item.patientId}/diario`)}
+                onPress={() => router.push(`/paciente/${item.patientId}/diario`)}
                 accessibilityRole="button"
                 accessibilityLabel={`Abrir o diário de ${item.patientName}`}
               >

@@ -192,7 +192,7 @@ export default function Pacientes() {
             {lista.map((paciente) => (
               <Pressable
                 key={paciente.id}
-                onPress={() => router.push(`/(nutricionista)/paciente/${paciente.id}`)}
+                onPress={() => router.push(`/paciente/${paciente.id}`)}
                 accessibilityRole="button"
                 accessibilityLabel={`Abrir a ficha de ${paciente.name}`}
               >

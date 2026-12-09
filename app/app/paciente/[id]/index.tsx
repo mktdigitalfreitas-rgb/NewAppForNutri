@@ -191,7 +191,11 @@ export default function Ficha() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
         <Tela>
-          <Botao titulo="Voltar" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+          <Botao titulo="Voltar" variante="texto"
+          icone="chevron-back"
+          onPress={() => router.back()}
+          style={{ alignSelf: 'flex-start' }}
+        />
           <Aviso texto={erro ?? 'Paciente não encontrado.'} />
         </Tela>
       </SafeAreaView>
@@ -215,7 +219,11 @@ export default function Ficha() {
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         <Linha style={{ justifyContent: 'space-between' }}>
-          <Botao titulo="Pacientes" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+          <Botao titulo="Pacientes" variante="texto"
+          icone="chevron-back"
+          onPress={() => router.back()}
+          style={{ alignSelf: 'flex-start' }}
+        />
           {ficha.status === 'pending' ? (
             <Etiqueta texto="pediu para entrar" cor={cores.aviso} fundo={cores.avisoFraco} />
           ) : ficha.status === 'archived' ? (
@@ -270,7 +278,7 @@ export default function Ficha() {
           {atalhos.map((atalho) => (
             <Pressable
               key={atalho.destino}
-              onPress={() => router.push(`/(nutricionista)/paciente/${id}/${atalho.destino}`)}
+              onPress={() => router.push(`/paciente/${id}/${atalho.destino}`)}
               accessibilityRole="button"
             >
               <Cartao>

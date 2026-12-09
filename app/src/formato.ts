@@ -124,8 +124,21 @@ export function plural(quantidade: number, singular: string, pluralForma?: strin
   return `${quantidade} ${forma}`;
 }
 
+/**
+ * O primeiro nome, pulando o tratamento.
+ *
+ * Sem pular, "Dra. Ana Ribeiro" virava "Olá, Dra." na tela inicial do
+ * profissional — que é como ninguém é chamado.
+ */
+const TRATAMENTOS = new Set(['dr', 'dra', 'sr', 'sra', 'prof', 'profa']);
+
 export function primeiroNome(nome: string): string {
-  return nome.trim().split(/\s+/)[0] ?? nome;
+  const palavras = nome.trim().split(/\s+/).filter(Boolean);
+  const primeira = palavras[0];
+  if (primeira === undefined) return nome;
+  const semPonto = primeira.replace(/\.$/, '').toLowerCase();
+  if (TRATAMENTOS.has(semPonto) && palavras.length > 1) return palavras[1] ?? primeira;
+  return primeira;
 }
 
 export function iniciais(nome: string): string {
