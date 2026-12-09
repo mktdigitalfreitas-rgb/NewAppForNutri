@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import type { Db } from '../db/index.js';
-import { normalize, similarity } from '../lib/text.js';
+import { normalize, similarity, tokenize } from '../lib/text.js';
 import type { FoodRow, MealItem } from './types.js';
 
 export interface FoodInput {
@@ -97,10 +97,20 @@ export async function searchFoods(
   const normalized = normalize(query);
   if (normalized.length === 0) return [];
 
-  // Pré-filtro: linhas que contêm ALGUMA das palavras da consulta, no nome ou
-  // nos sinônimos. Se nada casar, cai para a base inteira — ela é pequena, e
-  // é melhor pontuar tudo do que devolver vazio por causa de uma palavra.
-  const words = normalized.split(' ').filter((word) => word.length >= 3);
+  /**
+   * Pré-filtro: linhas que contêm ALGUMA das palavras da consulta, no nome ou
+   * nos sinônimos. Se nada casar, cai para a base inteira — ela é pequena, e
+   * é melhor pontuar tudo do que devolver vazio por causa de uma palavra.
+   *
+   * As palavras vão SINGULARIZADAS, e isso não é detalhe: com o plural cru,
+   * "ovos fritos" procurava por "ovos" e "fritos", não achava
+   * "ovo galinha inteiro frito", e o único candidato que sobrava era o ovo
+   * COZIDO (que tem "ovos" entre os sinônimos). O resultado errado vinha em
+   * silêncio, porque o caminho de reserva só dispara quando o filtro não acha
+   * NADA. O singular é substring do plural ("ovo" ⊂ "ovos"), então procurar
+   * pelo singular acha as duas formas.
+   */
+  const words = tokenize(query).filter((word) => word.length >= 3);
   let candidates: FoodRow[] = [];
   if (words.length > 0) {
     candidates = await db.all<FoodRow>(
@@ -122,7 +132,11 @@ export async function searchFoods(
   });
 
   return scored
-    .filter((match) => match.score >= minScore)
+    // Score 0 é "nenhuma palavra em comum": nunca é resposta útil, e deixá-lo
+    // passar fazia a busca por "picanha" devolver o primeiro alimento em
+    // ordem alfabética. Um chamador que esquecesse de conferir o escore
+    // colaria nutrientes de abacate numa carne.
+    .filter((match) => match.score > 0 && match.score >= minScore)
     .sort((a, b) => b.score - a.score || a.food.name.localeCompare(b.food.name))
     .slice(0, limit);
 }
