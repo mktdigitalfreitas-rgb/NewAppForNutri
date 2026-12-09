@@ -1,0 +1,24 @@
+# Dependências e saídas de build
+node_modules/
+dist/
+.expo/
+web-build/
+
+# Segredos: nunca no git
+.env
+.env.*
+!.env.example
+
+# Banco local de desenvolvimento e fotos enviadas
+.banco-local/
+uploads/
+
+# Pacotes que mandei pelo chat
+*.tar.gz
+
+# Clone do próprio repositório, feito dentro do container
+newappfornutri/
+
+# Sistema
+.DS_Store
+*.log
