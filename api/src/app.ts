@@ -1,0 +1,144 @@
+import helmet from '@fastify/helmet';
+import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { ZodError } from 'zod';
+import './types.js';
+import { config } from './config.js';
+import { openDatabase, type Db } from './db/index.js';
+import { AppError } from './lib/errors.js';
+import { createPhotoStorage, type PhotoStorage } from './lib/photos.js';
+import { authRoutes } from './routes/auth.js';
+import { foodRoutes } from './routes/foods.js';
+import { patientRoutes } from './routes/me.js';
+import { nutritionistRoutes } from './routes/patients.js';
+import { photoRoutes } from './routes/photos.js';
+
+export interface BuildOptions {
+  /** Banco já aberto (os testes passam um PGlite em memória). */
+  db?: Db;
+  /** Destino das fotos (os testes passam o de memória). */
+  photos?: PhotoStorage;
+  databaseUrl?: string;
+  logger?: boolean;
+}
+
+export async function buildApp(options: BuildOptions = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger:
+      options.logger ??
+      (config.isTest ? false : { level: config.isProduction ? 'info' : 'debug' }),
+    // A foto chega em base64 no corpo do JSON, e base64 infla ~33%.
+    bodyLimit: 12 * 1024 * 1024,
+    trustProxy: config.isProduction,
+  });
+
+  const db = options.db ?? (await openDatabase(options.databaseUrl));
+  app.decorate('db', db);
+  app.decorate('photos', options.photos ?? createPhotoStorage());
+  app.addHook('onClose', async () => {
+    // Só fechamos o que nós abrimos: quem passou o banco cuida de fechá-lo.
+    if (!options.db) await db.close();
+  });
+
+  await app.register(helmet, {
+    contentSecurityPolicy: false, // API JSON, não serve HTML
+    crossOriginResourcePolicy: { policy: 'same-site' },
+  });
+
+  await app.register(jwt, {
+    secret: config.jwt.secret,
+    sign: { expiresIn: config.jwt.expiresIn },
+  });
+
+  await app.register(rateLimit, {
+    global: true,
+    max: config.isTest ? 100_000 : 300,
+    timeWindow: '1 minute',
+    // Por usuário logado quando houver token; por IP caso contrário. Sem
+    // isso, um consultório atrás de um único IP compartilharia a cota.
+    keyGenerator: (request) => {
+      const header = request.headers.authorization;
+      return header ? `tok:${header.slice(-24)}` : `ip:${request.ip}`;
+    },
+    errorResponseBuilder: () => ({
+      error: 'too_many_requests',
+      message: 'Muitas requisições em pouco tempo. Tente de novo em instantes.',
+    }),
+  });
+
+  // CORS mínimo: o app no celular não precisa, mas facilita testar no navegador.
+  if (config.corsOrigin) {
+    app.addHook('onSend', async (_request, reply) => {
+      reply.header('Access-Control-Allow-Origin', config.corsOrigin);
+      reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      reply.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    });
+  }
+
+  /**
+   * Tradutor de erros.
+   *
+   * O app SEMPRE recebe `{ error, message }` com a mensagem em português e
+   * sem jargão. O que é detalhe interno fica no log do servidor — uma
+   * mensagem de erro do Postgres na tela do paciente não ajuda ninguém e
+   * conta a estranhos como o sistema é feito por dentro.
+   */
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ZodError) {
+      const first = error.issues[0];
+      return reply.code(400).send({
+        error: 'validation_error',
+        message: first?.message ?? 'Confira os dados enviados.',
+        field: first?.path.join('.') ?? null,
+      });
+    }
+    if (error instanceof AppError) {
+      return reply.code(error.statusCode).send({ error: error.code, message: error.message });
+    }
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status === 429) {
+      return reply.code(429).send({
+        error: 'too_many_requests',
+        message: 'Muitas requisições em pouco tempo. Tente de novo em instantes.',
+      });
+    }
+    if (status === 413) {
+      return reply.code(413).send({
+        error: 'payload_too_large',
+        message: 'O envio é muito grande. Tente uma foto menor.',
+      });
+    }
+    if (status === 400) {
+      return reply.code(400).send({
+        error: 'bad_request',
+        message: 'Não entendi o pedido. Confira os dados enviados.',
+      });
+    }
+
+    request.log.error({ err: error }, 'erro não tratado');
+    return reply.code(500).send({
+      error: 'internal_error',
+      message: 'Algo deu errado do nosso lado. Tente novamente em instantes.',
+    });
+  });
+
+  app.setNotFoundHandler((_request, reply) =>
+    reply.code(404).send({ error: 'not_found', message: 'Endereço não encontrado.' }),
+  );
+
+  app.get('/health', async () => ({
+    ok: true,
+    env: config.env,
+    aiEnabled: config.analysis.apiKey.length > 0,
+    photos: app.photos.kind,
+  }));
+
+  await app.register(authRoutes);
+  await app.register(patientRoutes);
+  await app.register(nutritionistRoutes);
+  await app.register(photoRoutes);
+  await app.register(foodRoutes);
+
+  return app;
+}

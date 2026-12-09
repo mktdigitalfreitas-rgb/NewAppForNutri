@@ -1,0 +1,704 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { analyzeMealPhoto } from '../analysis/index.js';
+import { hasQuotaLeft, recordFeedback, registerAnalysis } from '../data/analysis.js';
+import { adherenceForRange, currentStreak, weekSummary } from '../data/adherence.js';
+import { findFoodById, nutrientsFor } from '../data/foods.js';
+import {
+  commentsForMeals,
+  createMealComment,
+  createMealLog,
+  dayTotals,
+  deleteMealLog,
+  findMealLog,
+  lastWeight,
+  listMeasurements,
+  listMealLogs,
+  listWeights,
+  updateMealLog,
+  upsertMeasurement,
+  upsertWeight,
+} from '../data/logs.js';
+import { countUnread, createMessage, listMessages, markMessagesRead } from '../data/messages.js';
+import { getSettings } from '../data/patients.js';
+import {
+  listDietMeals,
+  listMealChecks,
+  listRoutineChecks,
+  listRoutineTasks,
+  mealsForWeekday,
+  setMealCheck,
+  upsertRoutineCheck,
+} from '../data/plan.js';
+import type { MealItem } from '../data/types.js';
+import { config } from '../config.js';
+import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
+import { badRequest, forbidden, notFound, tooManyRequests } from '../lib/errors.js';
+import { deletePhoto, isAcceptedMediaType, readPhotoAsBase64, savePhoto } from '../lib/photos.js';
+import { currentPatient, requirePatient } from './guards.js';
+import { commentPublic, mealPublic, patientForSelf, settingsPublic } from './presenters.js';
+
+const isoDate = z
+  .string()
+  .refine(isIsoDate, 'Informe a data no formato AAAA-MM-DD.');
+
+const itemSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  grams: z.coerce.number().positive().max(5000),
+  kcal: z.coerce.number().min(0).max(10_000),
+  protein_g: z.coerce.number().min(0).max(1000),
+  carb_g: z.coerce.number().min(0).max(1000),
+  fat_g: z.coerce.number().min(0).max(1000),
+  fiber_g: z.coerce.number().min(0).max(1000).nullable().optional(),
+  source: z.enum(['taco', 'tbca', 'ia', 'manual']),
+  food_id: z.coerce.number().int().positive().nullable().optional(),
+  confidence: z.enum(['high', 'medium', 'low']).nullable().optional(),
+});
+
+/**
+ * Rotas do PACIENTE.
+ *
+ * Três regras valem em todas elas:
+ *
+ *  1. O paciente só alcança os próprios dados. Isso não é verificado rota por
+ *     rota: `currentPatient` resolve a ficha pelo id do token, e nenhuma
+ *     destas rotas aceita um id de paciente vindo do cliente.
+ *  2. As chaves por paciente são aplicadas AQUI, no servidor. Com
+ *     `show_calories` desligada, nenhum número de caloria sai na resposta;
+ *     com `diary_enabled` desligado, as rotas do diário recusam.
+ *  3. A data é SEMPRE informada pelo app, porque o dia é o do aparelho do
+ *     paciente. O servidor só usa `todayUtc()` como último recurso.
+ */
+export async function patientRoutes(app: FastifyInstance): Promise<void> {
+  const me = async (request: Parameters<typeof currentPatient>[0]) =>
+    currentPatient(request, app.db);
+
+  /** Recusa quando a chave correspondente está desligada. */
+  const requireFeature = async (
+    patientId: number,
+    feature: 'diary_enabled' | 'messages_enabled' | 'measurements_enabled',
+    message: string,
+  ): Promise<void> => {
+    const settings = await getSettings(app.db, patientId);
+    if (settings[feature] !== 1) throw forbidden(message);
+  };
+
+  app.get('/me', { preHandler: requirePatient }, async (request) => {
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    return { patient: patientForSelf(patient, settings) };
+  });
+
+  /**
+   * A tela "Hoje": o plano do dia, o que já foi cumprido, a rotina e o
+   * resumo. É a tela mais aberta do app, então é uma rota só.
+   */
+  app.get('/me/today', { preHandler: requirePatient }, async (request) => {
+    const query = z.object({ date: isoDate.default(todayUtc()) }).parse(request.query);
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+
+    const [plan, checks, meals, tasks, routineChecks, totals, weight, streak, week] =
+      await Promise.all([
+        listDietMeals(app.db, patient.id),
+        listMealChecks(app.db, patient.id, query.date),
+        listMealLogs(app.db, patient.id, query.date, query.date),
+        listRoutineTasks(app.db, patient.id),
+        listRoutineChecks(app.db, patient.id, query.date),
+        dayTotals(app.db, patient.id, query.date),
+        lastWeight(app.db, patient.id),
+        currentStreak(app.db, patient.id, query.date),
+        weekSummary(app.db, patient.id, query.date, patient.kcal_goal),
+      ]);
+
+    const checkedSet = new Set(checks);
+    const loggedPlanMeals = new Set(
+      meals.map((meal) => meal.diet_meal_id).filter((id): id is number => id !== null),
+    );
+    const comments = await commentsForMeals(app.db, meals.map((meal) => meal.id));
+
+    const response: Record<string, unknown> = {
+      date: query.date,
+      settings: settingsPublic(settings),
+      plan: mealsForWeekday(plan, weekdayOf(query.date)).map((meal) => ({
+        id: meal.id,
+        name: meal.name,
+        time: meal.time,
+        description: meal.description,
+        substitutions: meal.substitutions,
+        // A kcal planejada da refeição também respeita a chave.
+        kcal: settings.show_calories === 1 ? meal.kcal : null,
+        done: checkedSet.has(meal.id) || loggedPlanMeals.has(meal.id),
+      })),
+      meals: meals.map((meal) =>
+        mealPublic(meal, {
+          showNutrients: settings.show_calories === 1,
+          comments: comments.get(meal.id),
+        }),
+      ),
+      routine: tasks.map((task) => {
+        const check = routineChecks.find((row) => row.task_id === task.id);
+        return {
+          id: task.id,
+          kind: task.kind,
+          label: task.label,
+          target: task.target,
+          unit: task.unit,
+          done: check?.done === 1,
+          value: check?.value ?? null,
+        };
+      }),
+      streak,
+      adherence: { state: week.state, rate: week.rate },
+    };
+
+    if (settings.show_calories === 1) {
+      response.totals = totals;
+      response.goals = {
+        kcal: patient.kcal_goal,
+        proteinG: patient.protein_goal_g,
+        carbG: patient.carb_goal_g,
+        fatG: patient.fat_goal_g,
+      };
+    }
+    if (settings.show_weight === 1) {
+      response.lastWeight = weight
+        ? { weightKg: weight.weight_kg, date: weight.date }
+        : null;
+      response.targetWeightKg = patient.target_weight_kg;
+    }
+    return response;
+  });
+
+  /** O plano completo, para a aba "Meu plano". */
+  app.get('/me/plan', { preHandler: requirePatient }, async (request) => {
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    const [plan, tasks] = await Promise.all([
+      listDietMeals(app.db, patient.id),
+      listRoutineTasks(app.db, patient.id),
+    ]);
+    return {
+      meals: plan.map((meal) => ({
+        id: meal.id,
+        name: meal.name,
+        time: meal.time,
+        description: meal.description,
+        substitutions: meal.substitutions,
+        weekday: meal.weekday,
+        kcal: settings.show_calories === 1 ? meal.kcal : null,
+      })),
+      routine: tasks,
+    };
+  });
+
+  /** "Fiz ✓" — o caminho mais curto do app. */
+  app.post('/me/meal-check', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({
+        dietMealId: z.coerce.number().int().positive(),
+        date: isoDate.default(todayUtc()),
+        done: z.boolean().default(true),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    const plan = await listDietMeals(app.db, patient.id);
+    // A refeição tem de ser do plano DESTE paciente.
+    if (!plan.some((meal) => meal.id === body.dietMealId)) {
+      throw notFound('Refeição do plano não encontrada.');
+    }
+
+    await setMealCheck(app.db, {
+      patientId: patient.id,
+      dietMealId: body.dietMealId,
+      date: body.date,
+      done: body.done,
+    });
+    return { ok: true, done: body.done };
+  });
+
+  app.post('/me/routine-check', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({
+        taskId: z.coerce.number().int().positive(),
+        date: isoDate.default(todayUtc()),
+        done: z.boolean().default(true),
+        value: z.coerce.number().min(0).max(100_000).nullable().optional(),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    const tasks = await listRoutineTasks(app.db, patient.id);
+    if (!tasks.some((task) => task.id === body.taskId)) {
+      throw notFound('Tarefa da rotina não encontrada.');
+    }
+
+    await upsertRoutineCheck(app.db, {
+      patientId: patient.id,
+      taskId: body.taskId,
+      date: body.date,
+      done: body.done,
+      value: body.value ?? null,
+    });
+    return { ok: true };
+  });
+
+  // -------------------------------------------------------------------------
+  // Diário
+
+  /** Registro manual, com ou sem itens da base. */
+  app.post('/me/meals', { preHandler: requirePatient }, async (request, reply) => {
+    const body = z
+      .object({
+        date: isoDate.default(todayUtc()),
+        time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+        dietMealId: z.coerce.number().int().positive().nullable().optional(),
+        mealSlot: z.string().trim().max(40).nullable().optional(),
+        title: z.string().trim().min(1, 'Dê um nome à refeição.').max(120),
+        description: z.string().trim().max(2000).nullable().optional(),
+        items: z.array(itemSchema).max(30).default([]),
+        /** Alternativa: itens por id da base, que o servidor converte. */
+        fromBase: z
+          .array(z.object({ foodId: z.coerce.number().int().positive(), grams: z.coerce.number().positive().max(5000) }))
+          .max(30)
+          .optional(),
+        photoFile: z.string().max(80).nullable().optional(),
+        origin: z.enum(['manual', 'photo_ai', 'text_ai']).default('manual'),
+        hungerBefore: z.coerce.number().int().min(1).max(5).nullable().optional(),
+        hungerAfter: z.coerce.number().int().min(1).max(5).nullable().optional(),
+        mood: z.string().trim().max(40).nullable().optional(),
+        place: z.string().trim().max(80).nullable().optional(),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    await requireFeature(patient.id, 'diary_enabled', 'O diário está desativado na sua conta.');
+    const settings = await getSettings(app.db, patient.id);
+
+    const items: MealItem[] = [...body.items];
+    for (const entry of body.fromBase ?? []) {
+      const food = await findFoodById(app.db, entry.foodId);
+      if (!food) throw badRequest('Um dos alimentos escolhidos não está na base.');
+      items.push({ name: food.name, source: food.source, ...nutrientsFor(food, entry.grams) });
+    }
+
+    // Fome e humor só são aceitos quando a chave está ligada: é a pergunta
+    // mais invasiva do app, e quem decide é o profissional.
+    const hungerAllowed = settings.hunger_mood_enabled === 1;
+
+    const meal = await createMealLog(app.db, {
+      patientId: patient.id,
+      date: body.date,
+      time: body.time ?? null,
+      dietMealId: body.dietMealId ?? null,
+      mealSlot: body.mealSlot ?? null,
+      title: body.title,
+      description: body.description ?? null,
+      items,
+      photoFile: body.photoFile ?? null,
+      origin: body.origin,
+      hungerBefore: hungerAllowed ? body.hungerBefore ?? null : null,
+      hungerAfter: hungerAllowed ? body.hungerAfter ?? null : null,
+      mood: hungerAllowed ? body.mood ?? null : null,
+      place: body.place ?? null,
+    });
+
+    return reply
+      .code(201)
+      .send({ meal: mealPublic(meal, { showNutrients: settings.show_calories === 1 }) });
+  });
+
+  app.patch('/me/meals/:id', { preHandler: requirePatient }, async (request) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).parse(request.params);
+    const body = z
+      .object({
+        title: z.string().trim().min(1).max(120).optional(),
+        description: z.string().trim().max(2000).nullable().optional(),
+        items: z.array(itemSchema).max(30).optional(),
+        time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+        dietMealId: z.coerce.number().int().positive().nullable().optional(),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    const existing = await findMealLog(app.db, params.id);
+    if (!existing || existing.patient_id !== patient.id) {
+      throw notFound('Refeição não encontrada.');
+    }
+
+    const updated = await updateMealLog(app.db, params.id, body);
+    const settings = await getSettings(app.db, patient.id);
+    return { meal: mealPublic(updated!, { showNutrients: settings.show_calories === 1 }) };
+  });
+
+  app.delete('/me/meals/:id', { preHandler: requirePatient }, async (request) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).parse(request.params);
+    const patient = await me(request);
+    const existing = await findMealLog(app.db, params.id);
+    if (!existing || existing.patient_id !== patient.id) {
+      throw notFound('Refeição não encontrada.');
+    }
+    await deletePhoto(app.photos, existing.photo_file);
+    await deleteMealLog(app.db, params.id);
+    return { ok: true };
+  });
+
+  /** Diário por período. */
+  app.get('/me/diary', { preHandler: requirePatient }, async (request) => {
+    const query = z
+      .object({ from: isoDate.optional(), to: isoDate.default(todayUtc()), days: z.coerce.number().int().min(1).max(120).default(14) })
+      .parse(request.query);
+
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    const from = query.from ?? addDays(query.to, -(query.days - 1));
+
+    const meals = await listMealLogs(app.db, patient.id, from, query.to);
+    const comments = await commentsForMeals(app.db, meals.map((meal) => meal.id));
+    const days = await adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal);
+
+    return {
+      from,
+      to: query.to,
+      meals: meals.map((meal) =>
+        mealPublic(meal, {
+          showNutrients: settings.show_calories === 1,
+          comments: comments.get(meal.id),
+        }),
+      ),
+      // Sem calorias, o calendário mostra o estado sem os números.
+      days: days.map((day) =>
+        settings.show_calories === 1
+          ? day
+          : { date: day.date, state: day.state, plannedMeals: day.plannedMeals, doneMeals: day.doneMeals, hasAnyRecord: day.hasAnyRecord },
+      ),
+    };
+  });
+
+  /** O paciente comentando a própria refeição (uma observação para o nutri). */
+  app.post('/me/meals/:id/comments', { preHandler: requirePatient }, async (request, reply) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).parse(request.params);
+    const body = z
+      .object({
+        body: z.string().trim().min(1).max(1000).nullable().optional(),
+        emoji: z.string().trim().max(8).nullable().optional(),
+      })
+      .refine((value) => value.body || value.emoji, 'Escreva algo ou escolha um emoji.')
+      .parse(request.body);
+
+    const patient = await me(request);
+    const meal = await findMealLog(app.db, params.id);
+    if (!meal || meal.patient_id !== patient.id) throw notFound('Refeição não encontrada.');
+
+    const comment = await createMealComment(app.db, {
+      mealLogId: params.id,
+      authorUserId: patient.user_id,
+      authorRole: 'patient',
+      body: body.body ?? null,
+      emoji: body.emoji ?? null,
+    });
+    return reply.code(201).send({ comment: commentPublic(comment) });
+  });
+
+  // -------------------------------------------------------------------------
+  // Análise de foto
+
+  /**
+   * Analisa a foto e devolve a REVISÃO — nada é salvo ainda.
+   *
+   * O paciente confere e corrige antes de gravar, porque uma estimativa de
+   * gramas errada que entra no histórico sem ninguém olhar contamina tudo o
+   * que o nutricionista vai ler depois.
+   */
+  app.post('/me/analyze-photo', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({
+        imageBase64: z.string().min(1).optional(),
+        mediaType: z.string().default('image/jpeg'),
+        /** Para reanalisar a foto já enviada, respondendo às perguntas. */
+        photoFile: z.string().max(80).optional(),
+        answers: z.string().trim().max(500).optional(),
+      })
+      .refine((value) => value.imageBase64 || value.photoFile, 'Envie a foto.')
+      .parse(request.body);
+
+    const patient = await me(request);
+    await requireFeature(patient.id, 'diary_enabled', 'O diário está desativado na sua conta.');
+
+    const today = todayUtc();
+    if (!(await hasQuotaLeft(app.db, patient.user_id, today))) {
+      throw tooManyRequests(
+        `Você já analisou ${config.analysis.dailyLimit} fotos hoje. ` +
+          'Registre pelo texto ou tente amanhã.',
+      );
+    }
+
+    let photoFile: string;
+    let imageBase64: string;
+    let mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
+
+    if (body.imageBase64) {
+      if (!isAcceptedMediaType(body.mediaType)) {
+        throw badRequest('Formato de imagem não aceito. Envie JPEG, PNG ou WebP.');
+      }
+      mediaType = body.mediaType;
+      // Reaproveita o arquivo quando é uma reanálise da mesma foto.
+      photoFile =
+        body.photoFile ?? (await savePhoto(app.photos, body.imageBase64, body.mediaType)).file;
+      imageBase64 = body.imageBase64;
+    } else {
+      // Só o nome do arquivo: releia a foto guardada em vez de pedir de novo.
+      const stored = await readPhotoAsBase64(app.photos, body.photoFile!);
+      if (!stored) {
+        throw badRequest('Não encontramos a foto desta análise. Tire a foto novamente.');
+      }
+      photoFile = body.photoFile!;
+      imageBase64 = stored.imageBase64;
+      mediaType = stored.mediaType as typeof mediaType;
+    }
+
+    const result = await analyzeMealPhoto(app.db, {
+      imageBase64,
+      mediaType,
+      extraContext: body.answers,
+    });
+    await registerAnalysis(app.db, patient.user_id, today);
+    const settings = await getSettings(app.db, patient.id);
+
+    return {
+      photoFile,
+      simulated: result.simulated,
+      questions: result.questions,
+      notes: result.notes,
+      unmatchedCount: result.unmatchedCount,
+      // Mesmo na revisão, sem a chave de calorias não mostramos números.
+      items:
+        settings.show_calories === 1
+          ? result.items
+          : result.items.map((item) => ({ name: item.name, grams: item.grams, source: item.source })),
+    };
+  });
+
+  /**
+   * Confirma a análise: grava a refeição e guarda a correção.
+   *
+   * O par estimado/corrigido é o que permite medir o erro da IA com dados
+   * reais do consultório (npm run eval). A imagem não entra nisso.
+   */
+  app.post('/me/meals/from-analysis', { preHandler: requirePatient }, async (request, reply) => {
+    const body = z
+      .object({
+        date: isoDate.default(todayUtc()),
+        time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+        dietMealId: z.coerce.number().int().positive().nullable().optional(),
+        title: z.string().trim().min(1).max(120),
+        description: z.string().trim().max(2000).nullable().optional(),
+        photoFile: z.string().max(80).nullable().optional(),
+        estimatedItems: z.array(itemSchema).max(30),
+        items: z.array(itemSchema).max(30),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    await requireFeature(patient.id, 'diary_enabled', 'O diário está desativado na sua conta.');
+
+    const meal = await createMealLog(app.db, {
+      patientId: patient.id,
+      date: body.date,
+      time: body.time ?? null,
+      dietMealId: body.dietMealId ?? null,
+      title: body.title,
+      description: body.description ?? null,
+      items: body.items,
+      photoFile: body.photoFile ?? null,
+      origin: 'photo_ai',
+    });
+
+    // Só guardamos a correção quando ela existe de fato.
+    if (JSON.stringify(body.estimatedItems) !== JSON.stringify(body.items)) {
+      await recordFeedback(app.db, {
+        patientId: patient.id,
+        mealLogId: meal.id,
+        estimated: body.estimatedItems,
+        corrected: body.items,
+        correctedByRole: 'patient',
+      });
+    }
+
+    const settings = await getSettings(app.db, patient.id);
+    return reply
+      .code(201)
+      .send({ meal: mealPublic(meal, { showNutrients: settings.show_calories === 1 }) });
+  });
+
+  // -------------------------------------------------------------------------
+  // Peso, medidas e progresso
+
+  app.post('/me/weight', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({
+        date: isoDate.default(todayUtc()),
+        weightKg: z.coerce.number().min(20, 'Confira o peso.').max(400, 'Confira o peso.'),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    // Com a chave de peso desligada, o paciente não registra nem vê peso —
+    // é o caso de quem não deve se pesar durante o acompanhamento.
+    if (settings.show_weight !== 1) {
+      throw forbidden('O registro de peso está desativado na sua conta.');
+    }
+
+    const row = await upsertWeight(app.db, {
+      patientId: patient.id,
+      date: body.date,
+      weightKg: body.weightKg,
+    });
+    return { weight: { date: row.date, weightKg: row.weight_kg } };
+  });
+
+  app.post('/me/measurements', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({
+        date: isoDate.default(todayUtc()),
+        waistCm: z.coerce.number().min(20).max(300).nullable().optional(),
+        hipCm: z.coerce.number().min(20).max(300).nullable().optional(),
+        armCm: z.coerce.number().min(10).max(150).nullable().optional(),
+        thighCm: z.coerce.number().min(10).max(200).nullable().optional(),
+        chestCm: z.coerce.number().min(30).max(300).nullable().optional(),
+        bodyFatPct: z.coerce.number().min(2).max(70).nullable().optional(),
+        notes: z.string().trim().max(500).nullable().optional(),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    await requireFeature(
+      patient.id,
+      'measurements_enabled',
+      'O registro de medidas está desativado na sua conta.',
+    );
+    const row = await upsertMeasurement(app.db, { patientId: patient.id, ...body });
+    return { measurement: row };
+  });
+
+  app.get('/me/progress', { preHandler: requirePatient }, async (request) => {
+    const query = z
+      .object({ days: z.coerce.number().int().min(7).max(365).default(30), to: isoDate.default(todayUtc()) })
+      .parse(request.query);
+
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    const from = addDays(query.to, -(query.days - 1));
+
+    const response: Record<string, unknown> = {
+      from,
+      to: query.to,
+      adherence: await adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal),
+    };
+    if (settings.show_weight === 1) {
+      response.weights = (await listWeights(app.db, patient.id, from, query.to)).map((row) => ({
+        date: row.date,
+        weightKg: row.weight_kg,
+      }));
+      response.targetWeightKg = patient.target_weight_kg;
+    }
+    if (settings.measurements_enabled === 1) {
+      response.measurements = await listMeasurements(app.db, patient.id);
+    }
+    return response;
+  });
+
+  // -------------------------------------------------------------------------
+  // Mensagens
+
+  app.get('/me/messages', { preHandler: requirePatient }, async (request) => {
+    const patient = await me(request);
+    await requireFeature(
+      patient.id,
+      'messages_enabled',
+      'As mensagens estão desativadas na sua conta.',
+    );
+    const messages = await listMessages(app.db, patient.id);
+    await markMessagesRead(app.db, patient.id, 'patient');
+    return {
+      messages: messages.map((message) => ({
+        id: message.id,
+        senderRole: message.sender_role,
+        body: message.body,
+        automatic: message.automatic === 1,
+        createdAt: message.created_at,
+      })),
+    };
+  });
+
+  app.post('/me/messages', { preHandler: requirePatient }, async (request, reply) => {
+    const body = z
+      .object({ body: z.string().trim().min(1, 'Escreva a mensagem.').max(2000) })
+      .parse(request.body);
+
+    const patient = await me(request);
+    await requireFeature(
+      patient.id,
+      'messages_enabled',
+      'As mensagens estão desativadas na sua conta.',
+    );
+    const message = await createMessage(app.db, {
+      patientId: patient.id,
+      senderRole: 'patient',
+      senderUserId: patient.user_id,
+      body: body.body,
+    });
+    return reply.code(201).send({
+      message: { id: message.id, body: message.body, createdAt: message.created_at },
+    });
+  });
+
+  app.get('/me/unread', { preHandler: requirePatient }, async (request) => {
+    const patient = await me(request);
+    return { unread: await countUnread(app.db, patient.id, 'patient') };
+  });
+
+  // -------------------------------------------------------------------------
+  // Notificações
+
+  /** Guarda o token do aparelho, para o push remoto quando ele existir. */
+  app.post('/me/push-token', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({
+        token: z.string().trim().min(10).max(300),
+        platform: z.enum(['ios', 'android']).nullable().optional(),
+      })
+      .parse(request.body);
+
+    await app.db.run(
+      `INSERT INTO push_tokens (user_id, token, platform) VALUES (@userId, @token, @platform)
+       ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, platform = excluded.platform`,
+      { userId: request.auth.sub, token: body.token, platform: body.platform ?? null },
+    );
+    return { ok: true };
+  });
+
+  /**
+   * Os horários para o app agendar os lembretes LOCALMENTE.
+   *
+   * Lembrete local, não push: funciona sem servidor, sem custo e sem o
+   * aparelho precisar de internet na hora. O servidor só diz quais são os
+   * horários do plano.
+   */
+  app.get('/me/reminders', { preHandler: requirePatient }, async (request) => {
+    const patient = await me(request);
+    const plan = await listDietMeals(app.db, patient.id);
+    return {
+      meals: plan
+        .filter((meal) => meal.time !== null)
+        .map((meal) => ({
+          id: meal.id,
+          name: meal.name,
+          time: meal.time,
+          weekday: meal.weekday,
+        })),
+    };
+  });
+}

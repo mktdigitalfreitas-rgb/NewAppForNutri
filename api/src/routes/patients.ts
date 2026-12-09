@@ -1,0 +1,762 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { countFeedback, listFeedback } from '../data/analysis.js';
+import {
+  adherenceForRange,
+  lastActivityDate,
+  summarize,
+  weekSummary,
+} from '../data/adherence.js';
+import { activityFeed } from '../data/feed.js';
+import {
+  commentsForMeals,
+  createMealComment,
+  dayTotals,
+  findMealLog,
+  lastWeight,
+  listMealLogs,
+  listMeasurements,
+  listWeights,
+} from '../data/logs.js';
+import {
+  createMessage,
+  countUnread,
+  ensureQuickReplies,
+  listMessages,
+  markMessagesRead,
+  replaceQuickReplies,
+} from '../data/messages.js';
+import {
+  createPatient,
+  deletePatient,
+  ensureInviteCode,
+  findPatientById,
+  getSettings,
+  listPatientsOf,
+  rotateInviteCode,
+  updatePatient,
+  updateSettings,
+} from '../data/patients.js';
+import {
+  listDietMeals,
+  listRoutineTasks,
+  replaceDietPlan,
+  replaceRoutine,
+} from '../data/plan.js';
+import { parseItems, type PatientWithUser } from '../data/types.js';
+import { createUser, findUserByEmail, updateUserProfile } from '../data/users.js';
+import { config } from '../config.js';
+import { addDays, ageFromBirthDate, isIsoDate, todayUtc } from '../lib/dates.js';
+import { ACTIVITY_LABELS, estimateEnergy, fatFreeMass } from '../lib/energy.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { generateTempPassword, hashPassword } from '../lib/password.js';
+import { canAccessPatient, requireNutritionist } from './guards.js';
+import { commentPublic, mealPublic, patientForNutritionist, settingsPublic } from './presenters.js';
+
+const isoDate = z.string().refine(isIsoDate, 'Informe a data no formato AAAA-MM-DD.');
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+
+const sexSchema = z.enum(['female', 'male']);
+const activitySchema = z.enum(['sedentary', 'light', 'moderate', 'active', 'very_active']);
+
+/** Campos da ficha que o nutricionista edita. Nulo apaga; ausente não mexe. */
+const fichaSchema = z.object({
+  status: z.enum(['active', 'pending', 'archived']).optional(),
+  birthDate: isoDate.nullable().optional(),
+  heightCm: z.coerce.number().min(100).max(250).nullable().optional(),
+  startWeightKg: z.coerce.number().min(20).max(400).nullable().optional(),
+  targetWeightKg: z.coerce.number().min(20).max(400).nullable().optional(),
+  goal: z.string().trim().max(400).nullable().optional(),
+  kcalGoal: z.coerce.number().int().min(500).max(10_000).nullable().optional(),
+  proteinGoalG: z.coerce.number().min(0).max(1000).nullable().optional(),
+  carbGoalG: z.coerce.number().min(0).max(1000).nullable().optional(),
+  fatGoalG: z.coerce.number().min(0).max(1000).nullable().optional(),
+  privateNotes: z.string().trim().max(10_000).nullable().optional(),
+  sex: sexSchema.nullable().optional(),
+  activityLevel: activitySchema.nullable().optional(),
+  energyFormula: z
+    .enum(['mifflin', 'harris_benedict', 'cunningham', 'schofield'])
+    .nullable()
+    .optional(),
+});
+
+const settingsSchema = z.object({
+  showCalories: z.boolean().optional(),
+  showWeight: z.boolean().optional(),
+  diaryEnabled: z.boolean().optional(),
+  messagesEnabled: z.boolean().optional(),
+  measurementsEnabled: z.boolean().optional(),
+  hungerMoodEnabled: z.boolean().optional(),
+  shoppingListEnabled: z.boolean().optional(),
+});
+
+/**
+ * Rotas do NUTRICIONISTA.
+ *
+ * Toda rota que fala de um paciente passa por `owned()`. Nenhuma delas
+ * consulta o banco pelo id da URL antes de saber de quem é a ficha — é essa
+ * ordem que impede o caso mais banal de vazamento num sistema assim: trocar
+ * o número no endereço e ver o paciente de outro profissional.
+ *
+ * Quando a ficha não é dele, a resposta é 404 e não 403: quem não tem acesso
+ * não deve nem descobrir que aquele paciente existe.
+ */
+export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
+  const owned = async (request: FastifyRequest, id: number): Promise<PatientWithUser> => {
+    const patient = await findPatientById(app.db, id);
+    if (!patient || !canAccessPatient(request, patient)) {
+      throw notFound('Paciente não encontrado.');
+    }
+    return patient;
+  };
+
+  // -------------------------------------------------------------------------
+  // Lista e criação
+
+  /**
+   * A lista de pacientes, que é a tela inicial do profissional.
+   *
+   * Cada linha já vem com o estado da semana, o último registro e as
+   * mensagens não lidas, porque é por isso que ele abre o app: ver quem
+   * precisa de atenção hoje. Fazer isso em três chamadas por paciente seria
+   * N+1 numa tela que abre sempre.
+   */
+  app.get('/patients', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({
+        includeArchived: z.coerce.boolean().default(false),
+        date: isoDate.default(todayUtc()),
+      })
+      .parse(request.query);
+
+    const patients = await listPatientsOf(app.db, request.auth.sub, {
+      includeArchived: query.includeArchived,
+    });
+
+    const rows = await Promise.all(
+      patients.map(async (patient) => {
+        const [week, lastSeen, unread, weight] = await Promise.all([
+          weekSummary(app.db, patient.id, query.date, patient.kcal_goal),
+          lastActivityDate(app.db, patient.id),
+          countUnread(app.db, patient.id, 'nutritionist'),
+          lastWeight(app.db, patient.id),
+        ]);
+        return {
+          id: patient.id,
+          name: patient.name,
+          status: patient.status,
+          goal: patient.goal,
+          weekState: week.state,
+          weekRate: week.rate,
+          lastActivityDate: lastSeen,
+          daysWithoutRecord:
+            lastSeen === null
+              ? null
+              : Math.max(0, Math.round((Date.parse(query.date) - Date.parse(lastSeen)) / 86_400_000)),
+          unreadMessages: unread,
+          lastWeightKg: weight?.weight_kg ?? null,
+          targetWeightKg: patient.target_weight_kg,
+        };
+      }),
+    );
+
+    /**
+     * Os alertas são o que o profissional de fato procura na tela: quem
+     * sumiu, quem pediu para entrar e quem está esperando resposta. Vêm
+     * calculados aqui para que todos os aparelhos usem o mesmo critério.
+     */
+    const alerts = {
+      pending: rows.filter((row) => row.status === 'pending').map((row) => row.id),
+      missing: rows
+        .filter(
+          (row) =>
+            row.status === 'active' &&
+            (row.daysWithoutRecord === null ||
+              row.daysWithoutRecord >= config.adherence.inactivityAlertDays),
+        )
+        .map((row) => row.id),
+      unanswered: rows.filter((row) => row.unreadMessages > 0).map((row) => row.id),
+    };
+
+    return { patients: rows, alerts, date: query.date };
+  });
+
+  /**
+   * Cria o paciente pelo profissional.
+   *
+   * A senha temporária é devolvida UMA vez, aqui, e não fica guardada em
+   * lugar nenhum em texto claro — o que vai para o banco é o hash. O paciente
+   * entra com ela e é obrigado a trocar no primeiro acesso.
+   */
+  app.post('/patients', { preHandler: requireNutritionist }, async (request, reply) => {
+    const body = z
+      .object({
+        name: z.string().trim().min(2, 'Informe o nome do paciente.').max(120),
+        email: z.string().trim().email('Informe um e-mail válido.').max(160),
+        status: z.enum(['active', 'pending']).default('active'),
+      })
+      .merge(fichaSchema.omit({ status: true }))
+      .parse(request.body);
+
+    if (await findUserByEmail(app.db, body.email)) {
+      throw conflict('Já existe uma conta com este e-mail.');
+    }
+
+    const tempPassword = generateTempPassword();
+    const user = await createUser(app.db, {
+      role: 'patient',
+      name: body.name,
+      email: body.email,
+      passwordHash: await hashPassword(tempPassword),
+      mustChangePassword: true,
+    });
+
+    const patient = await createPatient(app.db, {
+      userId: user.id,
+      nutritionistId: request.auth.sub,
+      status: body.status,
+      birthDate: body.birthDate ?? null,
+      heightCm: body.heightCm ?? null,
+      startWeightKg: body.startWeightKg ?? null,
+      targetWeightKg: body.targetWeightKg ?? null,
+      goal: body.goal ?? null,
+      kcalGoal: body.kcalGoal ?? null,
+      proteinGoalG: body.proteinGoalG ?? null,
+      carbGoalG: body.carbGoalG ?? null,
+      fatGoalG: body.fatGoalG ?? null,
+      sex: body.sex ?? null,
+      activityLevel: body.activityLevel ?? null,
+      energyFormula: body.energyFormula ?? null,
+    });
+
+    const full = await owned(request, patient.id);
+    return reply.code(201).send({
+      patient: patientForNutritionist(full),
+      settings: settingsPublic(await getSettings(app.db, patient.id)),
+      // Mostre esta senha ao paciente agora: ela não aparece de novo.
+      temporaryPassword: tempPassword,
+    });
+  });
+
+  app.get('/patients/:id', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+    const [settings, weight, lastSeen, feedbackCount] = await Promise.all([
+      getSettings(app.db, patient.id),
+      lastWeight(app.db, patient.id),
+      lastActivityDate(app.db, patient.id),
+      countFeedback(app.db, patient.id),
+    ]);
+    return {
+      patient: patientForNutritionist(patient),
+      settings: settingsPublic(settings),
+      lastWeightKg: weight?.weight_kg ?? null,
+      lastActivityDate: lastSeen,
+      ageYears: patient.birth_date ? ageFromBirthDate(patient.birth_date) : null,
+      analysisCorrections: feedbackCount,
+    };
+  });
+
+  app.patch('/patients/:id', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const body = fichaSchema
+      .extend({
+        name: z.string().trim().min(2).max(120).optional(),
+        email: z.string().trim().email('Informe um e-mail válido.').max(160).optional(),
+      })
+      .parse(request.body);
+
+    const patient = await owned(request, id);
+
+    if (body.email !== undefined) {
+      const existing = await findUserByEmail(app.db, body.email);
+      if (existing && existing.id !== patient.user_id) {
+        throw conflict('Já existe uma conta com este e-mail.');
+      }
+    }
+    if (body.name !== undefined || body.email !== undefined) {
+      await updateUserProfile(app.db, patient.user_id, { name: body.name, email: body.email });
+    }
+    await updatePatient(app.db, patient.id, body as Record<string, unknown>);
+
+    return { patient: patientForNutritionist(await owned(request, id)) };
+  });
+
+  /**
+   * Exclusão da conta do paciente (LGPD).
+   *
+   * Apaga o usuário, e as cascatas do esquema levam ficha, diário, fotos
+   * referenciadas, mensagens e medidas. Não há "arquivo morto": o que o
+   * paciente pediu para apagar some.
+   */
+  app.delete('/patients/:id', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+    await deletePatient(app.db, patient.id);
+    return { deleted: true };
+  });
+
+  // -------------------------------------------------------------------------
+  // Chaves por paciente
+
+  app.get('/patients/:id/settings', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+    return { settings: settingsPublic(await getSettings(app.db, patient.id)) };
+  });
+
+  /**
+   * Liga e desliga o que o paciente vê. É aqui que mora a decisão 5 do PRD:
+   * desligar `showCalories` não esconde número na tela — nenhum número sai
+   * da API para aquele paciente.
+   */
+  app.patch('/patients/:id/settings', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const body = settingsSchema.parse(request.body);
+    const patient = await owned(request, id);
+    const settings = await updateSettings(app.db, patient.id, body);
+    return { settings: settingsPublic(settings) };
+  });
+
+  // -------------------------------------------------------------------------
+  // Plano alimentar e rotina
+
+  app.get('/patients/:id/plan', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+    const [meals, tasks] = await Promise.all([
+      listDietMeals(app.db, patient.id),
+      listRoutineTasks(app.db, patient.id),
+    ]);
+    return { meals, routine: tasks };
+  });
+
+  /**
+   * Substitui o plano inteiro de uma vez — é o que o editor do app faz, e
+   * evita o estado intermediário em que o paciente veria meio plano antigo
+   * com meio plano novo.
+   */
+  app.put('/patients/:id/plan', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const body = z
+      .object({
+        meals: z
+          .array(
+            z.object({
+              name: z.string().trim().min(1, 'Dê um nome à refeição.').max(120),
+              time: z
+                .string()
+                .regex(/^\d{2}:\d{2}$/, 'Informe o horário como HH:MM.')
+                .nullable()
+                .optional(),
+              description: z.string().trim().max(2000).nullable().optional(),
+              kcal: z.coerce.number().int().min(0).max(10_000).nullable().optional(),
+              substitutions: z.string().trim().max(2000).nullable().optional(),
+              weekday: z.coerce.number().int().min(0).max(6).nullable().optional(),
+            }),
+          )
+          .max(40, 'São no máximo 40 refeições no plano.'),
+      })
+      .parse(request.body);
+
+    const patient = await owned(request, id);
+    const meals = await replaceDietPlan(app.db, patient.id, body.meals);
+    return { meals };
+  });
+
+  app.put('/patients/:id/routine', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const body = z
+      .object({
+        tasks: z
+          .array(
+            z.object({
+              kind: z
+                .enum(['water', 'exercise', 'sleep', 'supplement', 'other'])
+                .default('other'),
+              label: z.string().trim().min(1, 'Dê um nome à tarefa.').max(120),
+              target: z.coerce.number().min(0).max(100_000).nullable().optional(),
+              unit: z.string().trim().max(20).nullable().optional(),
+            }),
+          )
+          .max(20, 'São no máximo 20 tarefas na rotina.'),
+      })
+      .parse(request.body);
+
+    const patient = await owned(request, id);
+    const tasks = await replaceRoutine(app.db, patient.id, body.tasks);
+    return { routine: tasks };
+  });
+
+  // -------------------------------------------------------------------------
+  // Acompanhamento
+
+  app.get('/patients/:id/adherence', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({
+        days: z.coerce.number().int().min(7).max(365).default(30),
+        to: isoDate.default(todayUtc()),
+      })
+      .parse(request.query);
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+
+    const from = addDays(query.to, -(query.days - 1));
+    const days = await adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal);
+    return { from, to: query.to, ...summarize(days), days };
+  });
+
+  /**
+   * O diário do paciente como o profissional o lê.
+   *
+   * Aqui os nutrientes aparecem SEMPRE: a chave `show_calories` existe para
+   * poupar o paciente de números, não para esconder dados de quem o
+   * acompanha. É quem cuida que precisa ver.
+   */
+  app.get('/patients/:id/diary', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({
+        from: isoDate.optional(),
+        to: isoDate.default(todayUtc()),
+        days: z.coerce.number().int().min(1).max(120).default(14),
+      })
+      .parse(request.query);
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+
+    const from = query.from ?? addDays(query.to, -(query.days - 1));
+    const meals = await listMealLogs(app.db, patient.id, from, query.to);
+    const comments = await commentsForMeals(
+      app.db,
+      meals.map((meal) => meal.id),
+    );
+
+    return {
+      from,
+      to: query.to,
+      meals: meals.map((meal) =>
+        mealPublic(meal, { showNutrients: true, comments: comments.get(meal.id) ?? [] }),
+      ),
+    };
+  });
+
+  /** Comentário do profissional numa refeição — o "feedback em 1 toque". */
+  app.post(
+    '/patients/:id/meals/:mealId/comments',
+    { preHandler: requireNutritionist },
+    async (request, reply) => {
+      const params = z
+        .object({
+          id: z.coerce.number().int().positive(),
+          mealId: z.coerce.number().int().positive(),
+        })
+        .parse(request.params);
+      const body = z
+        .object({
+          body: z.string().trim().max(2000).nullable().optional(),
+          emoji: z.string().trim().max(16).nullable().optional(),
+        })
+        .refine(
+          (value) => (value.body ?? '').length > 0 || (value.emoji ?? '').length > 0,
+          'Escreva algo ou escolha um emoji.',
+        )
+        .parse(request.body);
+
+      const patient = await owned(request, params.id);
+      const meal = await findMealLog(app.db, params.mealId);
+      // A refeição tem de ser DESTE paciente: sem esta checagem, o id da
+      // refeição na URL seria um caminho para comentar na de outro.
+      if (!meal || meal.patient_id !== patient.id) {
+        throw notFound('Refeição não encontrada.');
+      }
+
+      const comment = await createMealComment(app.db, {
+        mealLogId: meal.id,
+        authorUserId: request.auth.sub,
+        authorRole: 'nutritionist',
+        body: body.body ?? null,
+        emoji: body.emoji ?? null,
+      });
+      return reply.code(201).send({ comment: commentPublic(comment) });
+    },
+  );
+
+  app.get('/patients/:id/progress', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({
+        days: z.coerce.number().int().min(7).max(730).default(90),
+        to: isoDate.default(todayUtc()),
+      })
+      .parse(request.query);
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+    const from = addDays(query.to, -(query.days - 1));
+
+    const [weights, measurements, adherence] = await Promise.all([
+      listWeights(app.db, patient.id, from, query.to),
+      listMeasurements(app.db, patient.id),
+      adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal),
+    ]);
+
+    return {
+      from,
+      to: query.to,
+      startWeightKg: patient.start_weight_kg,
+      targetWeightKg: patient.target_weight_kg,
+      weights: weights.map((row) => ({ date: row.date, weightKg: row.weight_kg })),
+      measurements,
+      adherence,
+    };
+  });
+
+  /**
+   * O resumo de consulta: o que aconteceu desde a última vez, numa resposta
+   * só, para o profissional abrir no atendimento sem navegar por cinco telas.
+   */
+  app.get('/patients/:id/report', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({
+        days: z.coerce.number().int().min(7).max(365).default(30),
+        to: isoDate.default(todayUtc()),
+      })
+      .parse(request.query);
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+    const from = addDays(query.to, -(query.days - 1));
+
+    const [days, weights, measurements, meals, totals] = await Promise.all([
+      adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal),
+      listWeights(app.db, patient.id, from, query.to),
+      listMeasurements(app.db, patient.id),
+      listMealLogs(app.db, patient.id, from, query.to),
+      dayTotals(app.db, patient.id, query.to),
+    ]);
+
+    const withKcal = days.filter((day) => day.kcal > 0);
+    const averageKcal =
+      withKcal.length === 0
+        ? null
+        : Math.round(withKcal.reduce((sum, day) => sum + day.kcal, 0) / withKcal.length);
+
+    /**
+     * Os itens mais registrados no período. Serve a uma conversa concreta
+     * ("você almoçou arroz e frango 18 vezes") em vez de um percentual solto.
+     */
+    const counts = new Map<string, number>();
+    for (const meal of meals) {
+      for (const item of parseItems(meal.items_json)) {
+        const key = item.name.toLowerCase();
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    const topFoods = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([name, times]) => ({ name, times }));
+
+    const first = weights[0];
+    const last = weights[weights.length - 1];
+
+    return {
+      patient: patientForNutritionist(patient),
+      period: { from, to: query.to, days: query.days },
+      adherence: { ...summarize(days), days },
+      averageKcal,
+      kcalGoal: patient.kcal_goal,
+      todayTotals: totals,
+      mealsLogged: meals.length,
+      weight:
+        first && last
+          ? {
+              firstDate: first.date,
+              firstKg: first.weight_kg,
+              lastDate: last.date,
+              lastKg: last.weight_kg,
+              deltaKg: Math.round((last.weight_kg - first.weight_kg) * 10) / 10,
+            }
+          : null,
+      lastMeasurement: measurements[measurements.length - 1] ?? null,
+      topFoods,
+    };
+  });
+
+  // -------------------------------------------------------------------------
+  // Calculadora de gasto energético
+
+  /**
+   * Estimativa de gasto energético.
+   *
+   * Devolve TODAS as fórmulas que os dados permitem calcular, com a
+   * publicação de cada uma, e diz o que falta para as outras. Não grava nada:
+   * a estimativa é um apoio à decisão do profissional, e a meta só muda
+   * quando ele a define na ficha.
+   */
+  app.post('/patients/:id/energy', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const body = z
+      .object({
+        weightKg: z.coerce.number().min(20).max(400).optional(),
+        heightCm: z.coerce.number().min(100).max(250).optional(),
+        ageYears: z.coerce.number().int().min(0).max(120).optional(),
+        sex: sexSchema.optional(),
+        activityLevel: activitySchema.optional(),
+        bodyFatPct: z.coerce.number().min(2).max(70).optional(),
+        fatFreeMassKg: z.coerce.number().min(10).max(200).optional(),
+      })
+      .parse(request.body ?? {});
+
+    const patient = await owned(request, id);
+    const weight = await lastWeight(app.db, patient.id);
+
+    // O corpo da requisição tem prioridade; o que falta vem da ficha. Assim a
+    // tela consegue simular ("e se ela pesasse 70 kg?") sem alterar nada.
+    const weightKg = body.weightKg ?? weight?.weight_kg ?? patient.start_weight_kg ?? null;
+    if (weightKg === null) {
+      throw badRequest('Informe o peso, ou registre um peso para este paciente.');
+    }
+    const ageYears =
+      body.ageYears ?? (patient.birth_date ? ageFromBirthDate(patient.birth_date) : null);
+    const ffm =
+      body.fatFreeMassKg ??
+      (body.bodyFatPct !== undefined ? fatFreeMass(weightKg, body.bodyFatPct) : null);
+
+    const estimate = estimateEnergy({
+      weightKg,
+      heightCm: body.heightCm ?? patient.height_cm,
+      ageYears,
+      sex: body.sex ?? patient.sex,
+      activityLevel: body.activityLevel ?? patient.activity_level,
+      fatFreeMassKg: ffm,
+      bodyFatPct: body.bodyFatPct ?? null,
+    });
+
+    const activityLevel = body.activityLevel ?? patient.activity_level;
+    return {
+      ...estimate,
+      usedInputs: {
+        weightKg,
+        heightCm: body.heightCm ?? patient.height_cm,
+        ageYears,
+        sex: body.sex ?? patient.sex,
+        activityLevel,
+        activityLabel: activityLevel ? ACTIVITY_LABELS[activityLevel] : null,
+        fatFreeMassKg: ffm,
+      },
+      note:
+        'Estimativa de apoio. A meta do paciente só muda quando você a define na ficha.',
+    };
+  });
+
+  // -------------------------------------------------------------------------
+  // Mensagens
+
+  app.get('/patients/:id/messages', { preHandler: requireNutritionist }, async (request) => {
+    const { id } = idParam.parse(request.params);
+    const patient = await owned(request, id);
+    const messages = await listMessages(app.db, patient.id);
+    await markMessagesRead(app.db, patient.id, 'nutritionist');
+    return {
+      messages: messages.map((message) => ({
+        id: message.id,
+        senderRole: message.sender_role,
+        body: message.body,
+        automatic: message.automatic === 1,
+        createdAt: message.created_at,
+      })),
+    };
+  });
+
+  app.post('/patients/:id/messages', { preHandler: requireNutritionist }, async (request, reply) => {
+    const { id } = idParam.parse(request.params);
+    const body = z
+      .object({ body: z.string().trim().min(1, 'Escreva a mensagem.').max(2000) })
+      .parse(request.body);
+    const patient = await owned(request, id);
+
+    const message = await createMessage(app.db, {
+      patientId: patient.id,
+      senderRole: 'nutritionist',
+      senderUserId: request.auth.sub,
+      body: body.body,
+    });
+    return reply.code(201).send({
+      message: {
+        id: message.id,
+        senderRole: message.sender_role,
+        body: message.body,
+        createdAt: message.created_at,
+      },
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Feed, código do profissional e respostas prontas
+
+  /** Linha do tempo com o que acabou de acontecer em todos os pacientes. */
+  app.get('/feed', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({ limit: z.coerce.number().int().min(1).max(200).default(60) })
+      .parse(request.query);
+    return { items: await activityFeed(app.db, request.auth.sub, query.limit) };
+  });
+
+  app.get('/invite-code', { preHandler: requireNutritionist }, async (request) => {
+    const invite = await ensureInviteCode(app.db, request.auth.sub);
+    return { code: invite.code, pin: invite.pin };
+  });
+
+  /**
+   * Gera um código novo e desativa o antigo — para quando o código vazou. Os
+   * pacientes já cadastrados não são afetados: o código só serve na entrada.
+   */
+  app.post('/invite-code/rotate', { preHandler: requireNutritionist }, async (request) => {
+    const invite = await rotateInviteCode(app.db, request.auth.sub);
+    return { code: invite.code, pin: invite.pin };
+  });
+
+  app.get('/quick-replies', { preHandler: requireNutritionist }, async (request) => {
+    const replies = await ensureQuickReplies(app.db, request.auth.sub);
+    return { quickReplies: replies };
+  });
+
+  app.put('/quick-replies', { preHandler: requireNutritionist }, async (request) => {
+    const body = z
+      .object({
+        bodies: z
+          .array(z.string().trim().min(1).max(300))
+          .max(20, 'São no máximo 20 respostas prontas.'),
+      })
+      .parse(request.body);
+    const replies = await replaceQuickReplies(app.db, request.auth.sub, body.bodies);
+    return { quickReplies: replies };
+  });
+
+  /**
+   * As correções que pacientes e profissional fizeram em cima da análise de
+   * foto. É o material do `npm run eval`: onde a IA erra, e quanto.
+   */
+  app.get('/analysis-feedback', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({ limit: z.coerce.number().int().min(1).max(1000).default(200) })
+      .parse(request.query);
+    const rows = await listFeedback(app.db, query.limit);
+
+    // Só o que é de paciente deste profissional: a tabela é global.
+    const mine = await listPatientsOf(app.db, request.auth.sub, { includeArchived: true });
+    const ids = new Set(mine.map((patient) => patient.id));
+
+    return {
+      items: rows
+        .filter((row) => ids.has(row.patient_id))
+        .map((row) => ({
+          id: row.id,
+          patientId: row.patient_id,
+          mealLogId: row.meal_log_id,
+          estimated: JSON.parse(row.estimated_json),
+          corrected: JSON.parse(row.corrected_json),
+          correctedByRole: row.corrected_by_role,
+          createdAt: row.created_at,
+        })),
+    };
+  });
+}

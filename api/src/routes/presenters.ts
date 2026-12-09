@@ -1,0 +1,161 @@
+import { parseItems, type MealCommentRow, type MealLogRow, type PatientSettingsRow, type PatientWithUser, type UserRow } from '../data/types.js';
+
+/**
+ * O que sai pela API.
+ *
+ * A camada de dados devolve a linha do banco inteira; é aqui que se decide o
+ * que o app recebe. Dois motivos para a separação existir:
+ *
+ *  1. Uma coluna nova no banco não vaza para o app sem alguém decidir. Em
+ *     particular `password_hash` e `private_notes` nunca passam por aqui.
+ *  2. As chaves por paciente são aplicadas NO SERVIDOR. Quando
+ *     `show_calories` está desligada, nenhum valor de caloria ou macro sai
+ *     da API — não é a tela que esconde.
+ */
+
+export function publicUser(user: UserRow): {
+  id: number;
+  role: string;
+  name: string;
+  email: string;
+  mustChangePassword: boolean;
+} {
+  return {
+    id: user.id,
+    role: user.role,
+    name: user.name,
+    email: user.email,
+    mustChangePassword: user.must_change_password === 1,
+  };
+}
+
+export function settingsPublic(settings: PatientSettingsRow): Record<string, boolean> {
+  return {
+    showCalories: settings.show_calories === 1,
+    showWeight: settings.show_weight === 1,
+    diaryEnabled: settings.diary_enabled === 1,
+    messagesEnabled: settings.messages_enabled === 1,
+    measurementsEnabled: settings.measurements_enabled === 1,
+    hungerMoodEnabled: settings.hunger_mood_enabled === 1,
+    shoppingListEnabled: settings.shopping_list_enabled === 1,
+  };
+}
+
+/**
+ * A ficha como o NUTRICIONISTA a vê — com as anotações privadas, que é o
+ * único lugar onde elas saem.
+ */
+export function patientForNutritionist(patient: PatientWithUser): Record<string, unknown> {
+  return {
+    id: patient.id,
+    name: patient.name,
+    email: patient.email,
+    status: patient.status,
+    birthDate: patient.birth_date,
+    heightCm: patient.height_cm,
+    startWeightKg: patient.start_weight_kg,
+    targetWeightKg: patient.target_weight_kg,
+    goal: patient.goal,
+    kcalGoal: patient.kcal_goal,
+    proteinGoalG: patient.protein_goal_g,
+    carbGoalG: patient.carb_goal_g,
+    fatGoalG: patient.fat_goal_g,
+    privateNotes: patient.private_notes,
+    sex: patient.sex,
+    activityLevel: patient.activity_level,
+    energyFormula: patient.energy_formula,
+    mustChangePassword: patient.must_change_password === 1,
+    createdAt: patient.created_at,
+  };
+}
+
+/**
+ * A ficha como o PRÓPRIO PACIENTE a vê.
+ *
+ * Sem anotações privadas, nunca. E as metas de caloria e macro só saem se a
+ * chave `show_calories` estiver ligada: para quem o profissional decidiu
+ * poupar de números, não há número nem na resposta da API.
+ */
+export function patientForSelf(
+  patient: PatientWithUser,
+  settings: PatientSettingsRow,
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    id: patient.id,
+    name: patient.name,
+    email: patient.email,
+    status: patient.status,
+    birthDate: patient.birth_date,
+    heightCm: patient.height_cm,
+    goal: patient.goal,
+    settings: settingsPublic(settings),
+  };
+  if (settings.show_weight === 1) {
+    base.startWeightKg = patient.start_weight_kg;
+    base.targetWeightKg = patient.target_weight_kg;
+  }
+  if (settings.show_calories === 1) {
+    base.kcalGoal = patient.kcal_goal;
+    base.proteinGoalG = patient.protein_goal_g;
+    base.carbGoalG = patient.carb_goal_g;
+    base.fatGoalG = patient.fat_goal_g;
+  }
+  return base;
+}
+
+export function commentPublic(comment: MealCommentRow): Record<string, unknown> {
+  return {
+    id: comment.id,
+    authorRole: comment.author_role,
+    body: comment.body,
+    emoji: comment.emoji,
+    createdAt: comment.created_at,
+  };
+}
+
+/**
+ * Uma refeição registrada.
+ *
+ * `showNutrients` falso remove caloria, macros e os números de cada item —
+ * mas mantém o nome e a quantidade, porque o paciente precisa reconhecer o
+ * que ele mesmo registrou.
+ */
+export function mealPublic(
+  meal: MealLogRow,
+  options: { showNutrients: boolean; comments?: MealCommentRow[] },
+): Record<string, unknown> {
+  const items = parseItems(meal.items_json);
+  const base: Record<string, unknown> = {
+    id: meal.id,
+    date: meal.date,
+    time: meal.time,
+    dietMealId: meal.diet_meal_id,
+    mealSlot: meal.meal_slot,
+    title: meal.title,
+    description: meal.description,
+    photoFile: meal.photo_file,
+    origin: meal.origin,
+    confidence: meal.confidence,
+    hungerBefore: meal.hunger_before,
+    hungerAfter: meal.hunger_after,
+    mood: meal.mood,
+    place: meal.place,
+    createdAt: meal.created_at,
+    comments: (options.comments ?? []).map(commentPublic),
+  };
+
+  if (options.showNutrients) {
+    base.kcal = meal.kcal;
+    base.proteinG = meal.protein_g;
+    base.carbG = meal.carb_g;
+    base.fatG = meal.fat_g;
+    base.items = items;
+  } else {
+    base.items = items.map((item) => ({
+      name: item.name,
+      grams: item.grams,
+      source: item.source,
+    }));
+  }
+  return base;
+}
