@@ -1,0 +1,38 @@
+{
+  "name": "nutriapp-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "migrate": "tsx src/scripts/migrate.ts",
+    "seed": "tsx src/scripts/seed.ts",
+    "import:foods": "tsx src/scripts/import-foods.ts"
+  },
+  "dependencies": {
+    "@fastify/helmet": "13.2.1",
+    "@fastify/jwt": "10.2.9",
+    "@fastify/rate-limit": "11.3.0",
+    "@supabase/supabase-js": "2.120.0",
+    "bcryptjs": "3.0.3",
+    "fastify": "5.12.8",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

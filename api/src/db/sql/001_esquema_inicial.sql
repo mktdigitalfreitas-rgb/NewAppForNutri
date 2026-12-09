@@ -1,0 +1,333 @@
+-- Esquema do NutriApp — PostgreSQL.
+--
+-- Três decisões deste arquivo que não são óbvias:
+--
+--  1. As DATAS DE CALENDÁRIO são `text` no formato AAAA-MM-DD, não `date`.
+--     É de propósito. O dia de um registro é o dia do aparelho do paciente,
+--     não o do servidor; guardar como data convidaria o fuso do servidor a
+--     deslocar o dia de alguém que registrou o jantar às 23h.
+--
+--  2. Os BOOLEANOS são `integer` 0/1, não `boolean`. Assim a camada de dados
+--     não precisa traduzir nada ao ler nem ao escrever, e o app recebe o
+--     mesmo 0/1 em toda a API.
+--
+--  3. O RLS fica LIGADO e SEM NENHUMA POLÍTICA em todas as tabelas. A API
+--     entra no banco como dona das tabelas, e por isso enxerga tudo; a chave
+--     pública do Supabase, que é a que pode vazar, não enxerga nada. Quem
+--     decide quem vê o quê é a API, com as regras que os testes cobrem — não
+--     uma segunda camada no banco, que teria de ser mantida em paralelo e
+--     discordaria da primeira algum dia.
+
+-- ---------------------------------------------------------------------------
+-- Contas
+
+CREATE TABLE IF NOT EXISTS users (
+  id                   bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  role                 text        NOT NULL CHECK (role IN ('nutritionist', 'patient')),
+  name                 text        NOT NULL,
+  email                text        NOT NULL UNIQUE,
+  password_hash        text        NOT NULL,
+  -- Primeiro acesso do paciente: entra com a senha provisória e é obrigado a
+  -- trocá-la antes de usar o resto do app.
+  must_change_password integer     NOT NULL DEFAULT 0,
+  created_at           timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
+
+-- Aceite do termo de uso e privacidade (LGPD). Guardamos a versão aceita,
+-- para saber quem aceitou qual texto.
+CREATE TABLE IF NOT EXISTS consents (
+  id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     bigint      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version     text        NOT NULL,
+  accepted_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, version)
+);
+
+-- Código do Profissional: como o paciente se vincula ao nutricionista sem
+-- que ninguém digite um id. O PIN evita que um código adivinhado baste.
+CREATE TABLE IF NOT EXISTS invite_codes (
+  code            text        PRIMARY KEY,
+  nutritionist_id bigint      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pin             text        NOT NULL,
+  active          integer     NOT NULL DEFAULT 1,
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_invite_codes_nutritionist ON invite_codes (nutritionist_id);
+
+-- ---------------------------------------------------------------------------
+-- Ficha do paciente
+
+CREATE TABLE IF NOT EXISTS patients (
+  id              bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id         bigint      NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  nutritionist_id bigint      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status          text        NOT NULL DEFAULT 'active'
+                              CHECK (status IN ('active', 'pending', 'archived')),
+  birth_date      text,
+  height_cm       double precision,
+  start_weight_kg double precision,
+  target_weight_kg double precision,
+  goal            text,
+  kcal_goal       integer,
+  protein_goal_g  integer,
+  carb_goal_g     integer,
+  fat_goal_g      integer,
+  -- Anotações que SÓ o nutricionista vê. Nunca saem em nenhuma rota do
+  -- paciente; os testes de autorização cobrem isso.
+  private_notes   text,
+  sex             text CHECK (sex IN ('female', 'male')),
+  activity_level  text CHECK (activity_level IN
+                      ('sedentary', 'light', 'moderate', 'active', 'very_active')),
+  energy_formula  text,
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_patients_nutritionist ON patients (nutritionist_id);
+
+-- As chaves por paciente do PRD. Quando `show_calories` está desligada,
+-- NENHUM valor de caloria ou macro sai da API para aquele paciente — isso é
+-- aplicado no servidor, não escondido na tela.
+CREATE TABLE IF NOT EXISTS patient_settings (
+  patient_id            bigint  PRIMARY KEY REFERENCES patients(id) ON DELETE CASCADE,
+  show_calories         integer NOT NULL DEFAULT 1,
+  show_weight           integer NOT NULL DEFAULT 1,
+  diary_enabled         integer NOT NULL DEFAULT 1,
+  messages_enabled      integer NOT NULL DEFAULT 1,
+  measurements_enabled  integer NOT NULL DEFAULT 1,
+  -- Fome e humor começam DESLIGADOS: é a pergunta mais invasiva do app, e
+  -- quem decide se cabe naquele acompanhamento é o profissional.
+  hunger_mood_enabled   integer NOT NULL DEFAULT 0,
+  shopping_list_enabled integer NOT NULL DEFAULT 1
+);
+
+-- ---------------------------------------------------------------------------
+-- Prescrição
+
+CREATE TABLE IF NOT EXISTS diet_meals (
+  id            bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id    bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  name          text    NOT NULL,
+  time          text,
+  description   text,
+  kcal          integer,
+  substitutions text,
+  -- NULL = vale todos os dias. 0..6 = só naquele dia da semana (0 = domingo).
+  weekday       integer,
+  position      integer NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_diet_meals_patient ON diet_meals (patient_id, "position");
+
+CREATE TABLE IF NOT EXISTS routine_tasks (
+  id         bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  kind       text    NOT NULL DEFAULT 'other'
+                     CHECK (kind IN ('water', 'exercise', 'sleep', 'supplement', 'other')),
+  label      text    NOT NULL,
+  target     double precision,
+  unit       text,
+  position   integer NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_routine_tasks_patient ON routine_tasks (patient_id, "position");
+
+-- ---------------------------------------------------------------------------
+-- Diário
+
+CREATE TABLE IF NOT EXISTS meal_logs (
+  id            bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id    bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  date          text    NOT NULL,
+  time          text,
+  -- Qual refeição do plano este registro cumpre. SET NULL se a refeição for
+  -- removida do plano: o registro do paciente não desaparece por isso.
+  diet_meal_id  bigint  REFERENCES diet_meals(id) ON DELETE SET NULL,
+  meal_slot     text,
+  title         text    NOT NULL,
+  description   text,
+  kcal          double precision NOT NULL DEFAULT 0,
+  protein_g     double precision NOT NULL DEFAULT 0,
+  carb_g        double precision NOT NULL DEFAULT 0,
+  fat_g         double precision NOT NULL DEFAULT 0,
+  -- Os itens da refeição, cada um com nome, gramas, nutrientes e a ORIGEM
+  -- (base TACO ou estimativa da IA). Fica como JSON porque é sempre lido e
+  -- escrito inteiro, junto do registro.
+  items_json    text    NOT NULL DEFAULT '[]',
+  photo_file    text,
+  origin        text    NOT NULL DEFAULT 'manual'
+                        CHECK (origin IN ('manual', 'photo_ai', 'text_ai')),
+  confidence    text,
+  hunger_before integer,
+  hunger_after  integer,
+  mood          text,
+  place         text,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_meal_logs_patient_date ON meal_logs (patient_id, date);
+CREATE INDEX IF NOT EXISTS idx_meal_logs_created ON meal_logs (created_at);
+CREATE INDEX IF NOT EXISTS idx_meal_logs_diet_meal ON meal_logs (diet_meal_id);
+
+-- "Fiz ✓": o paciente marca a refeição do plano como cumprida sem foto e sem
+-- caloria nenhuma. É o caminho mais curto do app, e conta para a aderência.
+CREATE TABLE IF NOT EXISTS meal_checks (
+  id           bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id   bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  diet_meal_id bigint  NOT NULL REFERENCES diet_meals(id) ON DELETE CASCADE,
+  date         text    NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (diet_meal_id, date)
+);
+CREATE INDEX IF NOT EXISTS idx_meal_checks_patient_date ON meal_checks (patient_id, date);
+
+CREATE TABLE IF NOT EXISTS routine_checks (
+  id         bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  task_id    bigint  NOT NULL REFERENCES routine_tasks(id) ON DELETE CASCADE,
+  date       text    NOT NULL,
+  value      double precision,
+  done       integer NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (task_id, date)
+);
+CREATE INDEX IF NOT EXISTS idx_routine_checks_patient_date ON routine_checks (patient_id, date);
+
+CREATE TABLE IF NOT EXISTS weight_logs (
+  id         bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  date       text    NOT NULL,
+  weight_kg  double precision NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (patient_id, date)
+);
+CREATE INDEX IF NOT EXISTS idx_weight_logs_patient_date ON weight_logs (patient_id, date);
+
+CREATE TABLE IF NOT EXISTS measurements (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id   bigint NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  date         text   NOT NULL,
+  waist_cm     double precision,
+  hip_cm       double precision,
+  arm_cm       double precision,
+  thigh_cm     double precision,
+  chest_cm     double precision,
+  body_fat_pct double precision,
+  notes        text,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (patient_id, date)
+);
+
+-- ---------------------------------------------------------------------------
+-- Comunicação
+
+CREATE TABLE IF NOT EXISTS messages (
+  id             bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id     bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  sender_role    text    NOT NULL CHECK (sender_role IN ('nutritionist', 'patient', 'system')),
+  -- SET NULL para a conversa não sumir se a conta do autor for apagada.
+  sender_user_id bigint  REFERENCES users(id) ON DELETE SET NULL,
+  body           text    NOT NULL,
+  -- Mensagem gerada pelo sistema (ex.: aviso de boas-vindas). Marcada para a
+  -- tela não dar a entender que o profissional escreveu aquilo.
+  automatic      integer NOT NULL DEFAULT 0,
+  read_at        timestamptz,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_messages_patient ON messages (patient_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages (sender_user_id);
+
+CREATE TABLE IF NOT EXISTS meal_comments (
+  id             bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  meal_log_id    bigint  NOT NULL REFERENCES meal_logs(id) ON DELETE CASCADE,
+  author_user_id bigint  REFERENCES users(id) ON DELETE SET NULL,
+  author_role    text    NOT NULL CHECK (author_role IN ('nutritionist', 'patient')),
+  body           text,
+  emoji          text,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_meal_comments_meal ON meal_comments (meal_log_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_meal_comments_author ON meal_comments (author_user_id);
+
+-- Respostas prontas do nutricionista, para responder o diário em um toque.
+CREATE TABLE IF NOT EXISTS quick_replies (
+  id              bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nutritionist_id bigint  NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body            text    NOT NULL,
+  position        integer NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_quick_replies_nutritionist ON quick_replies (nutritionist_id);
+
+CREATE TABLE IF NOT EXISTS push_tokens (
+  id         bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id    bigint  NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token      text    NOT NULL UNIQUE,
+  platform   text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_push_tokens_user ON push_tokens (user_id);
+
+-- ---------------------------------------------------------------------------
+-- Base de alimentos e análise de foto
+
+CREATE TABLE IF NOT EXISTS foods (
+  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source          text   NOT NULL CHECK (source IN ('taco', 'tbca')),
+  source_code     text,
+  name            text   NOT NULL,
+  -- Nome sem acento, minúsculo e sem pontuação: é por aqui que a busca
+  -- tolerante a acento e plural começa.
+  name_normalized text   NOT NULL,
+  synonyms        text   NOT NULL DEFAULT '',
+  group_name      text,
+  -- Todos os valores são POR 100 g do alimento.
+  kcal            double precision NOT NULL,
+  protein_g       double precision NOT NULL,
+  carb_g          double precision NOT NULL,
+  fat_g           double precision NOT NULL,
+  fiber_g         double precision,
+  UNIQUE (source, name)
+);
+CREATE INDEX IF NOT EXISTS idx_foods_normalized ON foods (name_normalized);
+
+-- Quantas análises de foto cada conta fez em cada dia. É o controle de custo
+-- da IA, e o limite vive em config.analysis.dailyLimit.
+CREATE TABLE IF NOT EXISTS analysis_usage (
+  user_id bigint  NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date    text    NOT NULL,
+  count   integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, date)
+);
+
+-- O que a IA estimou e o que a pessoa corrigiu, lado a lado. Serve para medir
+-- o erro da análise com dados reais (npm run eval) — sem guardar a imagem.
+CREATE TABLE IF NOT EXISTS analysis_feedback (
+  id                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id        bigint NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  meal_log_id       bigint REFERENCES meal_logs(id) ON DELETE SET NULL,
+  estimated_json    text   NOT NULL,
+  corrected_json    text   NOT NULL,
+  corrected_by_role text   NOT NULL CHECK (corrected_by_role IN ('nutritionist', 'patient')),
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_analysis_feedback_patient ON analysis_feedback (patient_id);
+CREATE INDEX IF NOT EXISTS idx_analysis_feedback_meal_log ON analysis_feedback (meal_log_id);
+
+-- ---------------------------------------------------------------------------
+-- RLS ligado, sem políticas (ver o comentário no topo do arquivo).
+
+ALTER TABLE users             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE consents          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE invite_codes      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE patients          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE patient_settings  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE diet_meals        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE routine_tasks     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE meal_logs         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE meal_checks       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE routine_checks    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE weight_logs       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE measurements      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE messages          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE meal_comments     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quick_replies     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE push_tokens       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE foods             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE analysis_usage    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE analysis_feedback ENABLE ROW LEVEL SECURITY;

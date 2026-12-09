@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.local
+
+# Postgres embutido do desenvolvimento local (PGlite)
+.banco-local/
+
+# Fotos das refeições quando a API grava em disco
+uploads/*
+!uploads/.gitkeep
+
+# Fotos e saídas da medição da análise
+eval/photos/*
+!eval/photos/.gitkeep
+eval/saidas/
