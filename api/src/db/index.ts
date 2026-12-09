@@ -1,7 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import pg from 'pg';
 import { config } from '../config.js';
+import { MIGRATIONS, type Migration } from './migrations.js';
 
 /**
  * Acesso ao PostgreSQL.
@@ -222,23 +221,13 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
 // Migrações
 
 /** Lê os arquivos .sql ao lado deste módulo, em ordem de nome. */
-export function loadMigrations(): Array<{ version: number; name: string; sql: string }> {
-  const directory = path.join(import.meta.dirname, 'sql');
-  if (!fs.existsSync(directory)) return [];
-
-  return fs
-    .readdirSync(directory)
-    .filter((file) => file.endsWith('.sql'))
-    .sort()
-    .map((file) => {
-      const match = /^(\d+)[_-](.+)\.sql$/.exec(file);
-      if (!match) throw new Error(`Nome de migração inválido: ${file}`);
-      return {
-        version: Number(match[1]),
-        name: match[2]!,
-        sql: fs.readFileSync(path.join(directory, file), 'utf8'),
-      };
-    });
+export function loadMigrations(): Migration[] {
+  if (MIGRATIONS.length === 0) {
+    // Nunca é um estado legítimo, e em silêncio seria pior: o servidor
+    // subiria dizendo que o banco está em dia sem ter criado tabela nenhuma.
+    throw new Error('Nenhuma migração encontrada — o código foi empacotado errado.');
+  }
+  return [...MIGRATIONS].sort((a, b) => a.version - b.version);
 }
 
 /**
@@ -283,6 +272,8 @@ export async function runMigrations(db: Db): Promise<number[]> {
 export async function openDatabase(connectionString?: string): Promise<Db> {
   const url = connectionString ?? config.databaseUrl;
   const db = url ? createPostgresDb(url) : await createPgliteDb(config.localDbDir);
-  await runMigrations(db);
+  // O PGlite nasce vazio a cada processo nos testes, então ali a migração é
+  // obrigatória, independente da configuração.
+  if (config.runMigrations || !url) await runMigrations(db);
   return db;
 }

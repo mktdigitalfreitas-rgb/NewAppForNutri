@@ -17,7 +17,18 @@ import { Platform } from 'react-native';
  *   celular      precisa do IP da máquina na rede, e o Expo nos conta qual é
  */
 function descobrirApiUrl(): string {
-  const configurada = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl;
+  /**
+   * `EXPO_PUBLIC_API_URL` vem primeiro porque é o que a hospedagem define.
+   * O prefixo `EXPO_PUBLIC_` não é decoração: ele diz ao empacotador que o
+   * valor PODE ir para dentro do pacote, que é código na mão de estranhos.
+   * É por isso que só o endereço mora aqui — e nenhuma chave.
+   *
+   * A variável é lida na construção, não em tempo de execução: trocá-la no
+   * painel exige publicar de novo.
+   */
+  const doAmbiente = process.env.EXPO_PUBLIC_API_URL;
+  const configurada =
+    doAmbiente ?? (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl;
   const base = configurada ?? 'http://localhost:3333';
 
   // Em produção o endereço vem do app.json e é usado como está.

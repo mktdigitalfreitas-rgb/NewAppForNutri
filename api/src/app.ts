@@ -148,12 +148,32 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     reply.code(404).send({ error: 'not_found', message: 'Endereço não encontrado.' }),
   );
 
-  app.get('/health', async () => ({
-    ok: true,
-    env: config.env,
-    aiEnabled: config.analysis.apiKey.length > 0,
-    photos: app.photos.kind,
-  }));
+  /**
+   * Diagnóstico da implantação. É a primeira coisa a abrir depois de subir a
+   * API em algum lugar, e responde as três perguntas que de fato dão errado:
+   * o banco respondeu, as fotos vão para onde, a IA está ligada.
+   *
+   * O estado do banco é consultado aqui, e não presumido: uma DATABASE_URL
+   * errada só apareceria na primeira tela que o paciente abrisse, como um
+   * erro genérico. A mensagem do erro NÃO é devolvida — ela carrega a
+   * máquina e o usuário do banco.
+   */
+  app.get('/health', async () => {
+    let database: 'ok' | 'erro' = 'ok';
+    try {
+      await app.db.all('SELECT 1');
+    } catch (error) {
+      database = 'erro';
+      app.log.error({ error }, 'o banco não respondeu no /health');
+    }
+    return {
+      ok: database === 'ok',
+      env: config.env,
+      database,
+      aiEnabled: config.analysis.apiKey.length > 0,
+      photos: app.photos.kind,
+    };
+  });
 
   await app.register(authRoutes);
   await app.register(patientRoutes);

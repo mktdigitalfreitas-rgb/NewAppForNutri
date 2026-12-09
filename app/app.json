@@ -12,9 +12,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1F7A4D",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -23,7 +22,10 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "lang": "pt-BR",
+      "description": "Acompanhamento nutricional entre nutricionista e paciente.",
+      "themeColor": "#1F7A4D"
     },
     "scheme": "nutriapp",
     "newArchEnabled": true,
@@ -40,6 +42,7 @@
     ],
     "extra": {
       "apiUrl": "http://localhost:3333"
-    }
+    },
+    "backgroundColor": "#FFFFFF"
   }
 }

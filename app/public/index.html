@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <!-- `viewport-fit=cover` deixa o fundo chegar à borda no iPhone; as telas
+         já respeitam a área segura por conta própria. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
+    />
+    <title>%WEB_TITLE%</title>
+
+    <!-- É isto que torna o site instalável: com o manifesto e os ícones o
+         celular oferece "Adicionar à tela de início" e abre o app sem a barra
+         do navegador. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- O iPhone só abre em tela cheia com estas duas: lá o manifesto sozinho
+         não basta. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="NutriApp" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <!-- O reset recomendado pelo react-native-web. -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      /* O app rola por dentro, em <ScrollView>: a página em si não rola. */
+      body {
+        overflow: hidden;
+        background-color: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #111614;
+        }
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>
+      O NutriApp precisa de JavaScript para funcionar. Habilite o JavaScript no
+      seu navegador e recarregue a página.
+    </noscript>
+    <div id="root"></div>
+  </body>
+</html>

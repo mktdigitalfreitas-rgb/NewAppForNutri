@@ -93,6 +93,18 @@ export const config = {
    */
   databaseUrl: env.DATABASE_URL ?? '',
   databasePoolMax: int(env.DATABASE_POOL_MAX, 5),
+
+  /**
+   * Aplicar as migrações ao abrir o banco.
+   *
+   * Ligado por padrão, que é o certo num servidor que sobe uma vez. Numa
+   * hospedagem serverless, onde cada partida a frio abre o banco de novo,
+   * isso vira um `CREATE TABLE IF NOT EXISTS` por requisição fria — trabalho
+   * inútil no caminho de quem está esperando a tela carregar. Lá se desliga
+   * com RUN_MIGRATIONS=false, e o esquema se aplica uma vez, de fora, com
+   * `npm run migrate`.
+   */
+  runMigrations: bool(env.RUN_MIGRATIONS, true),
   localDbDir: env.LOCAL_DB_DIR ?? path.resolve(process.cwd(), '.banco-local'),
 
   /**

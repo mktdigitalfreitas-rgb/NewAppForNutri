@@ -188,3 +188,48 @@ Duas correções, as duas só ativas quando `CORS_ORIGIN` está preenchida:
 
 Sem `CORS_ORIGIN` — o caso do celular, que não precisa de CORS — tudo fica no
 padrão restritivo.
+
+## 16. O esquema vira código TypeScript, não um arquivo `.sql` ao lado
+
+O esquema morava em `src/db/sql/001_esquema_inicial.sql` e era lido do disco em
+tempo de execução. O `tsc` não copia `.sql` para `dist/`, e o
+`loadMigrations()` devolvia lista vazia quando não achava a pasta — então o
+comando de produção que o próprio README mandava rodar (`npm run build` e
+`node dist/server.js`) subia anunciando que o banco estava em dia **sem ter
+criado uma tabela sequer**. Falhava calado, que é o pior jeito de falhar.
+
+O SQL passou para `src/db/migrations.ts`, dentro de um template literal, e
+`loadMigrations()` agora **lança erro** se a lista vier vazia: isso nunca é um
+estado legítimo. O `.sql` foi apagado para não existir uma segunda fonte da
+verdade. Conferido byte a byte antes de apagar.
+
+## 17. A API na Vercel: uma função só, e migração desligada por padrão lá
+
+`api/index.ts` é a função que a Vercel executa. Ela monta o Fastify uma vez por
+processo e entrega a requisição com `app.server.emit('request', ...)`; o
+`vercel.json` manda **todas** as rotas para ela, então o roteamento continua
+sendo do Fastify, não da Vercel.
+
+Em produção a migração não deve rodar a cada chamada: várias instâncias da
+função sobem ao mesmo tempo e todas tentariam migrar juntas. Daí a variável
+`RUN_MIGRATIONS` (padrão ligado, para não quebrar quem roda na própria
+máquina) — na Vercel ela vai em `false`, e o esquema é aplicado uma vez, à
+mão, pelo Supabase.
+
+O `/health` passou a perguntar ao banco (`SELECT 1`) em vez de só responder
+"ok": implantação com banco mal configurado é o erro mais comum, e ele tem de
+aparecer no primeiro teste. A mensagem do erro **não** vai na resposta — ela
+carrega o endereço e o usuário do banco.
+
+## 18. O app web é uma página só, e isso dita a configuração da Vercel
+
+O Expo exporta com `output: "single"`: um `index.html` e o roteamento acontece
+no navegador. Se a Vercel responder 404 para `/plano`, quem abrir um link
+direto ou recarregar a página cai num erro — por isso o `vercel.json` do app
+reescreve tudo que não for arquivo real para `/`.
+
+Com `output: "single"` o Expo **ignora** `app/+html.tsx` (esse arquivo só vale
+na renderização estática). O ponto de customização do HTML é
+`public/index.html`, que o CLI lê no lugar do modelo padrão e onde ele
+substitui `%LANG_ISO_CODE%` e `%WEB_TITLE%`. É lá que entram o manifesto, os
+ícones e as metas do iPhone — foi isso que tornou o site instalável.

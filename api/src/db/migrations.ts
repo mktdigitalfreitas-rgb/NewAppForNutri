@@ -1,13 +1,44 @@
+/**
+ * As migrações do banco, EMBUTIDAS no código.
+ *
+ * Elas já moraram em arquivos `.sql` lidos do disco, e isso estava quebrado
+ * de um jeito silencioso: `npm run build` não copiava os `.sql` para `dist/`,
+ * e o carregador devolvia lista VAZIA quando não achava a pasta. O resultado
+ * é que `node dist/server.js` — o comando de produção que o README documenta
+ * — subia anunciando "banco já está atualizado" com zero migrações
+ * aplicadas, e só quebrava na primeira consulta, com "relation users does
+ * not exist". Num banco que já tivesse as tabelas, nem isso: o sistema de
+ * migração estaria morto sem ninguém notar.
+ *
+ * Embutido, o SQL acompanha o código para onde ele for — `dist/`, um pacote
+ * de função serverless, um contêiner — e não há caminho de arquivo para dar
+ * errado. O preço é escrever SQL dentro de uma string, e ele é pequeno perto
+ * de uma migração que não roda sem avisar.
+ *
+ * Para acrescentar uma migração: some um objeto a esta lista, com `version`
+ * maior que a última. NUNCA edite uma que já foi aplicada em produção.
+ */
+export interface Migration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+export const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    name: 'esquema_inicial',
+    sql: `
 -- Esquema do NutriApp — PostgreSQL.
 --
 -- Três decisões deste arquivo que não são óbvias:
 --
---  1. As DATAS DE CALENDÁRIO são `text` no formato AAAA-MM-DD, não `date`.
+--  1. As DATAS DE CALENDÁRIO são \`text\` no formato AAAA-MM-DD, não \`date\`.
 --     É de propósito. O dia de um registro é o dia do aparelho do paciente,
 --     não o do servidor; guardar como data convidaria o fuso do servidor a
 --     deslocar o dia de alguém que registrou o jantar às 23h.
 --
---  2. Os BOOLEANOS são `integer` 0/1, não `boolean`. Assim a camada de dados
+--  2. Os BOOLEANOS são \`integer\` 0/1, não \`boolean\`. Assim a camada de dados
 --     não precisa traduzir nada ao ler nem ao escrever, e o app recebe o
 --     mesmo 0/1 em toda a API.
 --
@@ -84,7 +115,7 @@ CREATE TABLE IF NOT EXISTS patients (
 );
 CREATE INDEX IF NOT EXISTS idx_patients_nutritionist ON patients (nutritionist_id);
 
--- As chaves por paciente do PRD. Quando `show_calories` está desligada,
+-- As chaves por paciente do PRD. Quando \`show_calories\` está desligada,
 -- NENHUM valor de caloria ou macro sai da API para aquele paciente — isso é
 -- aplicado no servidor, não escondido na tela.
 CREATE TABLE IF NOT EXISTS patient_settings (
@@ -331,3 +362,6 @@ ALTER TABLE push_tokens       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE foods             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE analysis_usage    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE analysis_feedback ENABLE ROW LEVEL SECURITY;
+`,
+  },
+];
