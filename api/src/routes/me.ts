@@ -36,7 +36,13 @@ import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
 import { badRequest, forbidden, notFound, tooManyRequests } from '../lib/errors.js';
 import { deletePhoto, isAcceptedMediaType, readPhotoAsBase64, savePhoto } from '../lib/photos.js';
 import { currentPatient, requirePatient } from './guards.js';
-import { commentPublic, mealPublic, patientForSelf, settingsPublic } from './presenters.js';
+import {
+  commentPublic,
+  dayAdherencePublic,
+  mealPublic,
+  patientForSelf,
+  settingsPublic,
+} from './presenters.js';
 
 const isoDate = z
   .string()
@@ -126,8 +132,11 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         time: meal.time,
         description: meal.description,
         substitutions: meal.substitutions,
-        // A kcal planejada da refeição também respeita a chave.
-        kcal: settings.show_calories === 1 ? meal.kcal : null,
+        // A kcal planejada respeita a chave, e o campo é OMITIDO em vez de
+        // vir nulo: um campo presente é um lugar onde a tela desenha espaço
+        // para caloria, e para quem o profissional decidiu poupar de números
+        // esse espaço não deve existir.
+        ...(settings.show_calories === 1 ? { kcal: meal.kcal } : {}),
         done: checkedSet.has(meal.id) || loggedPlanMeals.has(meal.id),
       })),
       meals: meals.map((meal) =>
@@ -186,7 +195,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         description: meal.description,
         substitutions: meal.substitutions,
         weekday: meal.weekday,
-        kcal: settings.show_calories === 1 ? meal.kcal : null,
+        ...(settings.show_calories === 1 ? { kcal: meal.kcal } : {}),
       })),
       routine: tasks,
     };
@@ -595,7 +604,9 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     const response: Record<string, unknown> = {
       from,
       to: query.to,
-      adherence: await adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal),
+      adherence: (
+        await adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal)
+      ).map((day) => dayAdherencePublic(day, settings.show_calories === 1)),
     };
     if (settings.show_weight === 1) {
       response.weights = (await listWeights(app.db, patient.id, from, query.to)).map((row) => ({

@@ -1,0 +1,175 @@
+/**
+ * Apoio aos testes.
+ *
+ * Cada arquivo de teste abre o SEU banco Postgres em memória (PGlite) e sobe
+ * a sua própria instância do app. Nada é compartilhado entre arquivos: um
+ * teste não pode quebrar por causa de dado que outro deixou para trás, e os
+ * arquivos rodam em paralelo.
+ *
+ * É Postgres de verdade, não um arremedo: as mesmas migrações que vão para o
+ * Supabase, as mesmas restrições, as mesmas cascatas. Um teste que passa aqui
+ * passa em produção pelo mesmo motivo.
+ */
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from '../src/app.js';
+import { upsertFoods } from '../src/data/foods.js';
+import { createPgliteDb, runMigrations, type Db } from '../src/db/index.js';
+
+process.env.JWT_SECRET ??= 'segredo-de-teste-com-tamanho-mais-que-suficiente';
+
+export interface Harness {
+  app: FastifyInstance;
+  db: Db;
+  close: () => Promise<void>;
+}
+
+export async function criarApp(): Promise<Harness> {
+  const db = await createPgliteDb();
+  await runMigrations(db);
+  const app = await buildApp({ db, logger: false });
+  return {
+    app,
+    db,
+    close: async () => {
+      await app.close();
+      await db.close();
+    },
+  };
+}
+
+export interface Resposta<T = any> {
+  status: number;
+  body: T;
+}
+
+/** Uma chamada HTTP ao app, sem rede: `inject` roda o ciclo inteiro do Fastify. */
+export async function chamar<T = any>(
+  app: FastifyInstance,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  url: string,
+  options: { token?: string; body?: unknown } = {},
+): Promise<Resposta<T>> {
+  const response = await app.inject({
+    method,
+    url,
+    headers: options.token ? { authorization: `Bearer ${options.token}` } : {},
+    ...(options.body === undefined ? {} : { payload: options.body as object }),
+  });
+  let body: unknown = null;
+  try {
+    body = response.json();
+  } catch {
+    body = response.body;
+  }
+  return { status: response.statusCode, body: body as T };
+}
+
+export interface Nutricionista {
+  token: string;
+  id: number;
+  email: string;
+  inviteCode: { code: string; pin: string };
+}
+
+export async function criarNutricionista(
+  app: FastifyInstance,
+  email = 'ana@exemplo.com',
+): Promise<Nutricionista> {
+  const resposta = await chamar(app, 'POST', '/auth/register', {
+    body: { name: 'Dra. Ana Souza', email, password: 'senha-de-teste' },
+  });
+  if (resposta.status !== 201) {
+    throw new Error(`não criou o nutricionista: ${JSON.stringify(resposta.body)}`);
+  }
+  return {
+    token: resposta.body.token,
+    id: resposta.body.user.id,
+    email,
+    inviteCode: resposta.body.inviteCode,
+  };
+}
+
+export interface Paciente {
+  token: string;
+  /** id da FICHA (patients.id), que é o que as rotas usam. */
+  id: number;
+  userId: number;
+  email: string;
+  senhaTemporaria: string;
+}
+
+export async function criarPaciente(
+  app: FastifyInstance,
+  nutri: Nutricionista,
+  dados: Record<string, unknown> = {},
+): Promise<Paciente> {
+  const email = (dados.email as string) ?? 'joao@exemplo.com';
+  const criado = await chamar(app, 'POST', '/patients', {
+    token: nutri.token,
+    body: {
+      name: 'João da Silva',
+      email,
+      heightCm: 178,
+      startWeightKg: 92,
+      targetWeightKg: 80,
+      kcalGoal: 2100,
+      proteinGoalG: 150,
+      sex: 'male',
+      birthDate: '1990-04-10',
+      activityLevel: 'light',
+      ...dados,
+    },
+  });
+  if (criado.status !== 201) {
+    throw new Error(`não criou o paciente: ${JSON.stringify(criado.body)}`);
+  }
+  const login = await chamar(app, 'POST', '/auth/login', {
+    body: { email, password: criado.body.temporaryPassword },
+  });
+  return {
+    token: login.body.token,
+    id: criado.body.patient.id,
+    userId: login.body.user.id,
+    email,
+    senhaTemporaria: criado.body.temporaryPassword,
+  };
+}
+
+/** Um plano de três refeições, para os testes de aderência e de "Fiz ✓". */
+export async function criarPlano(
+  app: FastifyInstance,
+  nutri: Nutricionista,
+  pacienteId: number,
+): Promise<Array<{ id: number; name: string }>> {
+  const resposta = await chamar(app, 'PUT', `/patients/${pacienteId}/plan`, {
+    token: nutri.token,
+    body: {
+      meals: [
+        { name: 'Café da manhã', time: '07:30', kcal: 450 },
+        { name: 'Almoço', time: '12:30', kcal: 800 },
+        { name: 'Jantar', time: '19:30', kcal: 650 },
+      ],
+    },
+  });
+  if (resposta.status !== 200) {
+    throw new Error(`não criou o plano: ${JSON.stringify(resposta.body)}`);
+  }
+  return resposta.body.meals;
+}
+
+/** Carrega os alimentos que os testes de busca e de análise usam. */
+export async function carregarAlimentos(db: Db): Promise<void> {
+  await upsertFoods(db, [
+    { source: 'taco', name: 'Arroz, tipo 1, cozido', kcal: 128, proteinG: 2.5, carbG: 28.1, fatG: 0.2, fiberG: 1.6, synonyms: ['arroz', 'arroz branco'] },
+    { source: 'taco', name: 'Feijão, carioca, cozido', kcal: 76, proteinG: 4.8, carbG: 13.6, fatG: 0.5, fiberG: 8.5, synonyms: ['feijão', 'feijão carioca'] },
+    { source: 'taco', name: 'Frango, peito, sem pele, grelhado', kcal: 159, proteinG: 32, carbG: 0, fatG: 2.5, fiberG: null, synonyms: ['frango', 'peito de frango', 'frango grelhado'] },
+    { source: 'taco', name: 'Ovo, galinha, inteiro, cozido', kcal: 146, proteinG: 13.3, carbG: 0.6, fatG: 9.5, fiberG: null, synonyms: ['ovo', 'ovo cozido', 'ovos'] },
+    { source: 'taco', name: 'Ovo, galinha, inteiro, frito', kcal: 240, proteinG: 15.6, carbG: 1.2, fatG: 18.6, fiberG: null, synonyms: ['ovo frito'] },
+    { source: 'taco', name: 'Mandioca, cozida', kcal: 125, proteinG: 0.6, carbG: 30.1, fatG: 0.3, fiberG: 1.6, synonyms: ['mandioca', 'aipim', 'macaxeira'] },
+    { source: 'taco', name: 'Banana, prata, crua', kcal: 98, proteinG: 1.3, carbG: 26, fatG: 0.1, fiberG: 2, synonyms: ['banana'] },
+  ]);
+}
+
+/** Um PNG 1x1 válido em base64, para as rotas que recebem foto. */
+export const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';

@@ -1,0 +1,317 @@
+/**
+ * Dados de demonstração.
+ *
+ *   npm run seed
+ *
+ * Cria uma nutricionista e três pacientes com 30 dias de histórico, para o
+ * app abrir com tela cheia em vez de vazia. Os três existem para mostrar
+ * situações diferentes, que é o que o profissional de fato vê:
+ *
+ *   Mariana  segue bem, registra quase todo dia
+ *   Rafael   registra pouco, tem dias em branco
+ *   Beatriz  sumiu há mais de uma semana (dispara o alerta de inatividade)
+ *
+ * NÃO use em produção: as senhas estão escritas aqui. O script recusa rodar
+ * quando NODE_ENV é production.
+ */
+import { config } from '../config.js';
+import { upsertFoods } from '../data/foods.js';
+import { createMealComment, createMealLog, upsertMeasurement, upsertWeight } from '../data/logs.js';
+import { createMessage, ensureQuickReplies } from '../data/messages.js';
+import { createPatient, ensureInviteCode, updateSettings } from '../data/patients.js';
+import { replaceDietPlan, replaceRoutine, setMealCheck, upsertRoutineCheck } from '../data/plan.js';
+import type { MealItem } from '../data/types.js';
+import { createUser, findUserByEmail } from '../data/users.js';
+import { openDatabase, runMigrations, type Db } from '../db/index.js';
+import { addDays, todayUtc } from '../lib/dates.js';
+import { hashPassword } from '../lib/password.js';
+
+const SENHA = 'demo1234';
+
+/** Um gerador pseudoaleatório com semente, para o seed sair igual toda vez. */
+function geradorDe(semente: number): () => number {
+  let estado = semente;
+  return () => {
+    estado = (estado * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return estado / 2_147_483_648;
+  };
+}
+
+const item = (name: string, grams: number, kcal: number, p: number, c: number, g: number): MealItem => ({
+  name,
+  grams,
+  kcal,
+  protein_g: p,
+  carb_g: c,
+  fat_g: g,
+  fiber_g: null,
+  source: 'taco',
+  food_id: null,
+  confidence: null,
+});
+
+/**
+ * As refeições de demonstração.
+ *
+ * As porções foram escolhidas para que um dia COMPLETO some perto de 1700
+ * kcal, que é a meta da Mariana. Isso não é capricho: a aderência julga o dia
+ * pela distância até a meta, então porções simbólicas faziam a paciente que
+ * registra todos os dias aparecer como quem não cumpriu nada.
+ */
+const CAFES = [
+  [item('Pão francês', 100, 300, 8, 58.6, 3.1), item('Ovo cozido', 50, 73, 6.7, 0.3, 4.8)],
+  [item('Tapioca', 100, 344, 0, 85.4, 0.2), item('Queijo minas frescal', 30, 79, 5.2, 1, 6.1)],
+  [item('Aveia em flocos', 50, 197, 7, 33.3, 4.3), item('Banana prata', 100, 98, 1.3, 26, 0.1), item('Leite integral', 200, 120, 6.4, 9.4, 6.6)],
+];
+const ALMOCOS = [
+  [item('Arroz, tipo 1, cozido', 200, 256, 5, 56.2, 0.4), item('Feijão, carioca, cozido', 150, 114, 7.2, 20.4, 0.8), item('Frango, peito, grelhado', 150, 239, 48, 0, 3.8), item('Salada de alface e tomate', 80, 10, 1, 1.9, 0.2), item('Azeite de oliva', 5, 44, 0, 0, 5)],
+  [item('Arroz, tipo 1, cozido', 180, 230, 4.5, 50.6, 0.4), item('Carne bovina, patinho, grelhado', 150, 329, 53.9, 0, 11), item('Salada de alface e tomate', 80, 10, 1, 1.9, 0.2), item('Azeite de oliva', 10, 88, 0, 0, 10)],
+  [item('Macarrão, cozido', 250, 255, 8.3, 49.8, 2.8), item('Carne moída cozida', 150, 318, 40.1, 0, 16.4), item('Azeite de oliva', 10, 88, 0, 0, 10)],
+];
+const TARDES = [
+  [item('Maçã', 130, 73, 0.4, 19.8, 0), item('Castanha-de-caju torrada', 20, 114, 3.7, 5.8, 9.3)],
+];
+const JANTARES = [
+  [item('Tilápia grelhada', 180, 166, 36, 0, 1.6), item('Batata-doce, cozida', 250, 193, 1.5, 46, 0.3), item('Azeite de oliva', 10, 88, 0, 0, 10)],
+  [item('Omelete de 2 ovos', 120, 288, 18.7, 1.4, 22.3), item('Brócolis cozido', 150, 38, 3.2, 6.6, 0.8), item('Pão integral', 50, 127, 4.7, 25, 1.9)],
+  [item('Sopa de legumes', 500, 300, 11.7, 46.7, 6.7), item('Pão integral', 60, 152, 5.6, 29.9, 2.2)],
+];
+
+interface Perfil {
+  name: string;
+  email: string;
+  chanceDeRegistrar: number;
+  diasSumido: number;
+  dados: Record<string, unknown>;
+  chaves?: Record<string, boolean>;
+}
+
+const PERFIS: Perfil[] = [
+  {
+    name: 'Mariana Lopes',
+    email: 'mariana@exemplo.com',
+    chanceDeRegistrar: 0.9,
+    diasSumido: 0,
+    dados: {
+      birthDate: '1992-03-14', heightCm: 165, startWeightKg: 74, targetWeightKg: 66,
+      goal: 'Reduzir 8 kg com mais saciedade nas refeições', kcalGoal: 1700, proteinGoalG: 110,
+      sex: 'female', activityLevel: 'moderate', energyFormula: 'mifflin',
+      privateNotes: 'Boa adesão. Relata fome à tarde; aumentamos a proteína do almoço.',
+    },
+  },
+  {
+    name: 'Rafael Nunes',
+    email: 'rafael@exemplo.com',
+    chanceDeRegistrar: 0.45,
+    diasSumido: 1,
+    dados: {
+      birthDate: '1985-11-02', heightCm: 178, startWeightKg: 96, targetWeightKg: 84,
+      goal: 'Perder peso e melhorar exames', kcalGoal: 2200, proteinGoalG: 150,
+      sex: 'male', activityLevel: 'light', energyFormula: 'mifflin',
+      privateNotes: 'Registra pouco. Combinamos usar só o "Fiz ✓" nos dias de trabalho.',
+    },
+  },
+  {
+    name: 'Beatriz Alves',
+    email: 'beatriz@exemplo.com',
+    chanceDeRegistrar: 0.6,
+    diasSumido: 9,
+    dados: {
+      birthDate: '1998-07-21', heightCm: 170, startWeightKg: 62, targetWeightKg: 62,
+      goal: 'Recuperar relação tranquila com a comida', kcalGoal: 2000,
+      sex: 'female', activityLevel: 'active', energyFormula: 'mifflin',
+      privateNotes:
+        'Acompanhamento com a psicóloga. Exibição de calorias e de peso DESLIGADA, a pedido dela.',
+    },
+    // O caso que a decisão 5 do PRD existe para atender: a paciente usa o app
+    // inteiro, sem ver número nenhum.
+    chaves: { showCalories: false, showWeight: false },
+  },
+];
+
+async function semearPaciente(db: Db, nutricionistaId: number, perfil: Perfil, hoje: string) {
+  const existente = await findUserByEmail(db, perfil.email);
+  if (existente) {
+    console.log(`  ${perfil.name} já existe, pulando`);
+    return;
+  }
+
+  const user = await createUser(db, {
+    role: 'patient',
+    name: perfil.name,
+    email: perfil.email,
+    passwordHash: await hashPassword(SENHA),
+  });
+  const patient = await createPatient(db, {
+    userId: user.id,
+    nutritionistId: nutricionistaId,
+    status: 'active',
+    ...perfil.dados,
+  });
+  if (perfil.chaves) await updateSettings(db, patient.id, perfil.chaves);
+
+  const plano = await replaceDietPlan(db, patient.id, [
+    { name: 'Café da manhã', time: '07:30', kcal: 400, description: 'Opção com proteína' },
+    { name: 'Almoço', time: '12:30', kcal: 700, substitutions: 'Trocar o arroz por quinoa ou batata-doce' },
+    { name: 'Café da tarde', time: '16:00', kcal: 200, description: 'Fruta e uma castanha' },
+    { name: 'Jantar', time: '19:30', kcal: 500 },
+  ]);
+  await replaceRoutine(db, patient.id, [
+    { kind: 'water', label: 'Beber 2 L de água', target: 2000, unit: 'ml' },
+    { kind: 'exercise', label: 'Caminhar 30 minutos', target: 30, unit: 'min' },
+  ]);
+
+  const sorteio = geradorDe(perfil.email.length * 7919);
+  const pesoInicial = (perfil.dados.startWeightKg as number) ?? 70;
+  const alvo = (perfil.dados.targetWeightKg as number) ?? pesoInicial;
+  let refeicoesCriadas = 0;
+
+  for (let atras = 29; atras >= perfil.diasSumido; atras -= 1) {
+    const dia = addDays(hoje, -atras);
+    if (sorteio() > perfil.chanceDeRegistrar) continue; // dia em branco
+
+    // Metade dos dias com registro de verdade, metade só com "Fiz ✓" — é como
+    // o app é usado: o caminho curto existe para ser usado.
+    const soMarcando = sorteio() < 0.4;
+    const escolha = Math.floor(sorteio() * 3);
+
+    for (const [indice, refeicao] of plano.entries()) {
+      if (sorteio() > 0.85) continue; // uma refeição esquecida aqui e ali
+      if (soMarcando) {
+        await setMealCheck(db, { patientId: patient.id, dietMealId: refeicao.id, date: dia, done: true });
+        continue;
+      }
+      const itens =
+        indice === 0 ? CAFES[escolha]!
+        : indice === 1 ? ALMOCOS[escolha]!
+        : indice === 2 ? TARDES[0]!
+        : JANTARES[escolha]!;
+      await createMealLog(db, {
+        patientId: patient.id,
+        date: dia,
+        time: refeicao.time,
+        dietMealId: refeicao.id,
+        title: refeicao.name,
+        items: itens,
+        origin: 'manual',
+      });
+      refeicoesCriadas += 1;
+    }
+
+    // Peso a cada ~4 dias, caindo aos poucos rumo ao alvo.
+    if (atras % 4 === 0) {
+      const progresso = (29 - atras) / 29;
+      const peso = pesoInicial + (alvo - pesoInicial) * progresso * 0.6 + (sorteio() - 0.5) * 0.6;
+      await upsertWeight(db, { patientId: patient.id, date: dia, weightKg: Math.round(peso * 10) / 10 });
+    }
+    await upsertRoutineCheck(db, {
+      patientId: patient.id,
+      taskId: (await db.get<{ id: number }>(
+        'SELECT id FROM routine_tasks WHERE patient_id = @id ORDER BY position LIMIT 1',
+        { id: patient.id },
+      ))!.id,
+      date: dia,
+      done: true,
+      value: Math.round(1200 + sorteio() * 1000),
+    });
+  }
+
+  await upsertMeasurement(db, {
+    patientId: patient.id,
+    date: addDays(hoje, -28),
+    waistCm: 92, hipCm: 104, armCm: 31, notes: 'Primeira avaliação',
+  });
+  await upsertMeasurement(db, {
+    patientId: patient.id,
+    date: addDays(hoje, -7),
+    waistCm: 88, hipCm: 101, armCm: 31.5, notes: 'Cintura reduziu 4 cm',
+  });
+
+  await createMessage(db, {
+    patientId: patient.id,
+    senderRole: 'patient',
+    senderUserId: user.id,
+    body: 'Oi! Posso trocar o arroz do almoço por batata-doce?',
+  });
+  await createMessage(db, {
+    patientId: patient.id,
+    senderRole: 'nutritionist',
+    senderUserId: nutricionistaId,
+    body: 'Pode sim, na mesma quantidade. Qualquer dúvida me chame.',
+  });
+
+  // Um comentário do profissional numa refeição, para a tela não nascer muda.
+  const ultima = await db.get<{ id: number }>(
+    'SELECT id FROM meal_logs WHERE patient_id = @id ORDER BY date DESC, id DESC LIMIT 1',
+    { id: patient.id },
+  );
+  if (ultima) {
+    await createMealComment(db, {
+      mealLogId: ultima.id,
+      authorUserId: nutricionistaId,
+      authorRole: 'nutritionist',
+      body: 'Ótima combinação, continue assim!',
+      emoji: '👏',
+    });
+  }
+
+  console.log(
+    `  ${perfil.name}: plano de 4 refeições, ${refeicoesCriadas} refeições registradas` +
+      (perfil.diasSumido > 0
+        ? `, ${perfil.diasSumido} ${perfil.diasSumido === 1 ? 'dia' : 'dias'} sem registro`
+        : '') +
+      (perfil.chaves ? ', com calorias e peso ocultos' : ''),
+  );
+}
+
+async function main(): Promise<void> {
+  if (config.isProduction) {
+    throw new Error('O seed não roda em produção: as senhas dele são públicas.');
+  }
+
+  const db = await openDatabase();
+  try {
+    await runMigrations(db);
+
+    const email = 'nutricionista@exemplo.com';
+    let nutri = await findUserByEmail(db, email);
+    if (!nutri) {
+      nutri = await createUser(db, {
+        role: 'nutritionist',
+        name: 'Dra. Ana Souza',
+        email,
+        passwordHash: await hashPassword(SENHA),
+      });
+    }
+    await ensureQuickReplies(db, nutri.id);
+    const convite = await ensureInviteCode(db, nutri.id);
+
+    // Alguns alimentos, para a busca funcionar mesmo sem importar a TACO.
+    await upsertFoods(db, [
+      { source: 'taco', name: 'Arroz, tipo 1, cozido', kcal: 128, proteinG: 2.5, carbG: 28.1, fatG: 0.2, fiberG: 1.6, synonyms: ['arroz', 'arroz branco'] },
+      { source: 'taco', name: 'Feijão, carioca, cozido', kcal: 76, proteinG: 4.8, carbG: 13.6, fatG: 0.5, fiberG: 8.5, synonyms: ['feijão', 'feijão carioca'] },
+      { source: 'taco', name: 'Frango, peito, sem pele, grelhado', kcal: 159, proteinG: 32, carbG: 0, fatG: 2.5, fiberG: null, synonyms: ['frango', 'peito de frango'] },
+    ]);
+
+    const hoje = todayUtc();
+    console.log('Criando pacientes de demonstração:');
+    for (const perfil of PERFIS) {
+      await semearPaciente(db, nutri.id, perfil, hoje);
+    }
+
+    console.log('\nPronto. Para entrar no app:');
+    console.log(`  nutricionista  ${email}       senha ${SENHA}`);
+    for (const perfil of PERFIS) {
+      console.log(`  paciente       ${perfil.email}${' '.repeat(Math.max(0, 22 - perfil.email.length))} senha ${SENHA}`);
+    }
+    console.log(`\n  Código do Profissional: ${convite.code}   PIN: ${convite.pin}`);
+    console.log('\nTroque essas senhas antes de pôr qualquer dado real aqui.');
+  } finally {
+    await db.close();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

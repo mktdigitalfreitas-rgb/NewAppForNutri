@@ -103,6 +103,41 @@ export function patientForSelf(
   return base;
 }
 
+/**
+ * Um dia do calendário de aderência, como o PACIENTE o vê.
+ *
+ * O estado do dia pode aparecer sempre — é o que a tela colore. O que não
+ * pode aparecer com `show_calories` desligada são os números: o total do dia
+ * e a meta. Sem este filtro o calendário de 30 dias devolvia a meta 30 vezes
+ * a quem o profissional decidiu poupar dela, e foi assim que o vazamento
+ * apareceu, num campo que ninguém olhava.
+ */
+export function dayAdherencePublic(
+  day: {
+    date: string;
+    state: string;
+    plannedMeals: number;
+    doneMeals: number;
+    kcal: number;
+    kcalGoal: number | null;
+    hasAnyRecord: boolean;
+  },
+  showCalories: boolean,
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    date: day.date,
+    state: day.state,
+    plannedMeals: day.plannedMeals,
+    doneMeals: day.doneMeals,
+    hasAnyRecord: day.hasAnyRecord,
+  };
+  if (showCalories) {
+    base.kcal = day.kcal;
+    base.kcalGoal = day.kcalGoal;
+  }
+  return base;
+}
+
 export function commentPublic(comment: MealCommentRow): Record<string, unknown> {
   return {
     id: comment.id,
