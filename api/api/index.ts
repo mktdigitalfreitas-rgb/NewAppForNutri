@@ -20,12 +20,14 @@ import { assertProductionConfig } from '../src/config.js';
  */
 let pronto: Promise<FastifyInstance> | undefined;
 
-function iniciar(): Promise<FastifyInstance> {
+// `async` de propósito: `assertProductionConfig` lança na hora, e sem isto o
+// erro escaparia antes de virar uma promessa rejeitada — o `try` lá embaixo
+// nunca o pegaria.
+async function iniciar(): Promise<FastifyInstance> {
   assertProductionConfig();
-  return buildApp().then(async (app) => {
-    await app.ready();
-    return app;
-  });
+  const app = await buildApp();
+  await app.ready();
+  return app;
 }
 
 export default async function handler(
@@ -40,6 +42,24 @@ export default async function handler(
     throw erro;
   });
 
-  const app = await pronto;
+  let app: FastifyInstance;
+  try {
+    app = await pronto;
+  } catch (erro) {
+    // Se a função não sobe, o motivo quase sempre é variável de ambiente
+    // faltando no painel. Sem este bloco a Vercel devolveria a sua página
+    // genérica de erro, e quem está implantando não saberia onde olhar.
+    // O motivo em si vai só para o log: ele cita o nome do banco.
+    console.error('a API não conseguiu subir', erro);
+    response.statusCode = 500;
+    response.setHeader('content-type', 'application/json; charset=utf-8');
+    response.end(
+      JSON.stringify({
+        error: 'A API não conseguiu subir. Confira as variáveis de ambiente do projeto na Vercel.',
+      }),
+    );
+    return;
+  }
+
   app.server.emit('request', request, response);
 }

@@ -5,8 +5,11 @@ pacientes. Postgres (Supabase), análise de foto em duas etapas e as chaves por
 paciente aplicadas no servidor.
 
 **Estado:** a API está completa e funcionando — 54 rotas, 117 testes
-automatizados passando. O aplicativo de celular ainda não existe (ver
-[O que falta](#o-que-falta)).
+automatizados passando. O aplicativo também está pronto, em `../app`.
+
+Para colocar os dois no ar de graça, siga o [PUBLICAR.md](../PUBLICAR.md) na
+raiz do projeto: a API vira uma função na Vercel (`api/index.ts` e
+`vercel.json` já estão prontos) e o banco continua no Supabase.
 
 ---
 

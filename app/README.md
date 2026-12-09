@@ -5,6 +5,9 @@ API deste projeto (`../api`) e **não guarda nenhum segredo**: a chave da
 Anthropic, a senha do banco e a chave de serviço do Supabase ficam na API.
 O que o app guarda é o token da sessão, no cofre do aparelho.
 
+Para publicar na internet e instalar no celular, siga o
+[PUBLICAR.md](../PUBLICAR.md) na raiz do projeto.
+
 ## Passo a passo para rodar
 
 Você precisa do Node 20 ou mais novo. Tudo abaixo é gratuito.
