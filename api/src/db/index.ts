@@ -27,6 +27,17 @@ pg.types.setTypeParser(pg.types.builtins.INT8, (value: string) => Number(value))
 /** NUMERIC também vem como string; as somas da aplicação são float. */
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value: string) => Number(value));
 
+/**
+ * Por padrão o driver transforma `timestamptz` num objeto `Date` do
+ * JavaScript. Aqui queremos o texto ISO, por três razões: é o que a API
+ * entrega ao app, é comparável e ordenável como string, e é igual nos dois
+ * motores — sem isso, o mesmo código receberia `Date` e o tipo declarado
+ * (`string`) seria mentira.
+ */
+const isoTimestamp = (value: string): string => new Date(value).toISOString();
+pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, isoTimestamp);
+pg.types.setTypeParser(pg.types.builtins.TIMESTAMP, isoTimestamp);
+
 export type QueryParams = Record<string, unknown> | unknown[] | undefined;
 
 export interface Db {
@@ -185,6 +196,8 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
     parsers: {
       [types.INT8]: (value: string) => Number(value),
       [types.NUMERIC]: (value: string) => Number(value),
+      [types.TIMESTAMPTZ]: isoTimestamp,
+      [types.TIMESTAMP]: isoTimestamp,
     },
   });
 
