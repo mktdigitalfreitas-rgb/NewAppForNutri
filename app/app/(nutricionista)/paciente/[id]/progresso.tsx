@@ -1,0 +1,180 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { chamarApi } from '@/api/cliente';
+import type { DiaDeAderencia, Medida } from '@/api/tipos';
+import {
+  Aviso,
+  Botao,
+  Cartao,
+  Carregando,
+  Linha,
+  Tela,
+  Txt,
+  Vazio,
+} from '@/componentes/base';
+import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
+import { useRecurso } from '@/estado/recurso';
+import { useToken } from '@/estado/sessao';
+import { dataCurta, numero, variacao } from '@/formato';
+import { espaco, raio, useCores } from '@/tema';
+
+interface RespostaDoProgresso {
+  from: string;
+  to: string;
+  startWeightKg: number | null;
+  targetWeightKg: number | null;
+  weights: { date: string; weightKg: number }[];
+  measurements: Medida[];
+  adherence: DiaDeAderencia[];
+}
+
+const MEDIDAS: { campo: keyof Medida; rotulo: string }[] = [
+  { campo: 'waist_cm', rotulo: 'Cintura' },
+  { campo: 'hip_cm', rotulo: 'Quadril' },
+  { campo: 'arm_cm', rotulo: 'Braço' },
+  { campo: 'chest_cm', rotulo: 'Peito' },
+  { campo: 'thigh_cm', rotulo: 'Coxa' },
+];
+
+export default function ProgressoDoPaciente() {
+  const cores = useCores();
+  const router = useRouter();
+  const token = useToken();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [dias, setDias] = useState(90);
+
+  const buscar = useCallback(
+    () => chamarApi<RespostaDoProgresso>(`/patients/${id}/progress?days=${dias}`, { token }),
+    [token, id, dias],
+  );
+  const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
+
+  if (carregando) return <Carregando texto="Carregando o progresso…" />;
+
+  const pesos = dados?.weights ?? [];
+  const primeiro = pesos[0];
+  const ultimo = pesos[pesos.length - 1];
+  const medidas = [...(dados?.measurements ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  const ultimaMedida = medidas[0];
+  const penultimaMedida = medidas[1];
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
+      <Tela atualizando={atualizando} onAtualizar={recarregar}>
+        <Botao titulo="Ficha" variante="texto" icone="chevron-back" onPress={() => router.back()} />
+        <Txt tipo="titulo">Progresso</Txt>
+
+        {erro ? <Aviso texto={erro} /> : null}
+
+        <Linha style={{ gap: espaco.sm }}>
+          {[30, 90, 180].map((opcao) => (
+            <Pressable
+              key={opcao}
+              onPress={() => setDias(opcao)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: dias === opcao }}
+              style={{
+                paddingHorizontal: espaco.md,
+                paddingVertical: espaco.sm,
+                borderRadius: raio.cheio,
+                backgroundColor: dias === opcao ? cores.principalFraco : cores.neutroFraco,
+                borderWidth: 1,
+                borderColor: dias === opcao ? cores.principal : cores.borda,
+              }}
+            >
+              <Txt tipo="legenda" cor={dias === opcao ? 'principal' : 'fraco'}>
+                {opcao} dias
+              </Txt>
+            </Pressable>
+          ))}
+        </Linha>
+
+        <Cartao style={{ gap: espaco.md }}>
+          <Txt tipo="secao">Aderência</Txt>
+          {(dados?.adherence ?? []).length === 0 ? (
+            <Txt tipo="legenda" cor="apagado">Sem dias no período.</Txt>
+          ) : (
+            <CalendarioDeAderencia dias={dados?.adherence ?? []} />
+          )}
+        </Cartao>
+
+        <Cartao style={{ gap: espaco.md }}>
+          <Txt tipo="secao">Peso</Txt>
+          {pesos.length === 0 ? (
+            <Txt tipo="legenda" cor="apagado">Nenhum peso registrado no período.</Txt>
+          ) : (
+            <>
+              <GraficoDePeso pesos={pesos} meta={dados?.targetWeightKg} />
+              {primeiro && ultimo && pesos.length > 1 ? (
+                <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
+                  <View style={{ gap: 2 }}>
+                    <Txt tipo="legenda" cor="apagado">no período</Txt>
+                    <Txt tipo="corpoForte">
+                      {variacao(ultimo.weightKg - primeiro.weightKg)}
+                    </Txt>
+                  </View>
+                  {dados?.startWeightKg != null ? (
+                    <View style={{ gap: 2 }}>
+                      <Txt tipo="legenda" cor="apagado">desde o início</Txt>
+                      <Txt tipo="corpoForte">
+                        {variacao(ultimo.weightKg - dados.startWeightKg)}
+                      </Txt>
+                    </View>
+                  ) : null}
+                  <View style={{ gap: 2 }}>
+                    <Txt tipo="legenda" cor="apagado">registros</Txt>
+                    <Txt tipo="corpoForte">{pesos.length}</Txt>
+                  </View>
+                </Linha>
+              ) : null}
+            </>
+          )}
+        </Cartao>
+
+        <Cartao style={{ gap: espaco.md }}>
+          <Txt tipo="secao">Medidas</Txt>
+          {!ultimaMedida ? (
+            <Txt tipo="legenda" cor="apagado">Nenhuma medida registrada.</Txt>
+          ) : (
+            <>
+              <Txt tipo="legenda" cor="apagado">
+                última em {dataCurta(ultimaMedida.date)}
+                {penultimaMedida ? ` · comparado com ${dataCurta(penultimaMedida.date)}` : ''}
+              </Txt>
+              {MEDIDAS.map((medida) => {
+                const agora = ultimaMedida[medida.campo];
+                if (typeof agora !== 'number') return null;
+                const antes = penultimaMedida?.[medida.campo];
+                return (
+                  <Linha key={String(medida.campo)} style={{ justifyContent: 'space-between' }}>
+                    <Txt>{medida.rotulo}</Txt>
+                    <Linha style={{ gap: espaco.sm }}>
+                      <Txt tipo="corpoForte">{numero(agora, 1)} cm</Txt>
+                      {typeof antes === 'number' && antes !== agora ? (
+                        <Txt tipo="legenda" cor="apagado">{variacao(agora - antes, 'cm')}</Txt>
+                      ) : null}
+                    </Linha>
+                  </Linha>
+                );
+              })}
+              {ultimaMedida.notes ? (
+                <Txt tipo="legenda" cor="fraco">{ultimaMedida.notes}</Txt>
+              ) : null}
+            </>
+          )}
+        </Cartao>
+
+        {pesos.length === 0 && !ultimaMedida && (dados?.adherence ?? []).length === 0 ? (
+          <Vazio
+            icone="trending-up-outline"
+            titulo="Nada para mostrar ainda"
+            texto="Quando o paciente registrar peso, medidas ou refeições, o acompanhamento aparece aqui."
+          />
+        ) : null}
+      </Tela>
+    </SafeAreaView>
+  );
+}
