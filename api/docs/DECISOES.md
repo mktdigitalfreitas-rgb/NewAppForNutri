@@ -1,0 +1,155 @@
+# Decisões
+
+Registro das decisões que não são óbvias, com o motivo. Serve para quem mexer
+no código depois (inclusive eu, daqui a um mês) não desfazer algo por achar
+que foi descuido.
+
+---
+
+## 1. Datas são `text` no formato AAAA-MM-DD, não `date`
+
+O dia é o do aparelho do paciente, não o do servidor. Com `date` ou
+`timestamp`, um registro feito às 23h no Brasil cairia no dia seguinte num
+servidor em UTC, e o paciente veria a refeição de ontem contada em hoje.
+
+Como texto, a data que o app manda é exatamente a que fica guardada. O
+servidor só usa a própria data como último recurso, quando o app não informa.
+
+## 2. Booleanos são `integer` 0/1
+
+Para a camada de dados não traduzir nada entre o banco e o código. A conversão
+para `true`/`false` acontece num lugar só, em `routes/presenters.ts`, na saída
+da API.
+
+## 3. RLS ligado em todas as tabelas, com ZERO políticas
+
+Parece erro de configuração, e não é.
+
+A API se conecta como dona das tabelas, e quem é dono ignora o RLS. Já a chave
+pública do Supabase passa pelo RLS, e sem nenhuma política ela não vê nada.
+Resultado: mesmo que a chave pública vaze, ela não lê uma linha.
+
+A autorização de verdade mora na API, em `routes/guards.ts`, onde 40 testes a
+cobrem. Duplicá-la em políticas SQL significaria duas regras para manter em
+sintonia, e a segunda a divergir em silêncio.
+
+**O aviso `rls_enabled_no_policy` do painel do Supabase é esperado.** Não é
+para ser "corrigido".
+
+## 4. Aderência em 4 estados, com duas regras aprendidas no uso
+
+`no_data` é diferente de `missed`: **"não sei" não é "não fez"**. Registrar só
+o peso já tira o dia de `no_data`.
+
+E o critério de calorias só se aplica quando o dia foi registrado **com**
+calorias:
+
+1. Quem cumpriu o plano inteiro só com "Fiz ✓" não informou total nenhum.
+   Reprová-lo por um número que ninguém digitou seria punir o caminho mais
+   curto que o próprio app oferece.
+2. Um único registro parcial também não autoriza o julgamento: três refeições
+   marcadas e uma registrada com 300 kcal não dizem que o dia teve 300 kcal. O
+   total só vale quando todas as refeições cumpridas vieram com valor.
+
+## 5. As chaves por paciente valem no SERVIDOR
+
+Com a exibição de calorias desligada, **nenhum número de caloria sai da API**:
+nem a meta, nem o total do dia, nem a kcal planejada de cada refeição. Não é a
+tela que esconde.
+
+Para quem está em tratamento de transtorno alimentar, um número que chega ao
+aparelho é um número que pode aparecer — num cache, num log, numa tela que
+esqueceu a condição. Os testes em `test/chaves.test.ts` procuram o **valor** no
+JSON inteiro da resposta, não o campo.
+
+O campo é **omitido**, não enviado como nulo: um campo presente é um lugar onde
+a tela desenha espaço para caloria.
+
+O nutricionista continua vendo todos os valores. A chave existe para poupar o
+paciente de números, não para cegar quem o acompanha.
+
+## 6. Análise de foto em duas etapas
+
+**Etapa 1:** o modelo diz o que está no prato e **quantos gramas** — nunca
+calorias.
+**Etapa 2:** o servidor casa cada item com a tabela oficial e calcula
+`valor da base × gramas`.
+
+O ganho não é de precisão, é de **honestidade**: cada item diz de onde veio o
+seu número. Quando casou, a origem é `taco` e o valor é auditável contra uma
+publicação. Quando não casou, a origem é `ia`, e o app mostra que aquilo é
+estimativa.
+
+Nesse caso os macros ficam em zero em vez de serem inventados: um macro
+fabricado é pior que um ausente, porque soma sem avisar.
+
+## 7. Fórmulas de gasto energético: três entregues, uma desligada
+
+Entregues e conferidas contra conta feita à mão a partir da publicação
+original:
+
+- **Mifflin-St Jeor** — Mifflin MD et al. *Am J Clin Nutr.* 1990;51(2):241-247
+- **Harris-Benedict revisada** — Roza AM, Shizgal HM, 1984
+- **Cunningham** — Cunningham JJ. *Am J Clin Nutr.* 1980;33(11):2372-2374
+
+**Schofield (FAO/OMS/UNU, 1985) vem desligada.** Encontrei dois conjuntos de
+coeficientes conflitantes publicados sob esse nome e não consegui decidir qual
+é o correto. Entregá-la funcionando seria entregar um número que não sei
+defender, num app que calcula dieta de gente. Ela aparece na lista dizendo por
+que não calcula, e só liga com `ENERGY_ALLOW_UNVERIFIED=true`.
+
+A estimativa **não grava nada**: é apoio à decisão do profissional, e a meta só
+muda quando ele a define na ficha.
+
+## 8. 404 em vez de 403 para recurso de outra pessoa
+
+Um 403 confirma que aquele paciente existe. O 404 não conta nada. É por isso
+que `owned()` em `routes/patients.ts` responde "Paciente não encontrado" para
+um id que existe mas é de outro profissional.
+
+Pelo mesmo motivo, código do profissional inexistente e PIN errado devolvem a
+**mesma** mensagem: contar a diferença ajudaria quem está tentando adivinhar um
+dos dois.
+
+## 9. Parâmetros nomeados no SQL (`@nome` → `$1`)
+
+O Postgres usa `$1, $2, $3`, que fica ilegível em consulta com dez parâmetros e
+quebra em silêncio quando alguém insere um campo no meio. A camada de banco
+traduz `@nome` para `$n` antes de executar.
+
+Continua sendo consulta com parâmetro de verdade — nada é concatenado na SQL.
+
+## 10. Senha temporária devolvida uma vez, nunca guardada
+
+Quando o profissional cria o paciente, a API devolve uma senha temporária na
+resposta daquela chamada e **só ali**. No banco vai o hash. O paciente entra com
+ela e é obrigado a trocá-la.
+
+## 11. Exclusão apaga o usuário, e a cascata faz o resto
+
+`DELETE` no usuário leva ficha, diário, fotos referenciadas, mensagens, medidas
+e marcações — pelas cascatas do esquema, não por código que precisa lembrar de
+cada tabela. É o direito de exclusão da LGPD cumprido no banco.
+
+Há teste conferindo que **nenhuma** das 10 tabelas filhas fica com linha.
+
+E exige a senha para confirmar: a exclusão é definitiva, e isso impede um
+aparelho desbloqueado na mão de outra pessoa de destruir o histórico de alguém.
+
+## 12. Banco embutido (PGlite) quando `DATABASE_URL` está vazia
+
+`npm run dev` funciona sem instalar banco nenhum, e cada arquivo de teste abre
+o seu Postgres em memória. É Postgres de verdade compilado para WebAssembly,
+com as mesmas migrações que vão para o Supabase: um teste que passa aqui passa
+em produção pelo mesmo motivo.
+
+## 13. Versões conferidas lendo o código instalado
+
+Durante a reconstrução, 9 vulnerabilidades apareceram no `npm audit`, incluindo
+uma **crítica de desvio de autenticação JWT** no `fast-jwt` (via `@fastify/jwt`
+≤ 9). Para um app de dado de saúde isso não era aceitável, então subi todas as
+dependências para as versões atuais: hoje são **0 vulnerabilidades**.
+
+Em vez de confiar na memória sobre API de biblioteca, li o `UPGRADING.md` e os
+tipos do `@fastify/jwt`, e rodei scripts de verdade para confirmar o
+comportamento do zod 4 e do PGlite 0.6.
