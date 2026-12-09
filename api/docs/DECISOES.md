@@ -153,3 +153,38 @@ dependências para as versões atuais: hoje são **0 vulnerabilidades**.
 Em vez de confiar na memória sobre API de biblioteca, li o `UPGRADING.md` e os
 tipos do `@fastify/jwt`, e rodei scripts de verdade para confirmar o
 comportamento do zod 4 e do PGlite 0.6.
+
+## 14. O `.env` passa a ser lido de verdade
+
+Durante a verificação do app no navegador descobri que **nada carregava o
+`.env`**. O arquivo existia, o `.env.example` o documentava, o README mandava
+preenchê-lo — e `config.ts` lia `process.env` direto, onde aquelas variáveis
+nunca chegavam.
+
+Não apareceu antes porque os valores padrão cobriam o desenvolvimento local
+inteiro: porta, banco embutido, fotos em disco, IA simulada. O defeito só se
+revelou na primeira configuração que precisava mesmo fazer efeito — a origem
+do CORS — e teria se revelado em produção com a `DATABASE_URL` sendo ignorada.
+
+A leitura é feita em `config.ts`, sem dependência nova, e **uma variável já
+presente no ambiente vence o arquivo**: em produção quem manda é o painel do
+servidor, e um `.env` esquecido no disco não deve sobrescrever o que foi
+configurado lá.
+
+## 15. CORS: os cabeçalhos não bastavam
+
+Os cabeçalhos `Access-Control-*` estavam certos, mas o app no navegador ainda
+não conseguia entrar. Antes de um POST com `Content-Type: application/json` o
+navegador manda um **OPTIONS de sondagem**, e o Fastify respondia 404 a ele,
+porque nenhuma rota declara OPTIONS — e um 404 reprova a sondagem, então a
+requisição de verdade nunca saía.
+
+Duas correções, as duas só ativas quando `CORS_ORIGIN` está preenchida:
+
+- uma rota `OPTIONS /*` que responde 204;
+- `crossOriginResourcePolicy` passa de `same-site` para `cross-origin`, porque
+  o helmet barrava a leitura da resposta pelo app rodando em outra porta,
+  antes de o JavaScript ver qualquer coisa.
+
+Sem `CORS_ORIGIN` — o caso do celular, que não precisa de CORS — tudo fica no
+padrão restritivo.

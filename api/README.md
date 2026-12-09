@@ -85,6 +85,18 @@ curl -s http://localhost:3333/patients -H "Authorization: Bearer COLE_O_TOKEN_AQ
 
 ---
 
+## Abrir o app no navegador: libere a origem
+
+O app no celular não precisa de CORS. O app na web precisa: preencha no `.env`
+
+    CORS_ORIGIN=http://localhost:8081
+
+Sem isso o navegador recusa a resposta antes de o app vê-la, e a tela mostra
+"Não conseguimos falar com o servidor".
+
+As variáveis do `.env` são lidas na subida. Uma variável já definida no
+ambiente vence o arquivo, para o painel do servidor mandar em produção.
+
 ## Os comandos
 
 | Comando | O que faz |

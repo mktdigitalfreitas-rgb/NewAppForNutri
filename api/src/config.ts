@@ -6,7 +6,50 @@
  * pedido no PRD (seção 2.2, "Deixe os limites configuráveis em um único arquivo").
  */
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
+
+/**
+ * Carrega o arquivo `.env`, se existir.
+ *
+ * Sem isto, TUDO que o README manda escrever no `.env` era silenciosamente
+ * ignorado: o arquivo existia, a documentação falava dele, e nada o lia. Só
+ * não apareceu antes porque os valores padrão cobriam o caso de
+ * desenvolvimento — até a primeira configuração que realmente importava
+ * (a origem do CORS) não fazer efeito nenhum.
+ *
+ * Uma variável já presente no ambiente VENCE o arquivo: em produção quem
+ * manda é o painel do servidor, e um `.env` esquecido no disco não deve
+ * sobrescrever o que foi configurado lá.
+ */
+function carregarArquivoEnv(): void {
+  const arquivo = path.resolve(process.cwd(), '.env');
+  let texto: string;
+  try {
+    texto = fs.readFileSync(arquivo, 'utf8');
+  } catch {
+    return;
+  }
+  for (const linha of texto.split('\n')) {
+    const limpa = linha.trim();
+    if (limpa === '' || limpa.startsWith('#')) continue;
+    const corte = limpa.indexOf('=');
+    if (corte <= 0) continue;
+    const nome = limpa.slice(0, corte).trim();
+    if (process.env[nome] !== undefined) continue;
+    let valor = limpa.slice(corte + 1).trim();
+    // Aspas em volta do valor são delimitador, não conteúdo.
+    if (
+      (valor.startsWith('"') && valor.endsWith('"')) ||
+      (valor.startsWith("'") && valor.endsWith("'"))
+    ) {
+      valor = valor.slice(1, -1);
+    }
+    process.env[nome] = valor;
+  }
+}
+
+carregarArquivoEnv();
 
 const env = process.env;
 const isTest = env.NODE_ENV === 'test';

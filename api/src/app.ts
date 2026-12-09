@@ -43,7 +43,13 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
 
   await app.register(helmet, {
     contentSecurityPolicy: false, // API JSON, não serve HTML
-    crossOriginResourcePolicy: { policy: 'same-site' },
+    // Com CORS configurado, `same-site` barraria a leitura da resposta pelo
+    // app rodando em outra porta — o navegador recusa antes de o JavaScript
+    // ver qualquer coisa. Sem CORS (o caso do celular), fica no padrão
+    // restritivo.
+    crossOriginResourcePolicy: {
+      policy: config.corsOrigin ? 'cross-origin' : 'same-site',
+    },
   });
 
   await app.register(jwt, {
@@ -67,13 +73,28 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     }),
   });
 
-  // CORS mínimo: o app no celular não precisa, mas facilita testar no navegador.
+  /**
+   * CORS: o app no celular não precisa, mas o app no navegador não funciona
+   * sem ele.
+   *
+   * Os cabeçalhos sozinhos não bastavam. Antes de um POST com
+   * `Content-Type: application/json`, o navegador manda um OPTIONS de
+   * sondagem, e o Fastify respondia 404 a ele porque nenhuma rota declara
+   * OPTIONS — e um 404 reprova a sondagem, então a requisição de verdade
+   * nunca saía. Por isso o OPTIONS é respondido aqui, com 204.
+   */
   if (config.corsOrigin) {
     app.addHook('onSend', async (_request, reply) => {
       reply.header('Access-Control-Allow-Origin', config.corsOrigin);
       reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       reply.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      reply.header('Access-Control-Max-Age', '600');
+      // A origem permitida varia com a configuração: sem isto, um cache
+      // compartilhado poderia servir a resposta de uma origem para outra.
+      reply.header('Vary', 'Origin');
     });
+
+    app.options('/*', async (_request, reply) => reply.code(204).send());
   }
 
   /**
