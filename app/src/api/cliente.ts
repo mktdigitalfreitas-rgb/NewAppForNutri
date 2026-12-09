@@ -1,0 +1,107 @@
+import { API_URL } from './config';
+
+/**
+ * Cliente da API.
+ *
+ * Duas responsabilidades, e nada além:
+ *
+ *  1. Mandar o token quando existe.
+ *  2. Transformar erro em mensagem que dá para mostrar na tela. A API já
+ *     devolve `{ error, message }` com a mensagem em português e sem jargão,
+ *     então o app a repassa em vez de inventar texto próprio. O que ele
+ *     acrescenta é o caso em que a API não respondeu nada — aí a culpa é da
+ *     rede, e o aviso tem de dizer isso, não "erro inesperado".
+ */
+
+export class ErroDaApi extends Error {
+  constructor(
+    readonly status: number,
+    readonly codigo: string,
+    message: string,
+    readonly campo?: string | null,
+  ) {
+    super(message);
+    this.name = 'ErroDaApi';
+  }
+
+  /** A sessão caiu: quem chamou deve levar de volta para a tela de entrada. */
+  get sessaoExpirou(): boolean {
+    return this.status === 401;
+  }
+}
+
+export class ErroDeRede extends Error {
+  constructor() {
+    super(
+      'Não conseguimos falar com o servidor. Confira a sua conexão e tente de novo.',
+    );
+    this.name = 'ErroDeRede';
+  }
+}
+
+export interface OpcoesDaChamada {
+  token?: string | null;
+  corpo?: unknown;
+  metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  /** Em segundos. A análise de foto é lenta, então ela pede mais. */
+  tempoLimite?: number;
+}
+
+export async function chamarApi<T>(caminho: string, opcoes: OpcoesDaChamada = {}): Promise<T> {
+  const { token, corpo, metodo = 'GET', tempoLimite = 20 } = opcoes;
+
+  const controle = new AbortController();
+  const relogio = setTimeout(() => controle.abort(), tempoLimite * 1000);
+
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${API_URL}${caminho}`, {
+      method: metodo,
+      headers: {
+        ...(corpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+      signal: controle.signal,
+    });
+  } catch {
+    // Inclui o tempo esgotado: para quem está olhando a tela, não falar com o
+    // servidor e o servidor demorar demais são a mesma coisa.
+    throw new ErroDeRede();
+  } finally {
+    clearTimeout(relogio);
+  }
+
+  if (resposta.status === 204) return undefined as T;
+
+  let dados: unknown;
+  try {
+    dados = await resposta.json();
+  } catch {
+    if (resposta.ok) return undefined as T;
+    throw new ErroDaApi(
+      resposta.status,
+      'resposta_invalida',
+      'O servidor respondeu de um jeito que não entendemos. Tente de novo em instantes.',
+    );
+  }
+
+  if (!resposta.ok) {
+    const erro = dados as { error?: string; message?: string; field?: string | null };
+    throw new ErroDaApi(
+      resposta.status,
+      erro.error ?? 'erro',
+      erro.message ?? 'Algo deu errado. Tente de novo em instantes.',
+      erro.field ?? null,
+    );
+  }
+
+  return dados as T;
+}
+
+/** A mensagem a mostrar para qualquer erro, sem o app precisar saber o tipo. */
+export function mensagemDoErro(erro: unknown): string {
+  if (erro instanceof ErroDaApi || erro instanceof ErroDeRede) return erro.message;
+  if (erro instanceof Error && erro.message) return erro.message;
+  return 'Algo deu errado. Tente de novo em instantes.';
+}

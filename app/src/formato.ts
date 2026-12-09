@@ -1,0 +1,136 @@
+/**
+ * Formatação em português do Brasil.
+ *
+ * As datas chegam da API como texto `AAAA-MM-DD`, e são partidas à mão em vez
+ * de passadas para `new Date(...)`. Não é preciosismo: `new Date('2026-12-09')`
+ * é interpretado como meia-noite em UTC, e num fuso a oeste isso volta um dia.
+ * O paciente veria "8 de dezembro" onde ele registrou dia 9.
+ */
+
+const MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+function partes(data: string): { ano: number; mes: number; dia: number } {
+  const [ano = '0', mes = '1', dia = '1'] = data.split('-');
+  return { ano: Number(ano), mes: Number(mes), dia: Number(dia) };
+}
+
+/** A data de hoje no fuso do APARELHO. O dia é o do paciente. */
+export function hoje(): string {
+  const agora = new Date();
+  const mes = String(agora.getMonth() + 1).padStart(2, '0');
+  const dia = String(agora.getDate()).padStart(2, '0');
+  return `${agora.getFullYear()}-${mes}-${dia}`;
+}
+
+export function somarDias(data: string, dias: number): string {
+  const { ano, mes, dia } = partes(data);
+  // Construído com números, não com texto: aqui o Date é local, e somar dias
+  // atravessa fim de mês e ano bissexto sem conta manual.
+  const d = new Date(ano, mes - 1, dia + dias);
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const g = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${g}`;
+}
+
+export function diaDaSemana(data: string): number {
+  const { ano, mes, dia } = partes(data);
+  return new Date(ano, mes - 1, dia).getDay();
+}
+
+/** "9 de dezembro" — e "9 de dezembro de 2025" quando o ano não é o atual. */
+export function dataLonga(data: string): string {
+  const { ano, mes, dia } = partes(data);
+  const anoAtual = new Date().getFullYear();
+  const base = `${dia} de ${MESES[mes - 1] ?? ''}`;
+  return ano === anoAtual ? base : `${base} de ${ano}`;
+}
+
+/** "qua, 9 dez" */
+export function dataCurta(data: string): string {
+  const { mes, dia } = partes(data);
+  return `${DIAS_CURTOS[diaDaSemana(data)] ?? ''}, ${dia} ${MESES_CURTOS[mes - 1] ?? ''}`;
+}
+
+export function nomeDoDia(data: string): string {
+  return DIAS[diaDaSemana(data)] ?? '';
+}
+
+/** "Hoje", "Ontem", "Amanhã" ou a data — como uma pessoa diria. */
+export function dataRelativa(data: string): string {
+  const agora = hoje();
+  if (data === agora) return 'Hoje';
+  if (data === somarDias(agora, -1)) return 'Ontem';
+  if (data === somarDias(agora, 1)) return 'Amanhã';
+  return dataLonga(data);
+}
+
+/** "agora", "há 5 min", "há 3 h", "ontem", ou a data. Para o feed. */
+export function quandoFoi(iso: string): string {
+  const quando = new Date(iso).getTime();
+  if (Number.isNaN(quando)) return '';
+  const minutos = Math.floor((Date.now() - quando) / 60_000);
+  if (minutos < 1) return 'agora';
+  if (minutos < 60) return `há ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return `há ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  if (dias === 1) return 'ontem';
+  if (dias < 7) return `há ${dias} dias`;
+  return new Date(iso).toLocaleDateString('pt-BR');
+}
+
+export function horaDe(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Número com vírgula decimal, como se escreve em português. */
+export function numero(valor: number, casas = 1): string {
+  return valor.toLocaleString('pt-BR', {
+    minimumFractionDigits: casas,
+    maximumFractionDigits: casas,
+  });
+}
+
+export function inteiro(valor: number): string {
+  return Math.round(valor).toLocaleString('pt-BR');
+}
+
+export function gramas(valor: number): string {
+  // Abaixo de 10 g a fração importa (azeite, castanha); acima dela, não.
+  return valor < 10 ? `${numero(valor, 1)} g` : `${inteiro(valor)} g`;
+}
+
+export function peso(valor: number): string {
+  return `${numero(valor, 1)} kg`;
+}
+
+/** "+1,2 kg" / "−3,0 kg" — com o sinal, porque a direção é o que importa. */
+export function variacao(valor: number, unidade = 'kg'): string {
+  const sinal = valor > 0 ? '+' : valor < 0 ? '−' : '';
+  return `${sinal}${numero(Math.abs(valor), 1)} ${unidade}`;
+}
+
+/** "3 dias" / "1 dia" — plural certo, que é o tipo de detalhe que denuncia. */
+export function plural(quantidade: number, singular: string, pluralForma?: string): string {
+  const forma = quantidade === 1 ? singular : (pluralForma ?? `${singular}s`);
+  return `${quantidade} ${forma}`;
+}
+
+export function primeiroNome(nome: string): string {
+  return nome.trim().split(/\s+/)[0] ?? nome;
+}
+
+export function iniciais(nome: string): string {
+  const palavras = nome.trim().split(/\s+/).filter(Boolean);
+  const primeira = palavras[0]?.[0] ?? '?';
+  const ultima = palavras.length > 1 ? palavras[palavras.length - 1]?.[0] ?? '' : '';
+  return (primeira + ultima).toUpperCase();
+}

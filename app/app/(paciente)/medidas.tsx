@@ -1,0 +1,102 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { chamarApi, mensagemDoErro } from '@/api/cliente';
+import { Aviso, Botao, Campo, Cartao, Linha, Tela, Txt } from '@/componentes/base';
+import { useToken } from '@/estado/sessao';
+import { hoje } from '@/formato';
+import { espaco, useCores } from '@/tema';
+
+/**
+ * Registro de medidas.
+ *
+ * Todos os campos são opcionais, e isso é de propósito: quem mediu só a
+ * cintura deve conseguir registrar só a cintura. Exigir a fita toda faria a
+ * pessoa não registrar nada.
+ */
+export default function Medidas() {
+  const cores = useCores();
+  const router = useRouter();
+  const token = useToken();
+
+  const [cintura, setCintura] = useState('');
+  const [quadril, setQuadril] = useState('');
+  const [braco, setBraco] = useState('');
+  const [peito, setPeito] = useState('');
+  const [coxa, setCoxa] = useState('');
+  const [notas, setNotas] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  function medida(texto: string): number | null {
+    const valor = Number(texto.replace(',', '.'));
+    return Number.isFinite(valor) && valor > 0 ? valor : null;
+  }
+
+  async function salvar() {
+    const corpo = {
+      date: hoje(),
+      waistCm: medida(cintura),
+      hipCm: medida(quadril),
+      armCm: medida(braco),
+      chestCm: medida(peito),
+      thighCm: medida(coxa),
+      notes: notas.trim() || null,
+    };
+    const algumaMedida = [corpo.waistCm, corpo.hipCm, corpo.armCm, corpo.chestCm, corpo.thighCm]
+      .some((valor) => valor !== null);
+    if (!algumaMedida) {
+      setErro('Informe pelo menos uma medida.');
+      return;
+    }
+    setSalvando(true);
+    setErro(null);
+    try {
+      await chamarApi('/me/measurements', { metodo: 'POST', token, corpo });
+      router.back();
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
+      <Tela>
+        <Linha style={{ justifyContent: 'space-between' }}>
+          <Txt tipo="titulo">Medidas</Txt>
+          <Botao titulo="Cancelar" variante="texto" onPress={() => router.back()} />
+        </Linha>
+
+        {erro ? <Aviso texto={erro} /> : null}
+
+        <Cartao style={{ gap: espaco.lg }}>
+          <Txt tipo="legenda" cor="fraco">
+            Preencha só o que você mediu. Meça sempre no mesmo horário, de preferência de manhã.
+          </Txt>
+          <Campo rotulo="Cintura (cm)" valor={cintura} onChange={setCintura} keyboardType="decimal-pad" dica="88" />
+          <Campo rotulo="Quadril (cm)" valor={quadril} onChange={setQuadril} keyboardType="decimal-pad" dica="101" />
+          <Campo rotulo="Braço (cm)" valor={braco} onChange={setBraco} keyboardType="decimal-pad" dica="31" />
+          <Campo rotulo="Peito (cm)" valor={peito} onChange={setPeito} keyboardType="decimal-pad" />
+          <Campo rotulo="Coxa (cm)" valor={coxa} onChange={setCoxa} keyboardType="decimal-pad" />
+          <Campo
+            rotulo="Observação"
+            valor={notas}
+            onChange={setNotas}
+            dica="medi depois do treino"
+            multiline
+          />
+        </Cartao>
+
+        <View style={{ gap: espaco.sm }}>
+          <Botao titulo="Salvar medidas" onPress={salvar} carregando={salvando} />
+          <Txt tipo="legenda" cor="apagado" style={{ textAlign: 'center' }}>
+            Se você já registrou medidas hoje, estas substituem as anteriores.
+          </Txt>
+        </View>
+      </Tela>
+    </SafeAreaView>
+  );
+}
