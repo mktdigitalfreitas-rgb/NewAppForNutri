@@ -21,14 +21,19 @@ consigo pegar daqui: **a senha do banco**.
 3. Escolha a aba **Transaction pooler** — é a porta **6543**, não a 5432.
    Função em nuvem abre e fecha conexão o tempo todo; a conexão direta não
    aguenta isso, o pooler sim.
-4. Copie a linha inteira. Ela é assim:
+4. Copie a linha inteira. No seu projeto ela é exatamente esta:
 
    ```
-   postgresql://postgres.abcdefgh:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:6543/postgres
+   postgresql://postgres.aensocnoxheqoqxvkjld:[YOUR-DATABASE-PASSWORD]@aws-0-sa-east-1.pooler.supabase.com:6543/postgres
    ```
 
-5. Onde está escrito `[YOUR-PASSWORD]`, ponha a senha do banco. Se você não
-   sabe qual é: **Settings → Database → Reset database password**.
+5. Troque `[YOUR-DATABASE-PASSWORD]` — **os colchetes também** — pela senha do
+   banco. O resto fica igual. Se você não sabe qual é a senha:
+   **Settings → Database → Reset database password**.
+
+   A senha vai direto do painel do Supabase para o campo da Vercel. Ela não
+   precisa passar por lugar nenhum no meio: nem por arquivo, nem por conversa,
+   nem por mensagem.
 
 Guarde essa linha. Ela é a `DATABASE_URL` do passo 2.
 **Ela não vai no app, não vai no git, não me mande por mensagem.**
