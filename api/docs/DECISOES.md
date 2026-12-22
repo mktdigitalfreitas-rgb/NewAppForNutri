@@ -233,3 +233,40 @@ na renderização estática). O ponto de customização do HTML é
 `public/index.html`, que o CLI lê no lugar do modelo padrão e onde ele
 substitui `%LANG_ISO_CODE%` e `%WEB_TITLE%`. É lá que entram o manifesto, os
 ícones e as metas do iPhone — foi isso que tornou o site instalável.
+
+## 19. A API mora numa função do Supabase, e o app web mora fora
+
+A API está no ar em
+`https://hnehlfnthprertlyqrek.supabase.co/functions/v1/nutriapp/api`, dentro
+do mesmo projeto que já guardava o banco. O app web, não — e isso não foi
+escolha.
+
+**Por que o Supabase e não a Vercel.** A Vercel precisa da senha do banco numa
+variável de ambiente, e essa senha só existe no painel de quem é dono do
+projeto. Dentro de uma função do Supabase o banco está do lado: a conexão sai
+de `app_config`, uma tabela cujos valores o próprio Postgres gerou com
+`gen_random_bytes`. Nenhum segredo foi digitado, nenhum passou por conversa.
+A API também ganhou um usuário só dela no banco, `nutriapp_api`, com
+`BYPASSRLS` — a senha mestra do projeto não entra em lugar nenhum.
+
+**Por que o app web ficou de fora.** O Supabase recusa servir HTML: tanto o
+Storage quanto as funções devolvem `text/plain` para uma página, e o navegador
+mostra o código em vez de abrir o app. Testado nos dois caminhos. Então os
+arquivos do app precisam de uma hospedagem comum — qualquer uma serve, o build
+é estático e não exige configuração.
+
+**O que isso custou em desenho.** Como o app sai de outro endereço, o CORS
+voltou a importar: a origem permitida fica em `app_config.cors_origin` e é
+lida quando a função sobe.
+
+**As três pedras do caminho**, que valem para qualquer um que mexa nisto:
+
+- `Deno.env.set` não existe nesse runtime. A configuração entra por um prólogo
+  colado na frente do pacote, que troca só `process.env` — trocar o `process`
+  inteiro derruba tudo com `process.cwd is not a function`.
+- O runtime fecha a lista de dependências na implantação. O pacote chega
+  depois, em tempo de execução, então cada biblioteca que ele usa precisa
+  estar citada num `import` da própria função, mesmo sem ser usada ali.
+- `app.inject()` devolve `rawPayload` vazio lá: os cabeçalhos chegam certos e
+  o corpo chega com zero byte. O corpo é colhido num gancho `onSend`, antes de
+  passar pelos fluxos imitados do Node.
