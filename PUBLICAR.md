@@ -7,7 +7,9 @@ Dois projetos na Vercel, saídos do **mesmo repositório**:
 | `nutriapp-api` | `api` | a API (`https://nutriapp-api.vercel.app`) |
 | `nutriapp` | `app` | o site/app (`https://nutriapp.vercel.app`) |
 
-O banco continua no Supabase, que já está de pé. A Vercel só roda o código.
+O banco continua no Supabase, que já está de pé: o esquema, os 73 alimentos, a
+conta do profissional e o bucket das fotos já estão lá. A Vercel só roda o
+código.
 
 ---
 
@@ -16,7 +18,7 @@ O banco continua no Supabase, que já está de pé. A Vercel só roda o código.
 Você precisa de uma coisa que só aparece no painel do Supabase e que eu não
 consigo pegar daqui: **a senha do banco**.
 
-1. Abra <https://supabase.com/dashboard> e entre no projeto do NutriApp.
+1. Abra <https://supabase.com/dashboard> e entre no projeto **NewAppForNutri**.
 2. Clique em **Connect** (botão no topo).
 3. Escolha a aba **Transaction pooler** — é a porta **6543**, não a 5432.
    Função em nuvem abre e fecha conexão o tempo todo; a conexão direta não
@@ -24,7 +26,7 @@ consigo pegar daqui: **a senha do banco**.
 4. Copie a linha inteira. No seu projeto ela é exatamente esta:
 
    ```
-   postgresql://postgres.aensocnoxheqoqxvkjld:[YOUR-DATABASE-PASSWORD]@aws-0-sa-east-1.pooler.supabase.com:6543/postgres
+   postgresql://postgres.hnehlfnthprertlyqrek:[YOUR-DATABASE-PASSWORD]@aws-2-us-east-1.pooler.supabase.com:6543/postgres
    ```
 
 5. Troque `[YOUR-DATABASE-PASSWORD]` — **os colchetes também** — pela senha do
