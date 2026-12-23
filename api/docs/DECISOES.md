@@ -270,3 +270,31 @@ lida quando a função sobe.
 - `app.inject()` devolve `rawPayload` vazio lá: os cabeçalhos chegam certos e
   o corpo chega com zero byte. O corpo é colhido num gancho `onSend`, antes de
   passar pelos fluxos imitados do Node.
+
+## 20. O APK é a entrega principal no Android, e o site passa a ser o extra
+
+**Decisão:** construir um APK nativo aqui mesmo, com o SDK do Android
+instalado no contêiner, e tratá-lo como o caminho principal de instalação no
+Android. O site web continua existindo, mas deixa de ser a única porta.
+
+**Por quê:** o app web depende de uma hospedagem que sirva HTML, e esse foi o
+único pedaço que nenhuma conta disponível resolveu sozinha — o Supabase
+recusa HTML, o Netlify cria projetos privados por padrão e a Vercel exigia um
+token que nunca chegou válido. O APK não depende de hospedagem nenhuma: ele
+fala direto com a API publicada. Some a dependência, some o problema.
+
+**Como o endereço da API entra no pacote:** por `EXPO_PUBLIC_API_URL` na hora
+de empacotar, não pelo `app.json`. O `app.json` continua apontando para
+`localhost:3333` de propósito, porque em desenvolvimento o código deriva o
+endereço da máquina a partir dessa porta; trocá-lo por um endereço `https`
+quebraria o modo de desenvolvimento sem avisar.
+
+**Assinatura:** o APK sai assinado com a chave de depuração que o modelo do
+Expo já traz. Para instalar à mão isso basta, e tem uma vantagem real: a
+chave é a mesma em qualquer máquina, então uma versão futura sempre consegue
+substituir a instalada. Para publicar na Play Store é preciso gerar uma chave
+própria e guardá-la — quem perde a chave de assinatura não consegue mais
+atualizar o app publicado.
+
+**O que o APK não tem:** notificação push (precisa de serviço próprio) e
+atualização automática (cada versão nova é um arquivo novo para instalar).

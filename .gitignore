@@ -23,3 +23,9 @@ newappfornutri/
 .DS_Store
 *.log
 nutriapp-web.zip
+
+# Ferramentas e saídas do build do Android: pesadas, reconstruíveis, e o SDK
+# nem é nosso. Nada disso pertence ao repositório.
+android-sdk/
+maven-espelho/
+*.apk
