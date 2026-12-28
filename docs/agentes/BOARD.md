@@ -348,7 +348,62 @@ Agora a cota por usuário só vale com token **verificado**; o resto cai no bald
 de IP. A intenção original (consultório atrás de um IP não dividir cota)
 continua valendo. Provado por 6 testes em `api/test/security/limites.test.ts`.
 
-### Pedidos do guardião ao funcional
+### Rodada 2 do guardião: corrigido, e o que ficou
+
+Nesta rodada a orientação foi **corrigir**, e a propriedade temporária de
+`routes/photos.ts`, `lib/photos.ts` e das partes de foto/senha/sessão de
+`routes/me.ts` e `routes/auth.ts` foi concedida pelo orquestrador.
+
+**Corrigidos:** A2, B2 (foto sem dona e sequestro por `photoFile`), M1
+(`Math.random` em credencial), M2 (enumeração por tempo), M3 (+B3, endereço
+escolhido pelo cliente), M4 (revogação de sessão), M5 em parte (EXIF/GPS e
+magic bytes), B1 (senha mínima). Detalhe de cada um em `docs/SEGURANCA.md`
+§12; o veredito sobre `domutils`/`react-native-svg` está em §13.
+
+**Suíte:** 267 testes, 267 passando, **0 `it.fails`** (eram 7).
+`node scripts/check.mjs`: VERDE com 2 avisos, rodado 10 vezes.
+
+**Arquivos tocados fora da minha área, com motivo:**
+
+| arquivo | o que | por quê |
+| --- | --- | --- |
+| `api/src/db/migrations.ts` | migração **2**: `photo_uploads`, `UNIQUE` parcial em `meal_logs.photo_file`, `users.session_epoch` | A2/B2 e M4 não são corrigíveis sem esquema |
+| `api/src/routes/photos.ts`, `api/src/routes/me.ts` | dona da foto resolvida pela função central; `photoFile` validado e conferido nas 3 rotas | A2/B2 |
+| `api/src/routes/auth.ts`, `api/src/routes/guards.ts`, `api/src/types.ts` | política de senha, hash de referência no login, `epoch` no token e corte em `requireAuth` | B1, M2, M4 |
+| `api/src/lib/photos.ts`, `api/src/lib/password.ts`, `api/src/data/patients.ts` | magic bytes + EXIF fora; `randomInt` nas três credenciais | M5, M1 |
+| `api/supabase/functions/nutriapp/index.ts` | descartar cabeçalhos de endereço do cliente; `x-correlacao` escrito depois do laço | M3, B3 |
+| `api/test/fluxo.test.ts` | `'senha123'` → `'senha123-do-fulano'` em 7 linhas | a política nova (10 caracteres) reprovava a senha dos fixtures; é consequência da correção, não mudança de teste para passar |
+
+**Aviso sobre a árvore de commits.** Entre duas corridas minhas, outro agente
+commitou com `git add -A` e levou junto o meu trabalho em andamento
+(`api/src/security/*`, migrações, rotas) dentro de commits com mensagem dele —
+`87abafa`, `7ad8b6c` e vizinhos. Nada se perdeu e nada precisa ser desfeito,
+mas o histórico não diz quem escreveu o quê nesses arquivos. Pedido a todos:
+`git add` por caminho, não `-A`, enquanto houver agente trabalhando em
+paralelo.
+
+### Pedidos do guardião ao funcional, depois da Rodada 2
+
+| o quê | por quê | prioridade |
+| --- | --- | --- |
+| `npm audit fix` simples no `app/` (só `node-forge`) | correção sem mudança quebrada. **Não** rodar `--force`: ele volta `react-native-svg` de 15 para 10 e quebra toda a camada gráfica. Veredito completo em `SEGURANCA.md` §13 | média |
+| regra de lint que reprove importar `react-native-svg/css`, `SvgXml`, `SvgCss`, `SvgCssUri` | o veredito de §13 vale **porque** esse caminho não é usado — é o único que puxa `domutils`. Sem a regra, o veredito vence em silêncio no dia em que alguém renderizar um SVG vindo da API | média |
+| PIN de 6 dígitos e bloqueio do Código do Profissional após N erros | `randomInt` não conserta 10.000 combinações; e nada bloqueia o código | média |
+| limite de taxa próprio em `/auth/login` + bloqueio por conta | com um IP só, ainda são 300 senhas por minuto | média |
+| **B4**: chamar `assertProductionConfig()` antes de `buildApp()` na borda | exige reexportar a função de `src/app.ts`, que é o ponto de entrada do pacote e arquivo seu — não quis tocar | baixa |
+| `gitleaks` no `npm run check` | não há varredor de segredo no commit nem na CI | baixa |
+
+### Pedido de dependência do guardião (BOARD §6)
+
+- `sharp` (ou equivalente) | guardião | **reencodar** a foto, em vez de só
+  recortar os metadados. O reencode resolve EXIF, dimensão em pixels e tipo de
+  uma vez; hoje `api/src/security/imagem.ts` recorta os metadados sem
+  dependência nenhuma, o que protege o dado do paciente mas não limita a
+  dimensão | dependência **nativa** de decodificação de imagem, que é ela
+  mesma superfície de ataque, num runtime Deno de borda | **pendente, e não
+  bloqueia**: o EXIF e o GPS já não são guardados.
+
+### Pedidos do guardião ao funcional (Rodada 1 — histórico)
 
 | o quê | por quê | prioridade |
 | --- | --- | --- |

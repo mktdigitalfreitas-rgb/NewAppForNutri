@@ -1,6 +1,10 @@
 # Segurança do NutriApp
 
-Dono deste arquivo: **guardião de segurança**. Rodada 1.
+Dono deste arquivo: **guardião de segurança**. Rodada 2 (28/12/2026).
+
+> **Leia primeiro a §12**: ela diz o que foi CORRIGIDO nesta rodada e o que
+> continua aberto. As seções §4 em diante descrevem cada achado como ele foi
+> encontrado na Rodada 1, com o estado atualizado no cabeçalho de cada um.
 
 Este sistema **não é um protótipo**. Está no ar, com dados reais de uma
 pessoa real: uma nutricionista e os pacientes dela. Tudo o que está escrito
@@ -82,10 +86,10 @@ flowchart TB
 | fronteira | o que a guarda | estado |
 | --- | --- | --- |
 | internet → borda | TLS do Supabase; `verify_jwt` **desligado** de propósito | ok, e documentado |
-| borda → API | nada: a borda repassa todo cabeçalho do cliente sem higienizar | **achado M3** |
+| borda → API | a borda descarta os cabeçalhos de endereço escolhidos pelo cliente, e a API conta pelo último salto do `X-Forwarded-For` | ok com ressalva, ver M3 |
 | anônimo → autenticado | `requireAuth`, JWT HS256 assinado com `app_config.jwt_secret` | ok |
 | paciente → nutricionista | `requirePatient` / `requireNutritionist` | ok, testado |
-| paciente A → paciente B | `currentPatient()` resolve a ficha pelo token; nenhuma rota `/me/*` aceita id de paciente do cliente | ok, testado — **exceto fotos (A2/B2)** |
+| paciente A → paciente B | `currentPatient()` resolve a ficha pelo token; nenhuma rota `/me/*` aceita id de paciente do cliente; a foto tem dona desde o upload (`security/fotos.ts`) | ok, testado — fotos incluídas desde a Rodada 2 |
 | nutricionista X → paciente de Y | `owned()` em toda rota `/patients/:id*` | ok, 16 rotas testadas uma a uma |
 | API → banco | papel `nutriapp_api` com `BYPASSRLS` | ver §3 |
 | API → IA | resposta do modelo tratada como entrada não confiável | parcial, ver §5 |
@@ -113,9 +117,15 @@ Legenda: **✅** permitido · **404** recusado sem confirmar que o recurso exist
 | `POST /me/weight`, `/measurements` | ✅ se a chave permitir | — | 403 | 403 | 401 |
 | `GET` / `POST /me/messages` | ✅ se `messages_enabled` | — | 403 | 403 | 401 |
 | `POST /me/analyze-photo` (`imageBase64`) | ✅ cota diária | — | 403 | 403 | 401 |
-| `POST /me/analyze-photo` (`photoFile`) | ✅ | ⚠️ **✅ — achado A2** | 403 | 403 | 401 |
+| `POST /me/analyze-photo` (`photoFile`) | ✅ | **400** | 403 | 403 | 401 |
 | `GET /photos/:arquivo` **com** refeição salva | ✅ | **404** | ✅ | **404** | 401 |
-| `GET /photos/:arquivo` **sem** refeição salva | ✅ | ⚠️ **✅ — achado A2** | **404** | **404** | 401 |
+| `GET /photos/:arquivo` **sem** refeição salva (rascunho) | ✅ | **404** | **404** | **404** | 401 |
+| `POST /me/meals` com `photoFile` de outro | ✅ só o seu | **400** | 403 | 403 | 401 |
+
+As três últimas linhas eram o achado A2/B2 e mudaram nesta rodada. A foto
+**rascunho** — enviada, sem refeição salva — continua invisível para a
+nutricionista, como já era: a relação clínica dá acesso ao diário, não à
+gaveta de quem ainda não decidiu registrar aquela refeição.
 
 ### 2.2 Recursos do nutricionista
 
@@ -213,19 +223,26 @@ tal, em §6.
 
 | # | gravidade | achado | estado |
 | --- | --- | --- | --- |
-| **A1** | **ALTA** | Limite de taxa anulado por cabeçalho que o cliente escolhe | **corrigido nesta rodada** |
-| **A2** | **ALTA** | Foto de um paciente acessível e reanalisável por outro | aberto — funcional |
-| **B2** | **ALTA** | `photoFile` sequestra a dona do arquivo | aberto — funcional |
-| **M1** | média | Código do Profissional, PIN e senha provisória vêm de `Math.random()` | aberto — funcional |
-| **M2** | média | Login revela, **pelo tempo**, quem tem conta | aberto — funcional |
-| **M3** | média | `X-Forwarded-For` do cliente vira `request.ip` | aberto — funcional |
-| **M4** | média | Nenhuma sessão pode ser revogada; token vale 30 dias | aberto — funcional |
-| **M5** | média | Foto guardada crua: sem magic bytes, sem reencode, **com EXIF/GPS** | aberto — guardião R2 |
-| **M6** | média | Sem log de auditoria de acesso do profissional (LGPD) | aberto — guardião R2 |
-| **B1** | baixa | Senha mínima de 6 caracteres, sem lista de vazadas | aberto |
-| **B3** | baixa | Cliente sobrescreve o `x-correlacao` da borda | aberto |
-| **B4** | baixa | `assertProductionConfig()` não roda no caminho que é produção | aberto |
+| **A1** | **ALTA** | Limite de taxa anulado por cabeçalho que o cliente escolhe | **corrigido** (R1) |
+| **A2** | ALTA → **média** ¹ | Foto de um paciente acessível e reanalisável por outro | **corrigido** (R2) |
+| **B2** | ALTA → **média** ¹ | `photoFile` sequestra a dona do arquivo | **corrigido** (R2) |
+| **M1** | média | Código do Profissional, PIN e senha provisória vêm de `Math.random()` | **corrigido** (R2) |
+| **M2** | média | Login revela, **pelo tempo**, quem tem conta | **corrigido** (R2) |
+| **M3** | média | `X-Forwarded-For` do cliente vira `request.ip` | **corrigido com ressalva** (R2) |
+| **M4** | média | Nenhuma sessão pode ser revogada; token vale 30 dias | **corrigido** (R2) |
+| **M5** | média | Foto guardada crua: sem magic bytes, sem reencode, **com EXIF/GPS** | **corrigido em parte** (R2) |
+| **M6** | média | Sem log de auditoria de acesso do profissional (LGPD) | **aberto — guardião, R3** |
+| **B1** | baixa | Senha mínima de 6 caracteres, sem lista de vazadas | **corrigido** (R2) |
+| **B3** | baixa | Cliente sobrescreve o `x-correlacao` da borda | **corrigido** (R2) |
+| **B4** | baixa | `assertProductionConfig()` não roda no caminho que é produção | aberto — funcional |
+| **D1** | info | `domutils`/`css-select` altas no app, via `react-native-svg` | **não é risco hoje**, ver §13 |
 | **I1** | info | `/health` descreve a implantação sem autenticação | aceito, ver §7 |
+
+¹ O fiscal rebaixou A2 e B2 de ALTA para MÉDIA, com razão: explorar exige
+conhecer um UUID v4 que nenhuma rota entrega a outro paciente, e ele procurou
+o vazamento do nome e não achou. Aceito o rebaixamento de **urgência**; os
+dois foram corrigidos nesta rodada de todo modo, porque o custo da correção
+era menor que o custo de continuar explicando por que não era urgente.
 
 ---
 
@@ -909,3 +926,259 @@ disciplina de evidência que governa este arquivo), `threat-model` (§1 e §3),
 (as asserções certas já estão escritas em `api/test/security/fotos.test.ts`:
 basta trocar `it.fails` por `it` e ficar verde), depois **M4**. Eu retomo na
 Rodada 2 com M5, M6 e o app cliente.
+
+---
+
+## 12. Rodada 2 — o que foi corrigido, com a prova de cada um
+
+Regra desta rodada: **corrigir, não reportar**. Cada item abaixo tem o
+arquivo, o que mudou e o teste que **falhava antes e passa depois**. Os sete
+`it.fails` da Rodada 1 — que existiam para registrar achado aberto sem deixar
+a suíte vermelha para os outros agentes — viraram `it` de verdade. **Hoje não
+há nenhum `it.fails` no projeto.**
+
+Suíte: **267 testes, 267 passando, 0 `it.fails`, 0 falha**.
+`node scripts/check.mjs` na raiz: **VERDE (com 2 avisos)** — rodado 10 vezes
+seguidas, para não entregar quadro verde que só é verde às vezes.
+
+### 12.1 A2 + B2 — a foto passou a ter dona
+
+O fiscal reproduziu os dois com `curl`: um paciente baixou (200, 69 bytes) e
+reanalisou (200) a foto de outro.
+
+A causa não era a rota: era **não haver dona registrada** enquanto a refeição
+não fosse salva. Corrigir na rota só mudaria o momento do vazamento.
+
+| peça | arquivo |
+| --- | --- |
+| tabela `photo_uploads` (`file` → `patient_id`), migração versionada **2** | `api/src/db/migrations.ts` |
+| `UNIQUE` parcial em `meal_logs.photo_file` | idem |
+| `donaDaFoto()`, `pacientePodeUsarFoto()`, `fotoEhRascunho()` | `api/src/security/fotos.ts` |
+| rota de leitura: dona resolvida pela função central; **sem dona, 404 para todo mundo** | `api/src/routes/photos.ts` |
+| upload registra o autor no mesmo instante em que grava o arquivo | `api/src/routes/me.ts` (`/me/analyze-photo`) |
+| `photoFile` validado pelo regex que já existia, e conferido contra a dona nas 3 rotas que o aceitam | `api/src/routes/me.ts:276, 430, 507` |
+
+Três detalhes que importam:
+
+1. **A migração faz o preenchimento retroativo.** As fotos que já existem
+   ganham dona a partir da refeição mais antiga que as referencia. Sem isso, a
+   regra nova trancaria para fora quem já tem diário — a correção não pode
+   custar acesso a dado legítimo.
+2. **O `LIMIT 1` sem `ORDER BY` morreu.** A consulta de retaguarda agora é
+   `ORDER BY id ASC LIMIT 1`, e o `UNIQUE` torna o empate impossível a partir
+   de agora. Era o ponto que o fiscal descreveu melhor do que eu na Rodada 1:
+   não era "quem chega primeiro vira dono", era "**qualquer um dos dois** pode
+   virar dono, e ninguém sabe qual".
+3. **O `UNIQUE` desfaz duplicatas antes de existir.** A migração solta a
+   referência à foto nas linhas mais novas e preserva a mais antiga, que é a
+   da dona. Soltar a referência é preferível a apagar a refeição de alguém.
+
+Risco residual: o `UNIQUE` impede uma mesma foto em duas refeições **do mesmo
+paciente**. Era possível antes e ninguém usava; se virar pedido de produto, a
+forma certa é uma tabela de junção, não afrouxar a restrição.
+
+### 12.2 M4 — a troca de senha derruba as sessões
+
+`users.session_epoch` (migração 2), o token carrega `epoch`, `requireAuth`
+compara com o banco e `POST /auth/change-password` incrementa.
+`api/src/security/sessoes.ts`, `api/src/routes/guards.ts`.
+
+**Contador, não data.** O `iat` do JWT é em segundos inteiros: com corte por
+timestamp, a sessão emitida no mesmo segundo do corte cairia junto com a que
+se queria derrubar, ou sobreviveria junto — dependendo do arredondamento. Com
+contador não há empate possível. (Escrevi a versão com data primeiro e o teste
+a reprovou; registro porque o erro é fácil de repetir.)
+
+Quem troca a senha **não** é deslogado: a resposta traz o token novo. E
+revogar uma conta não encosta em nenhuma outra — há teste.
+
+Preço: uma leitura de usuário por requisição autenticada. Risco residual:
+ainda não existe `POST /auth/logout-everywhere` nem token de renovação com
+rotação; o mecanismo está pronto para os dois, falta a rota e a decisão de
+produto sobre reduzir os 30 dias.
+
+### 12.3 M5 — EXIF e GPS saem antes de a foto ser guardada
+
+`api/src/security/imagem.ts`, chamado por `savePhoto`.
+
+- **Tipo real pela assinatura**, e exigindo que bata com o declarado. Bytes
+  arbitrários não entram mais no bucket dizendo-se `image/png`.
+- **Metadados recortados**: JPEG perde todos os APPn (onde moram EXIF, XMP e
+  o GPS) e os comentários; PNG fica só com os chunks que a imagem precisa
+  (`eXIf`, `tEXt`, `iTXt`, `zTXt`, `tIME` saem); WebP perde `EXIF` e `XMP `.
+- Teste monta um JPEG **com uma coordenada dentro**, confirma que ela está lá,
+  e confirma que ela não está no arquivo que o armazenamento recebeu.
+
+**O que isto NÃO é, para não constar como mais do que é.** Não é reencode.
+Não limita a dimensão em pixels (só o peso em bytes). Reencodar é a correção
+de livro e resolveria os três de uma vez, mas custa `sharp` — uma dependência
+nativa de decodificação de imagem, que é ela mesma superfície de ataque, num
+runtime Deno de borda. **Pedido aberto no BOARD §6**; enquanto não há resposta,
+o recorte de metadados é a parte que protege o dado do paciente e não custa
+dependência nenhuma.
+
+**Fotos já guardadas continuam com EXIF.** Limpá-las é alteração de dado em
+produção e **depende de autorização do dono do projeto**.
+
+### 12.4 M1 — as credenciais saem de CSPRNG
+
+`randomInt` de `node:crypto` em `api/src/lib/password.ts` (senha provisória) e
+`api/src/data/patients.ts` (Código do Profissional e PIN).
+
+Teste honesto, e vale dizer por quê: **não dá para provar aleatoriedade numa
+suíte**. O que `test/security/geradores.test.ts` faz é (a) impedir que
+`Math.random` volte aos arquivos que emitem credencial — regressão que falhava
+antes da correção — e (b) conferir as propriedades de que o produto depende.
+Construir o solver que prevê a próxima senha provisória continua sendo
+trabalho de Rodada 3, e §4/M1 segue declarando essa parte como *provável*, não
+provada.
+
+**Continua aberto, e não é meu:** o PIN tem 4 dígitos (10.000 combinações) e
+nada bloqueia o código após N erros. CSPRNG não conserta isso — pedido ao
+funcional, §12.7.
+
+### 12.5 M2 e B1 — login e senha
+
+- **M2**: o bcrypt roda **sempre**, contra um hash de referência quando a conta
+  não existe (`referenciaDeTempo`, `api/src/routes/auth.ts`). O teste que
+  media a diferença passou a cobrar o contrário: razão entre 0,4 e 2,5, com as
+  medidas **intercaladas** — em blocos, ele falhava sozinho quando a máquina
+  estava ocupada (visto: razão 2,36 sob carga, sem nada ter mudado no produto).
+- **B1**: mínimo de 10 caracteres e recusa das senhas mais usadas do mundo
+  (`api/src/security/senhas.ts`), valendo igual no cadastro e na troca. **Sem**
+  exigir maiúscula, número ou símbolo, de propósito: essa regra produz
+  `Senha@123`, que é pior que `cachorro azul na janela`, e faz a pessoa anotar
+  a senha num papel.
+
+Risco residual de B1: a lista de senhas comuns é curta e mora no código. A
+checagem contra vazamentos de verdade (k-anonimato do Have I Been Pwned) é uma
+chamada de rede por cadastro — fica como recomendação, não como código.
+
+Risco residual de M2: `/auth/register` e `PATCH /auth/profile` continuam
+enumerando por **resposta** (409 "Já existe uma conta com este e-mail"). É
+enumeração mais barata que a de tempo, e segue aberta: corrigi-la é confirmar
+por e-mail, que é mudança de produto.
+
+### 12.6 M3 e B3 — o endereço que o cliente escrevia
+
+- A borda deixou de repassar os cabeçalhos de endereço que o cliente escolhe
+  (`x-real-ip`, `cf-connecting-ip`, `true-client-ip`, `fastly-client-ip`,
+  `forwarded`).
+- O limitador deixou de usar `request.ip` e passou a usar o **último salto** do
+  `X-Forwarded-For` (`enderecoDoCliente`, `api/src/security/limites.ts`): a
+  convenção do cabeçalho é que cada salto acrescenta no fim o endereço que
+  observou, então o último é o que o proxy mais próximo viu — o único que o
+  cliente não escolhe. O Fastify com `trustProxy` adota o **primeiro**, que é
+  justamente o do atacante.
+- **B3** saiu junto: o `x-correlacao` passou a ser escrito depois do laço de
+  cópia, então o cliente não o sobrescreve mais.
+
+**A ressalva, que é real.** Se a infraestrutura do Supabase **não** acrescentar
+nada ao `X-Forwarded-For`, o último valor volta a ser o do cliente. Confirmar
+isso exige medir em produção, o que depende do aval do dono (Rodada 3). O que
+está garantido hoje: o desvio trivial — mandar um endereço inventado e ganhar
+balde novo a cada requisição — deixou de funcionar, e a escolha não piora nada
+no caso em que não há proxy nenhum. Quatro testes, na função, porque
+`trustProxy` é falso sob `NODE_ENV=test` e pela rota isto não é exercitável.
+
+### 12.7 O que segue aberto, e de quem é
+
+| # | o quê | dono | por quê não foi agora |
+| --- | --- | --- | --- |
+| **M6** | log de auditoria do acesso do profissional ao dado do paciente (LGPD art. 37/46) | guardião, Rodada 3 | é tabela nova + escrita dentro de `owned()`, que é arquivo do funcional; não cabia junto com sete correções |
+| — | PIN de 4 dígitos e bloqueio do Código do Profissional após N erros | funcional | é mudança de produto (o PIN é ditado por telefone) |
+| — | limite de taxa próprio em `/auth/login` e bloqueio por conta | funcional | A1 fechou o desvio trivial; 300 tentativas/minuto por IP continuam de pé |
+| **B4** | `assertProductionConfig()` no caminho da borda | funcional | exige reexportar a função do ponto de entrada do pacote (`src/app.ts`), que é arquivo seu |
+| — | `gitleaks` no `npm run check` | funcional | prioridade baixa |
+| — | teste de injeção de prompt por imagem (§5) | guardião, Rodada 3 | |
+| — | app cliente (`expo-secure-store`, biometria, conteúdo de notificação) | guardião, Rodada 3 | `app/` estava sendo editado por dois agentes nesta rodada |
+
+---
+
+## 13. Veredito pedido: as duas vulnerabilidades altas do `npm audit`
+
+**Pergunta:** `domutils` tem 6 avisos, dois deles altos, e chega ao projeto
+por `react-native-svg`. Corrigir só sai com `npm audit fix --force`, que
+instala `react-native-svg@10.0.0` — uma regressão de cinco versões maiores.
+
+**Veredito: não corrigir. Não é risco real hoje, e o `--force` é pior que o
+problema.** Com três condições para a revisão, abaixo.
+
+### O caminho, medido
+
+```
+nutriapp@1.0.0
+`-- react-native-svg@15.16.0
+  `-- css-select@5.2.2
+    `-- domutils@3.2.2          ← 6 avisos, 2 altos
+```
+
+`css-select` entra em **um** arquivo do `react-native-svg`:
+`src/css/css.tsx`, que implementa `SvgCss`, `SvgCssUri` e `SvgXml` — o
+caminho que **interpreta marcação SVG externa** e aplica seletores CSS a ela.
+
+```
+$ grep -rn "SvgCss\|SvgXml\|SvgUri\|react-native-svg/css" app/app app/src
+(nenhuma ocorrência)
+```
+
+Os cinco arquivos do app que usam SVG (`aurora`, `vazio`, `anel`,
+`logo-marca`, `grafico`) usam os componentes declarativos (`<Svg>`, `<Path>`,
+`<Circle>`), que não passam por `css-select`.
+
+E o empacotador concorda — exportei o bundle agora para conferir, em vez de
+deduzir:
+
+```
+$ npx expo export --platform web
+$ grep -rc "removeSubsets" <bundle>/_expo/static/js/web/*.js
+0
+```
+
+`removeSubsets` é a função do aviso alto `GHSA-42h4-gpjh-8xhf`. **Zero
+ocorrências no bundle publicado**: o código vulnerável não é empacotado.
+
+### A natureza dos avisos
+
+Os seis de `domutils` e os três de `css-what` são **negação de serviço**:
+documento muito aninhado faz `removeSubsets()`, `find()` e `findOne()`
+custarem tempo quadrático ou estourarem a pilha. Nenhum é execução de código
+nem leitura de dado.
+
+Mesmo na hipótese de o caminho ser alcançado: o código rodaria **no aparelho
+do paciente**, sobre um documento que o próprio app forneceu. Não há servidor
+envolvido, não há entrada de terceiro, e o pior resultado seria o app do
+próprio usuário travar. É o oposto do perfil de risco deste projeto, que é
+confidencialidade de dado de saúde.
+
+**`node-forge` (baixa) é o mesmo caso por outro motivo:** chega por
+`expo@58.1.2 → @expo/cli`, que é **ferramenta de construção**. Não vai para o
+APK nem para a web. Os avisos são de validação de X.509, e nada neste projeto
+valida certificado com `node-forge`.
+
+### Por que o `--force` é pior
+
+`react-native-svg@15.16.0 → @10.0.0` atravessa cinco versões maiores numa
+biblioteca que desenha **toda** a camada gráfica do app (aurora, anel de
+progresso, gráficos, logo). Trocaria um risco teórico de DoS no cliente por um
+risco certo de quebra visual em produção, num app que já está no ar.
+
+### Recomendação, em ordem
+
+1. **Não rodar `npm audit fix --force`.** Registrar `css-select`/`domutils`
+   como aceito enquanto o caminho não for importado.
+2. **Rodar `npm audit fix` simples** (só `node-forge`) — é correção sem
+   mudança quebrada. *Dono: funcional.*
+3. **Prender a premissa num teste**, para o veredito não vencer em silêncio:
+   uma regra que reprove qualquer import de `react-native-svg/css`, `SvgXml`,
+   `SvgCss` ou `SvgCssUri` em `app/`. O veredito vale *porque* esse caminho não
+   é usado; no dia em que alguém o usar — para renderizar um SVG vindo da API,
+   por exemplo — ele deixa de valer, e ninguém vai se lembrar deste parágrafo.
+   *Dono: funcional, junto com a regra de lint.*
+4. **Reavaliar** quando `react-native-svg` publicar uma versão com
+   `css-select` ≥ 6, ou quando o Expo subir o `@expo/cli`.
+
+**Skill `securitymaxxing:deps` não está instalada nesta sessão** (o plugin traz
+`secure-coding`, `security-review-method` e `llm-app-security`). O veredito
+acima foi feito à mão, com `npm ls`, as advisories do GitHub e o bundle
+exportado — que é o que a skill faria de todo modo, e deixa o caminho visível.
