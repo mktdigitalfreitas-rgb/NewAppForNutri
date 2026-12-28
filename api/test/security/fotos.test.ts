@@ -3,22 +3,25 @@
  *
  * A foto do prato é o dado mais íntimo que este app guarda — mostra a casa,
  * a mesa, às vezes a pessoa. O PRD (§4) é explícito: foto é privada, nunca
- * URL pública. A rota `GET /photos/:arquivo` confere mesmo quem pede, e
- * `src/lib/photos.ts` gera o nome do arquivo (nunca usa o que o cliente
- * mandou) e barra travessia de caminho nos dois lados.
+ * URL pública.
  *
- * O que NÃO está conferido é a DONA do arquivo em três lugares. Os testes
- * marcados com `it.fails` abaixo são a prova executável dos achados A2 e B2
- * de `docs/SEGURANCA.md`. `it.fails` quer dizer: "hoje isto falha, de
- * propósito, e o teste registra isso". Quando alguém corrigir a rota, o
- * `it.fails` passa a FALHAR — e aí é só trocar por `it`, que a asserção já
- * está escrita do jeito certo.
+ * **Rodada 2: os cinco `it.fails` deste arquivo viraram `it` de verdade.**
+ * Eles eram a prova executável dos achados A2 e B2 de `docs/SEGURANCA.md` —
+ * o fiscal reproduziu os dois com `curl`, baixando (200, 69 bytes) e
+ * reanalisando (200) a foto de uma paciente com o token de outro.
  *
- * Escolhi `it.fails` em vez de um teste vermelho para não deixar a suíte
- * quebrada para os outros agentes, e em vez de nenhum teste para o achado
- * não virar só um parágrafo em Markdown.
- */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+ * O que mudou no código:
+ *
+ *  - a dona do arquivo é registrada NO UPLOAD (`photo_uploads`, migração 2),
+ *    e não quando uma refeição passa a referenciá-lo;
+ *  - `GET /photos/:arquivo` resolve a dona por `donaDaFoto()`
+ *    (`src/security/fotos.ts`) e devolve 404 quando não há dona conhecida —
+ *    para todo mundo, inclusive pacientes;
+ *  - `photoFile` no corpo é validado pelo mesmo regex que serve a leitura, e
+ *    toda rota que o aceita confere se o arquivo é de quem está gravando;
+ *  - `UNIQUE` em `meal_logs.photo_file`, para o sequestro falhar no banco
+ *    mesmo que alguém esqueça a checagem acima.
+ */import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   chamar,
   criarApp,
@@ -126,7 +129,7 @@ describe('A2: foto recém-enviada, antes de a refeição ser salva', () => {
    * paciente A é adivinhar um UUID v4 — que é um obstáculo de verdade, mas
    * não é controle de acesso: é segredo no nome do arquivo.
    */
-  it.fails('o paciente B NÃO deveria ler a foto do paciente A', async () => {
+  it('o paciente B não lê a foto do paciente A', async () => {
     const arquivo = await enviarFoto(pacienteA);
     const resposta = await chamar(h.app, 'GET', `/photos/${arquivo}`, { token: pacienteB.token });
     expect(resposta.status).toBe(404);
@@ -138,7 +141,7 @@ describe('A2: foto recém-enviada, antes de a refeição ser salva', () => {
    * conferir de quem ela é. O paciente B recebe a ANÁLISE do prato do
    * paciente A — os itens, os gramas, o que a pessoa comeu.
    */
-  it.fails('o paciente B NÃO deveria reanalisar a foto do paciente A', async () => {
+  it('o paciente B não reanalisa a foto do paciente A', async () => {
     const arquivo = await enviarFoto(pacienteA);
     const resposta = await chamar(h.app, 'POST', '/me/analyze-photo', {
       token: pacienteB.token,
@@ -157,7 +160,7 @@ describe('B2: `photoFile` no corpo não é verificado', () => {
    * qualquer. Não passa por `isValidPhotoName`, não confere dono, e vai
    * direto para `meal_logs.photo_file`.
    */
-  it.fails('`photoFile` NÃO deveria aceitar texto que não é nome de arquivo', async () => {
+  it('`photoFile` não aceita texto que não é nome de arquivo', async () => {
     const resposta = await chamar(h.app, 'POST', '/me/meals', {
       token: pacienteB.token,
       body: { date: hojeISO(), title: 'x', photoFile: '../../etc/passwd' },
@@ -186,7 +189,7 @@ describe('B2: `photoFile` no corpo não é verificado', () => {
    * Não é só vazamento: é vazamento para um terceiro de fora da relação
    * clínica, e perda de acesso para quem é dono.
    */
-  it.fails('registrar a foto de outro NÃO deveria mudar de quem ela é', async () => {
+  it('registrar a foto de outro não muda de quem ela é', async () => {
     const arquivo = await enviarFoto(pacienteA);
     await chamar(h.app, 'POST', '/me/meals', {
       token: pacienteA.token,
@@ -217,7 +220,7 @@ describe('B2: `photoFile` no corpo não é verificado', () => {
    * Isto não depende de ordem de linha nem de plano de consulta: a linha do
    * B é a única que existe.
    */
-  it.fails('quem reivindica primeiro o arquivo abandonado NÃO deveria virar dono', async () => {
+  it('quem reivindica primeiro o arquivo abandonado não vira dono', async () => {
     // O paciente A envia a foto e não chega a salvar a refeição.
     const arquivo = await enviarFoto(pacienteA);
 
@@ -264,5 +267,84 @@ describe('B2: `photoFile` no corpo não é verificado', () => {
     // Um dos dois tem de levar 404. Hoje é o intruso; se um dia for o dono,
     // vira defeito de disponibilidade e este teste continua cobrando.
     expect([dono.status, intruso.status].filter((s) => s === 200).length).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Rodada 2: o que as correções acrescentaram
+
+describe('a dona da foto, registrada desde o upload', () => {
+  it('a foto sem refeição salva é do DONO, e só dele', async () => {
+    const arquivo = await enviarFoto(pacienteA);
+    const dono = await chamar(h.app, 'GET', `/photos/${arquivo}`, { token: pacienteA.token });
+    expect(dono.status, 'o dono perdeu acesso à própria foto antes de salvar').toBe(200);
+  });
+
+  it('a nutricionista do dono NÃO vê a foto antes de a refeição ser salva', async () => {
+    // Enquanto é rascunho, a foto é só da paciente. A relação clínica dá
+    // acesso ao diário, não à gaveta de rascunho de quem ainda não decidiu
+    // registrar aquela refeição.
+    const arquivo = await enviarFoto(pacienteA);
+    const dela = await chamar(h.app, 'GET', `/photos/${arquivo}`, { token: ana.token });
+    expect(dela.status).toBe(404);
+  });
+
+  it('arquivo que nunca existiu é 404 para todo mundo', async () => {
+    const inventado = '00000000-0000-4000-8000-000000000000.png';
+    for (const [quem, token] of [
+      ['paciente A', pacienteA.token],
+      ['paciente B', pacienteB.token],
+      ['nutricionista', ana.token],
+    ] as const) {
+      const resposta = await chamar(h.app, 'GET', `/photos/${inventado}`, { token });
+      expect(resposta.status, quem).toBe(404);
+    }
+  });
+
+  it('`/me/meals/from-analysis` também confere a dona do arquivo', async () => {
+    const arquivo = await enviarFoto(pacienteA);
+    const resposta = await chamar(h.app, 'POST', '/me/meals/from-analysis', {
+      token: pacienteB.token,
+      body: {
+        date: hojeISO(),
+        title: 'roubada',
+        photoFile: arquivo,
+        estimatedItems: [],
+        items: [],
+      },
+    });
+    expect(resposta.status).toBe(400);
+  });
+
+  it('o banco recusa duas refeições com o mesmo arquivo, mesmo do mesmo dono', async () => {
+    // A defesa que NÃO depende de a rota lembrar de conferir: `UNIQUE` em
+    // `meal_logs.photo_file` (migração 2). Vai direto ao banco, por baixo de
+    // toda a autorização.
+    const arquivo = await enviarFoto(pacienteA);
+    await chamar(h.app, 'POST', '/me/meals', {
+      token: pacienteA.token,
+      body: { date: hojeISO(), title: 'Primeira', photoFile: arquivo },
+    });
+    const segunda = await chamar(h.app, 'POST', '/me/meals', {
+      token: pacienteA.token,
+      body: { date: hojeISO(), title: 'Segunda com a mesma foto', photoFile: arquivo },
+    });
+    expect(segunda.status, 'duas refeições ficaram com o mesmo arquivo').toBeGreaterThanOrEqual(400);
+  });
+
+  it('apagar a refeição apaga também o registro de dona', async () => {
+    const arquivo = await enviarFoto(pacienteA);
+    const criada = await chamar(h.app, 'POST', '/me/meals', {
+      token: pacienteA.token,
+      body: { date: hojeISO(), title: 'Para apagar', photoFile: arquivo },
+    });
+    expect(criada.status).toBe(201);
+    const remocao = await chamar(h.app, 'DELETE', `/me/meals/${criada.body.meal.id}`, {
+      token: pacienteA.token,
+    });
+    expect(remocao.status).toBeLessThan(300);
+    // O arquivo foi removido do armazenamento: ninguém mais o lê.
+    const depois = await chamar(h.app, 'GET', `/photos/${arquivo}`, { token: pacienteA.token });
+    expect(depois.status).toBe(404);
   });
 });

@@ -16,6 +16,7 @@ import {
   Txt,
 } from '@/componentes/base';
 import { BarraDaMeta, ListaDeItens } from '@/componentes/nutrientes';
+import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, hoje as hojeNoAparelho, inteiro, primeiroNome } from '@/formato';
@@ -126,6 +127,9 @@ export default function Hoje() {
         </View>
 
         {erro ? <Aviso texto={erro} /> : null}
+
+        {/* Convite para ligar os lembretes. Some depois de respondido. */}
+        {ehHoje ? <ConviteDeLembretes /> : null}
 
         {/* Resumo do dia */}
         <Cartao style={{ gap: espaco.md }}>

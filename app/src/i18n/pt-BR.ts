@@ -104,6 +104,70 @@ export const ptBR = {
     voltarParaHoje: 'Voltar para hoje',
   },
 
+  lembretes: {
+    canal: 'Lembretes',
+
+    /**
+     * Texto que vai para a tela de bloqueio, onde outras pessoas enxergam.
+     * REGRA (spec 01): nenhum número de kcal, macro ou peso, para ninguém, e
+     * nunca em tom de cobrança. Varrido por
+     * `scripts/verifica-textos-de-lembrete.mjs` dentro do `npm run check`.
+     */
+    notificacao: {
+      refeicaoTitulo: 'Hora do {refeicao} 🍽',
+      refeicaoCorpo: 'Quando puder, conte como foi.',
+      aguaTitulo: 'Que tal um copo d’água?',
+      aguaCorpo: 'Um gole agora já conta.',
+      pesagemTitulo: 'Dia de se pesar 🙂',
+      pesagemCorpo: 'Se fizer sentido para você hoje.',
+      testeTitulo: 'Deu certo 🎉',
+      testeCorpo: 'É assim que os seus lembretes vão aparecer.',
+    },
+
+    conviteTitulo: 'Quer ser lembrado?',
+    conviteTexto:
+      'Podemos avisar você na hora de cada refeição do seu plano. Você desliga quando quiser, no Perfil.',
+    conviteAceitar: 'Quero ser lembrado',
+    conviteAgoraNao: 'Agora não',
+
+    titulo: 'Meus lembretes',
+    subtitulo: 'Avisos no horário combinado, direto no seu celular. Você desliga quando quiser.',
+    abrir: 'Meus lembretes',
+
+    tipoRefeicoes: 'Refeições do plano',
+    tipoRefeicoesAjuda: 'Um aviso por refeição com horário marcado pelo seu nutricionista.',
+    tipoAgua: 'Água',
+    tipoAguaAjuda: 'Quatro lembretes ao longo do dia.',
+    tipoPesagem: 'Pesagem',
+    tipoPesagemAjuda: 'Uma vez por semana, pela manhã.',
+    diaDaPesagem: 'Dia da pesagem',
+
+    agendados: 'O que está agendado',
+    todoDia: 'Todo dia',
+    nenhumAgendado: 'Nada agendado ainda',
+    semHorarioNoPlano:
+      'Você ainda não tem refeições com horário no seu plano. Fale com a sua nutricionista.',
+    desligarTudo: 'Desligar todos',
+    testar: 'Testar notificação agora',
+    testeEnviado: 'Enviada. Se não aparecer em alguns segundos, o sistema está bloqueando.',
+    testeFalhou: 'Não deu para enviar: o sistema está bloqueando as notificações deste app.',
+
+    diagnostico: 'Diagnóstico',
+    permissaoConcedida: 'O sistema está deixando o app avisar você.',
+    permissaoNegada: 'O seu celular está bloqueando as notificações deste app.',
+    permissaoNaoPerguntada: 'Ligue um lembrete acima e o celular vai perguntar se pode avisar você.',
+    permissaoIndisponivel:
+      'Lembretes locais não funcionam no navegador. Use o aplicativo no celular.',
+    abrirConfiguracoes: 'Abrir as configurações do sistema',
+    economiaDeBateria:
+      'Alguns celulares desligam avisos de apps em segundo plano para poupar bateria. Procure por “bateria” ou “inicialização automática” nas configurações e libere este app.',
+    contagemNoSistema: 'O sistema confirma {n} aviso(s) agendado(s) para este app.',
+    reagendadoEm: 'Reagendado em {data}.',
+    horariosDe: 'Horários atualizados em {data}.',
+    semRedeUsandoCache: 'Sem internet: usando os horários guardados no aparelho.',
+    reagendar: 'Reagendar agora',
+  },
+
   pacientes: {
     titulo: 'Pacientes',
     carregando: 'Carregando os seus pacientes…',

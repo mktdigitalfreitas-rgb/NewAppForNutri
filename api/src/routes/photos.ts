@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { findPatientById } from '../data/patients.js';
 import { notFound } from '../lib/errors.js';
 import { contentTypeOf, isValidPhotoName } from '../lib/photos.js';
-import { donaDaFoto } from '../security/fotos.js';
+import { donaDaFoto, fotoEhRascunho } from '../security/fotos.js';
 import { canAccessPatient, requireAuth } from './guards.js';
 
 /**
@@ -32,6 +32,13 @@ export async function photoRoutes(app: FastifyInstance): Promise<void> {
 
     const patient = await findPatientById(app.db, donaId);
     if (!patient || !canAccessPatient(request, patient)) throw notFound('Foto não encontrada.');
+
+    // Rascunho (sem refeição salva) é só da paciente: nem a nutricionista
+    // dela o vê. Era o comportamento anterior para a profissional, e a
+    // correção de A2 não podia afrouxá-lo de caminho.
+    if (request.auth.role !== 'patient' && (await fotoEhRascunho(app.db, params.file))) {
+      throw notFound('Foto não encontrada.');
+    }
 
     const body = await app.photos.get(params.file);
     if (!body) throw notFound('Foto não encontrada.');

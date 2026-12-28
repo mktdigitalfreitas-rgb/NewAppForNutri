@@ -102,6 +102,7 @@ export default function LayoutDoPaciente() {
       <Tabs.Screen name="registrar" options={{ href: null }} />
       <Tabs.Screen name="analisar-foto" options={{ href: null }} />
       <Tabs.Screen name="medidas" options={{ href: null }} />
+      <Tabs.Screen name="lembretes" options={{ href: null }} />
     </Tabs>
   );
 }

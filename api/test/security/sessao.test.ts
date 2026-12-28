@@ -290,3 +290,37 @@ describe('C3: política mínima de senha', () => {
     expect(quem.body.user.mustChangePassword).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// C4 — o que a revogação por contador garante, e o que ela não garante
+
+describe('C4: o corte de sessão é por conta, e só por conta', () => {
+  it('revogar a sessão de uma pessoa não derruba a de outra', async () => {
+    const umaPessoa = await criarPaciente(h.app, ana, {
+      email: 'uma-pessoa@exemplo.com',
+      name: 'Uma Pessoa',
+    });
+    const outraPessoa = await criarPaciente(h.app, ana, {
+      email: 'outra-pessoa@exemplo.com',
+      name: 'Outra Pessoa',
+    });
+
+    const troca = await chamar(h.app, 'POST', '/auth/change-password', {
+      token: umaPessoa.token,
+      body: { newPassword: 'tres palavras minhas aqui' },
+    });
+    expect(troca.status).toBe(200);
+
+    expect((await chamar(h.app, 'GET', '/me', { token: umaPessoa.token })).status).toBe(401);
+    expect(
+      (await chamar(h.app, 'GET', '/me', { token: outraPessoa.token })).status,
+      'a revogação de uma conta derrubou a sessão de outra',
+    ).toBe(200);
+  });
+
+  it('o token NÃO carrega dado pessoal — só id, papel e o contador', async () => {
+    const [, corpo] = ana.token.split('.');
+    const conteudo = JSON.parse(Buffer.from(corpo!, 'base64url').toString('utf8'));
+    expect(Object.keys(conteudo).sort()).toEqual(['epoch', 'exp', 'iat', 'role', 'sub']);
+  });
+});

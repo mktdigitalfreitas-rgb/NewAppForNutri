@@ -431,3 +431,48 @@ Importar da planilha, não do PDF: extrair tabela de PDF introduz erro de
 número em dados que vão virar conselho nutricional. Os hosts `nepa.unicamp.br`,
 `www.nepa.unicamp.br` e `cfn.org.br` foram liberados na rede da sessão para
 esta verificação.
+
+## 24. O convite de lembretes é um cartão na tela Hoje, não uma tela do primeiro acesso
+
+A spec 01 desenha o passo 1 como uma tela única do primeiro acesso ("Quer ser
+lembrado?"), depois do termo LGPD e antes de Hoje. A decisão §23, do dono do
+projeto, fixa o contrário para o mesmo trecho do fluxo: **com o arquivo de
+perguntas vazio, o primeiro acesso vai da troca de senha direto para Hoje**, e
+há teste cobrando isso.
+
+Duas telas disputando o mesmo lugar: uma delas tinha de sair. Saiu a de
+lembretes, porque o objetivo dela — pedir a permissão do sistema no momento em
+que ela faz sentido, e **nunca** na primeira abertura — é atendido igual por um
+cartão em Hoje (`app/src/funcionalidades/lembretes/convite.tsx`), e um cartão
+não interrompe ninguém.
+
+O cartão aparece uma vez, some quando respondido (a resposta fica no aparelho),
+e **não volta** se a pessoa disser "Agora não" nem se o sistema negar a
+permissão — a spec proíbe insistir mais de uma vez. Quem mudar de ideia liga em
+Perfil → Meus lembretes.
+
+## 25. Dado local do app fica em `expo-file-system`, não no cofre nem em AsyncStorage
+
+O plano alimentar em cache (spec 02), as preferências de lembrete (spec 01) e a
+fila de água pendente (spec 03) precisam de um armazenamento no aparelho.
+
+Não é `expo-secure-store`: o cofre existe para a **credencial**, e o token
+continua lá. O Keystore do Android tem limite prático de poucos KB por valor, e
+o plano inteiro passa disso. Falhar em silêncio no aparelho de alguém é o pior
+defeito possível numa função cujo propósito é justamente não sumir.
+
+Não é `@react-native-async-storage/async-storage`: seria dependência nova, e
+`expo-file-system` já está instalado e resolve as dez chaves pequenas do app.
+
+Fica em `Paths.document/nutriapp/`, dentro do sandbox do app — isolado de outros
+apps pelo sistema e apagado na desinstalação. Na web cai em `localStorage`. A
+fachada é `app/src/estado/guardado.ts`, e `sair()` chama
+`limparTudoDoAparelho()`: nada do dono anterior sobrevive ao logout.
+
+## 26. Água: em dois aparelhos, o último envio vence
+
+`routine_checks` é único por `(task_id, date)` e os botões mandam o total
+acumulado do dia, não o incremento. Dois aparelhos somando no mesmo dia fazem o
+último `POST` sobrescrever o outro. Resolver de verdade pediria um log de
+eventos por aparelho — estrutura nova para um caso que, nesta fase, quase não
+existe. Aceito e registrado, como a própria spec 03 pede.

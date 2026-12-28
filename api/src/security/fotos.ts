@@ -70,6 +70,23 @@ export async function pacientePodeUsarFoto(
   return (await donaDaFoto(db, file)) === patientId;
 }
 
+/**
+ * A foto ainda é rascunho? (enviada, mas sem refeição salva que a referencie)
+ *
+ * Enquanto é rascunho, a foto é só da paciente — nem a nutricionista dela a
+ * vê. A relação clínica dá acesso ao diário, não à gaveta de quem ainda não
+ * decidiu registrar aquela refeição. Era assim antes desta rodada (a matriz
+ * de `docs/SEGURANCA.md` §2.1 registra 404 para a profissional nesse caso) e
+ * continua assim: a correção de A2 não podia afrouxar nada de caminho.
+ */
+export async function fotoEhRascunho(db: Db, file: string): Promise<boolean> {
+  const uso = await db.get<{ id: number }>(
+    'SELECT id FROM meal_logs WHERE photo_file = @file LIMIT 1',
+    { file },
+  );
+  return uso === undefined;
+}
+
 /** O arquivo deixa de ter dona registrada (exclusão da foto ou da refeição). */
 export async function esquecerFoto(db: Db, file: string | null): Promise<void> {
   if (!file || !isValidPhotoName(file)) return;

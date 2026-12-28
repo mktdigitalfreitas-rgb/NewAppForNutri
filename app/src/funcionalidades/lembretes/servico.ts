@@ -1,4 +1,8 @@
 import * as Notifications from 'expo-notifications';
+// Importado nominalmente: o `export *` do pacote esconde o enum do
+// `import/namespace` do eslint, e `Notifications.AndroidImportance` é
+// acusado como ausente mesmo existindo em tempo de execução.
+import { AndroidImportance } from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
 import { apagarGuardado, gravarGuardado, lerGuardado } from '@/estado/guardado';
 import { t } from '@/i18n';
@@ -53,6 +57,22 @@ export interface Diagnostico {
 
 /** Na web o agendamento local do `expo-notifications` não existe. */
 const SUPORTADO = Platform.OS === 'ios' || Platform.OS === 'android';
+
+/**
+ * Com o app aberto, o lembrete ainda aparece. Sem isto o aviso das 12:00 é
+ * engolido justamente quando a pessoa está no app — e ela conclui que o
+ * lembrete não funciona.
+ */
+if (SUPORTADO) {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 export function lembretesSuportados(): boolean {
   return SUPORTADO;
@@ -142,7 +162,7 @@ async function garantirCanalAndroid(): Promise<void> {
   try {
     await Notifications.setNotificationChannelAsync(CANAL_ANDROID, {
       name: t('lembretes.canal'),
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: AndroidImportance.DEFAULT,
       sound: 'default',
     });
   } catch {

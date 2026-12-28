@@ -6,10 +6,9 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { espaco, mola, raio, useCores, useMovimento } from '@/tema';
+import { espaco, mola, ProvedorDeMovimento, raio, useCores, useMovimento } from '@/tema';
 import { Txt } from '@/componentes/base';
 import { Button } from './botao';
-import { ProvedorDeMovimento } from '@/tema';
 
 /**
  * A prova, em tela, de que "reduzir movimento" é respeitado.

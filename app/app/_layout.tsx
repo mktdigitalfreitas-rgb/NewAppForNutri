@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Carregando } from '@/componentes/base';
 import { ProvedorDeSessao, useSessao } from '@/estado/sessao';
+import { ProvedorDeLembretes } from '@/funcionalidades/lembretes/contexto';
 import { useCores } from '@/tema';
 
 /**
@@ -93,8 +94,16 @@ export default function Raiz() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: cores.fundo }}>
       <SafeAreaProvider>
         <ProvedorDeSessao>
-          <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />
-          <Roteador />
+          {/*
+            Os lembretes ficam ACIMA do roteador: o reagendamento tem de
+            acontecer a cada abertura do app, e não quando alguém abre a tela
+            "Meus lembretes". Sem isso o horário novo do plano só valeria para
+            quem fosse conferir — o defeito que a spec 01 existe para evitar.
+          */}
+          <ProvedorDeLembretes>
+            <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />
+            <Roteador />
+          </ProvedorDeLembretes>
         </ProvedorDeSessao>
       </SafeAreaProvider>
     </GestureHandlerRootView>

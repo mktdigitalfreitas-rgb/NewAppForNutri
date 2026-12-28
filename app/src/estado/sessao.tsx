@@ -11,6 +11,8 @@ import {
 } from 'react';
 import { Platform } from 'react-native';
 import { chamarApi, ErroDaApi } from '@/api/cliente';
+import { limparTudoDoAparelho } from './guardado';
+import { cancelarTudo } from '@/funcionalidades/lembretes/servico';
 import type { RespostaDeEntrada, Usuario } from '@/api/tipos';
 
 /**
@@ -129,6 +131,11 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   );
 
   const sair = useCallback(async () => {
+    // Antes de soltar a sessão: nada do dono anterior pode sobrar no aparelho.
+    // Plano em cache, preferências e fila de envios são dado de saúde, e o
+    // celular pode ser emprestado ou vendido (specs 01, 02 e 03).
+    await cancelarTudo();
+    await limparTudoDoAparelho();
     await aplicar(null, null);
   }, [aplicar]);
 

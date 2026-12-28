@@ -57,6 +57,21 @@ export function dataCurta(data: string): string {
   return `${DIAS_CURTOS[diaDaSemana(data)] ?? ''}, ${dia} ${MESES_CURTOS[mes - 1] ?? ''}`;
 }
 
+/** O nome do dia da semana pelo número (0 = domingo), sem precisar de data. */
+export function nomeDoDiaDaSemana(dia: number, forma: 'curto' | 'longo' = 'longo'): string {
+  const lista = forma === 'curto' ? DIAS_CURTOS : DIAS;
+  return lista[((dia % 7) + 7) % 7] ?? '';
+}
+
+/** "qua, 9 dez, 14:05" — data e hora de um instante ISO, no fuso do aparelho. */
+export function dataHoraCurta(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const mes = String(d.getMonth() + 1).padStart(2, '0');
+  const dia = String(d.getDate()).padStart(2, '0');
+  return `${dataCurta(`${d.getFullYear()}-${mes}-${dia}`)}, ${horaDe(iso)}`;
+}
+
 export function nomeDoDia(data: string): string {
   return DIAS[diaDaSemana(data)] ?? '';
 }

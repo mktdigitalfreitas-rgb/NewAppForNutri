@@ -8,6 +8,7 @@ import { Aviso, Botao, Campo, Cartao, Etiqueta, Linha, Separador, Tela, Txt } fr
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataCurta } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 interface RespostaDoPerfil {
@@ -159,6 +160,17 @@ export default function Perfil() {
               <Botao titulo="Editar dados" variante="secundario" icone="create-outline" onPress={abrirEdicao} />
             </>
           )}
+        </Cartao>
+
+        <Cartao style={{ gap: espaco.md }}>
+          <Txt tipo="secao">{t('lembretes.titulo')}</Txt>
+          <Txt tipo="legenda" cor="fraco">{t('lembretes.subtitulo')}</Txt>
+          <Botao
+            titulo={t('lembretes.abrir')}
+            variante="secundario"
+            icone="notifications-outline"
+            onPress={() => router.push('/(paciente)/lembretes')}
+          />
         </Cartao>
 
         <Cartao style={{ gap: espaco.md }}>

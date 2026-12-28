@@ -38,6 +38,13 @@
           "photosPermission": "O app precisa das suas fotos para você registrar uma refeição por foto.",
           "cameraPermission": "O app precisa da câmera para você fotografar a sua refeição."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1F7A4D",
+          "defaultChannel": "lembretes"
+        }
       ]
     ],
     "extra": {

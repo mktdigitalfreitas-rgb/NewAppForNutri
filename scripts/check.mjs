@@ -47,6 +47,14 @@ const ETAPAS = [
   },
   { nome: 'app:tipos', pasta: 'app', cmd: 'npx', args: ['tsc', '--noEmit'] },
   { nome: 'app:lint', pasta: 'app', cmd: 'npx', args: ['eslint', '.'] },
+  // Critério de aceite 6 da spec 01: nenhum número e nenhuma cobrança no
+  // texto que vai para a tela de bloqueio.
+  {
+    nome: 'app:textos',
+    pasta: '.',
+    cmd: 'node',
+    args: ['scripts/verifica-textos-de-lembrete.mjs'],
+  },
   { nome: 'app:expo-doctor', pasta: 'app', cmd: 'npx', args: ['expo-doctor'], tolerante: true },
   { nome: 'api:auditoria', pasta: 'api', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },
   { nome: 'app:auditoria', pasta: 'app', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },

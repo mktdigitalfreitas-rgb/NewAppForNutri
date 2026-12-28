@@ -57,13 +57,13 @@ describe('entrada pelo Código do Profissional', () => {
   it('código certo com PIN errado recusa, com a mesma mensagem de código errado', async () => {
     const pinErrado = await chamar(h.app, 'POST', '/auth/register-patient', {
       body: {
-        name: 'Fulano', email: 'f@exemplo.com', password: 'senha123',
+        name: 'Fulano', email: 'f@exemplo.com', password: 'senha123-do-fulano',
         code: ana.inviteCode.code, pin: '0000',
       },
     });
     const codigoErrado = await chamar(h.app, 'POST', '/auth/register-patient', {
       body: {
-        name: 'Fulano', email: 'f2@exemplo.com', password: 'senha123',
+        name: 'Fulano', email: 'f2@exemplo.com', password: 'senha123-do-fulano',
         code: 'ZZZZZZ', pin: ana.inviteCode.pin,
       },
     });
@@ -91,7 +91,7 @@ describe('entrada pelo Código do Profissional', () => {
 
     const comOAntigo = await chamar(h.app, 'POST', '/auth/register-patient', {
       body: {
-        name: 'Tarde demais', email: 'tarde@exemplo.com', password: 'senha123',
+        name: 'Tarde demais', email: 'tarde@exemplo.com', password: 'senha123-do-fulano',
         code: ana.inviteCode.code, pin: ana.inviteCode.pin,
       },
     });
@@ -375,7 +375,7 @@ describe('exclusão da conta (LGPD)', () => {
       body: {
         name: 'Quem Vai Sair',
         email: 'sair@exemplo.com',
-        password: 'senha123',
+        password: 'senha123-do-fulano',
         code: (await chamar(h.app, 'GET', '/invite-code', { token: ana.token })).body.code,
         pin: (await chamar(h.app, 'GET', '/invite-code', { token: ana.token })).body.pin,
       },
@@ -392,18 +392,18 @@ describe('exclusão da conta (LGPD)', () => {
     expect(comSenhaErrada.status).toBe(400);
 
     const aindaEntra = await chamar(h.app, 'POST', '/auth/login', {
-      body: { email: 'sair@exemplo.com', password: 'senha123' },
+      body: { email: 'sair@exemplo.com', password: 'senha123-do-fulano' },
     });
     expect(aindaEntra.status).toBe(200);
 
     const apagado = await chamar(h.app, 'DELETE', '/auth/me', {
       token: criado.body.token,
-      body: { password: 'senha123' },
+      body: { password: 'senha123-do-fulano' },
     });
     expect(apagado.status).toBe(200);
 
     const login = await chamar(h.app, 'POST', '/auth/login', {
-      body: { email: 'sair@exemplo.com', password: 'senha123' },
+      body: { email: 'sair@exemplo.com', password: 'senha123-do-fulano' },
     });
     expect(login.status).toBe(401);
   });
