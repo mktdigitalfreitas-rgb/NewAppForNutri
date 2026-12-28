@@ -158,14 +158,42 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const correlacao = crypto.randomUUID();
-  const cabecalhos: Record<string, string> = { [CABECALHO_DE_CORRELACAO]: correlacao };
+  /**
+   * Cabeçalhos que o cliente escreve e que não podem valer aqui dentro
+   * (achado M3 de docs/SEGURANCA.md).
+   *
+   * Qualquer um deles é lido por alguma camada como "o endereço de quem
+   * está chamando". Repassados crus, o atacante escolhia o próprio
+   * `request.ip` e, com ele, o balde do limite de taxa — tornando inútil
+   * qualquer bloqueio por IP que viesse a ser construído.
+   *
+   * O `x-forwarded-for` NÃO é apagado: a infraestrutura à nossa frente
+   * acrescenta nele o endereço que observou, e a API usa o ÚLTIMO valor da
+   * cadeia (`enderecoDoCliente`, em src/security/limites.ts), que é o único
+   * que o cliente não controla.
+   */
+  const CABECALHOS_DE_ENDERECO = [
+    'x-real-ip',
+    'cf-connecting-ip',
+    'true-client-ip',
+    'fastly-client-ip',
+    'forwarded',
+  ];
+
+  const cabecalhos: Record<string, string> = {};
   for (const [nome, valor] of req.headers) {
     // Tamanho e codificação são recalculados na requisição interna;
     // repassá-los faz o corpo ser lido errado.
     if (nome === 'content-length' || nome === 'transfer-encoding') continue;
+    if (CABECALHOS_DE_ENDERECO.includes(nome)) continue;
     cabecalhos[nome] = valor;
   }
+
+  // O id de correlação é escrito DEPOIS do laço, de propósito (achado B3):
+  // antes, um cliente que mandasse o seu próprio `x-correlacao` sobrescrevia
+  // o nosso e recebia a resposta com o corpo vazio.
+  const correlacao = crypto.randomUUID();
+  cabecalhos[CABECALHO_DE_CORRELACAO] = correlacao;
 
   const temCorpo = req.method !== 'GET' && req.method !== 'HEAD';
   const corpo = temCorpo ? Buffer.from(new Uint8Array(await req.arrayBuffer())) : undefined;

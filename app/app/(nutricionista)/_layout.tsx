@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { t } from '@/i18n';
 import { corDeIcone, useCores } from '@/tema';
 
 /**
@@ -26,7 +27,7 @@ export default function LayoutDoNutricionista() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Pacientes',
+          title: t('abas.pacientes'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="people" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -35,7 +36,7 @@ export default function LayoutDoNutricionista() {
       <Tabs.Screen
         name="feed"
         options={{
-          title: 'Atividade',
+          title: t('abas.atividade'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="pulse" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -44,7 +45,7 @@ export default function LayoutDoNutricionista() {
       <Tabs.Screen
         name="ferramentas"
         options={{
-          title: 'Ferramentas',
+          title: t('abas.ferramentas'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="construct" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -53,7 +54,7 @@ export default function LayoutDoNutricionista() {
       <Tabs.Screen
         name="perfil"
         options={{
-          title: 'Perfil',
+          title: t('abas.perfil'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),

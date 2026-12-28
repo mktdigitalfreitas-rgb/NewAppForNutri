@@ -16,7 +16,9 @@
  * teste o teto é 100.000 (`src/app.ts`), então nada é de fato bloqueado
  * aqui: o que se observa é QUAL BALDE cada requisição debitou.
  */
+import type { FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { enderecoDoCliente } from '../../src/security/limites.js';
 import { criarApp, criarNutricionista, type Harness, type Nutricionista } from '../apoio.js';
 
 let h: Harness;
@@ -103,5 +105,52 @@ describe('a intenção original foi preservada: cota por pessoa', () => {
     for (let i = 0; i < 5; i += 1) await restante(`Bearer ${bruno.token}`);
     const anaDepois = await restante(`Bearer ${ana.token}`);
     expect(anaDepois).toBe(anaAntes - 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// M3 — o endereço que o cliente escreve não escolhe o balde
+
+describe('M3: o cliente não escolhe o próprio endereço', () => {
+  /**
+   * `trustProxy` ligado faz o Fastify adotar o PRIMEIRO valor do
+   * `X-Forwarded-For` como `request.ip`, e a função de borda repassa todo
+   * cabeçalho do cliente para dentro da requisição interna. O resultado era
+   * que `X-Forwarded-For: 1.2.3.4` vindo do atacante virava o `request.ip`
+   * dele — balde novo a cada requisição, e qualquer bloqueio por IP nascendo
+   * inútil.
+   *
+   * `enderecoDoCliente` passa a usar o ÚLTIMO salto da cadeia, que é o
+   * endereço que o proxy mais próximo observou e o único que o cliente não
+   * consegue escolher. Testado na função, não pela rota: sob `NODE_ENV=test`
+   * o `trustProxy` é falso, então pela rota não dava para exercitar isto.
+   */
+  const pedido = (xff?: string): FastifyRequest =>
+    ({
+      headers: xff === undefined ? {} : { 'x-forwarded-for': xff },
+      ip: '10.0.0.9',
+    }) as unknown as FastifyRequest;
+
+  it('sem X-Forwarded-For, vale o endereço que o servidor observou', () => {
+    expect(enderecoDoCliente(pedido())).toBe('10.0.0.9');
+  });
+
+  it('com a cadeia completa, vale o ÚLTIMO salto, não o primeiro', () => {
+    // 1.2.3.4 é o que o atacante escreveu; 203.0.113.7 é o que o proxy viu.
+    expect(enderecoDoCliente(pedido('1.2.3.4, 203.0.113.7'))).toBe('203.0.113.7');
+  });
+
+  it('variar o endereço inventado não abre balde novo', () => {
+    const baldes = new Set<string>();
+    for (let i = 0; i < 20; i += 1) {
+      baldes.add(enderecoDoCliente(pedido(`10.9.9.${i}, 203.0.113.7`)));
+    }
+    expect(baldes.size, 'o cliente conseguiu escolher o próprio balde').toBe(1);
+  });
+
+  it('cabeçalho vazio ou só com vírgulas cai no endereço observado', () => {
+    for (const valor of ['', '   ', ',', ' , , ']) {
+      expect(enderecoDoCliente(pedido(valor))).toBe('10.0.0.9');
+    }
   });
 });

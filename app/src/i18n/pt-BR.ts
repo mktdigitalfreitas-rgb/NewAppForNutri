@@ -14,6 +14,69 @@
  *   tradução poder mudar a frase sem renomear a chave em toda tela.
  */
 export const ptBR = {
+  /**
+   * Nomes de mês e de dia da semana. Último pedaço de texto de interface que
+   * ainda morava em constante dentro do código (`src/formato.ts`).
+   *
+   * Chaves numeradas, e não uma lista: o tipo `Chave` é derivado deste objeto
+   * e só enxerga texto: uma lista viraria `datas.meses.0`, que o compilador
+   * não consegue checar quando o índice é calculado. Com `mes1`…`mes12` o
+   * `formato.ts` monta a lista numa chamada só, e um idioma novo que esqueça
+   * um mês não compila.
+   */
+  datas: {
+    mes1: 'janeiro',
+    mes2: 'fevereiro',
+    mes3: 'março',
+    mes4: 'abril',
+    mes5: 'maio',
+    mes6: 'junho',
+    mes7: 'julho',
+    mes8: 'agosto',
+    mes9: 'setembro',
+    mes10: 'outubro',
+    mes11: 'novembro',
+    mes12: 'dezembro',
+    mesCurto1: 'jan',
+    mesCurto2: 'fev',
+    mesCurto3: 'mar',
+    mesCurto4: 'abr',
+    mesCurto5: 'mai',
+    mesCurto6: 'jun',
+    mesCurto7: 'jul',
+    mesCurto8: 'ago',
+    mesCurto9: 'set',
+    mesCurto10: 'out',
+    mesCurto11: 'nov',
+    mesCurto12: 'dez',
+    dia0: 'domingo',
+    dia1: 'segunda',
+    dia2: 'terça',
+    dia3: 'quarta',
+    dia4: 'quinta',
+    dia5: 'sexta',
+    dia6: 'sábado',
+    diaCurto0: 'dom',
+    diaCurto1: 'seg',
+    diaCurto2: 'ter',
+    diaCurto3: 'qua',
+    diaCurto4: 'qui',
+    diaCurto5: 'sex',
+    diaCurto6: 'sáb',
+  },
+
+  abas: {
+    hoje: 'Hoje',
+    meuPlano: 'Meu plano',
+    diario: 'Diário',
+    progresso: 'Progresso',
+    conversa: 'Conversa',
+    perfil: 'Perfil',
+    pacientes: 'Pacientes',
+    atividade: 'Atividade',
+    ferramentas: 'Ferramentas',
+  },
+
   comum: {
     voltar: 'Voltar',
     tentarDeNovo: 'Tentar de novo',
@@ -25,6 +88,8 @@ export const ptBR = {
     ajudaSenhaUnica: 'Escolha uma senha que você não use em outro lugar.',
     seuNome: 'Seu nome',
     ola: 'Olá',
+    abrindo: 'Abrindo…',
+    carregando: 'Carregando…',
     olaNome: 'Olá, {nome}',
   },
 

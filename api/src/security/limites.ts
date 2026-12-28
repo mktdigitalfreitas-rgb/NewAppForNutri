@@ -48,12 +48,8 @@ interface Cracha {
  * - token válido  → `u:<id do usuário>`  (cota por pessoa)
  * - sem token, ou token inválido → `ip:<endereço>`
  *
- * ATENÇÃO: atrás de um proxy, `request.ip` vale o que o
- * `X-Forwarded-For` disser, e esse cabeçalho é do cliente. Ver
- * `docs/SEGURANCA.md`, achado M3: o balde por IP é falsificável enquanto a
- * função de borda repassar o cabeçalho sem higienizar. Esta função resolve
- * o desvio pelo `Authorization`; o do `X-Forwarded-For` é de quem cuida do
- * `trustProxy`.
+ * O endereço não vem de `request.ip` — ver `enderecoDoCliente` logo abaixo
+ * e o achado M3 de `docs/SEGURANCA.md`.
  */
 export function chaveDeLimite(request: FastifyRequest): string {
   const cabecalho = request.headers.authorization;
@@ -72,5 +68,40 @@ export function chaveDeLimite(request: FastifyRequest): string {
     }
   }
 
-  return `ip:${request.ip}`;
+  return `ip:${enderecoDoCliente(request)}`;
+}
+
+/**
+ * O endereço de quem está chamando, do jeito menos falsificável possível
+ * aqui (achado M3).
+ *
+ * `request.ip` é o que o Fastify deduz, e com `trustProxy` ligado ele adota
+ * o **primeiro** valor do `X-Forwarded-For` — que é justamente o único que o
+ * cliente escreve. A função de borda repassa todo cabeçalho do cliente para
+ * dentro da requisição interna, então `X-Forwarded-For: 1.2.3.4` vindo de um
+ * atacante virava o `request.ip` dele, e o balde de IP passava a ser
+ * escolhido por quem estava sendo limitado.
+ *
+ * A convenção do cabeçalho é `cliente, proxy1, proxy2…`: cada salto
+ * ACRESCENTA no fim o endereço que ele próprio observou. O último valor é,
+ * portanto, o que o proxy mais próximo de nós viu — o único que o cliente
+ * não consegue escolher. É esse que usamos.
+ *
+ * Isso não é perfeito, e o limite da afirmação está registrado em
+ * `docs/SEGURANCA.md`: se a infraestrutura à nossa frente NÃO acrescentar
+ * nada ao cabeçalho, o último valor volta a ser o do cliente. Confirmar isso
+ * exige medir em produção, o que depende do aval do dono. O que esta função
+ * garante hoje é que o desvio trivial — mandar um `X-Forwarded-For`
+ * inventado e ganhar cota nova a cada requisição — deixou de funcionar, e
+ * que a escolha não piora nada no caso em que não há proxy nenhum.
+ */
+export function enderecoDoCliente(request: FastifyRequest): string {
+  const bruto = request.headers['x-forwarded-for'];
+  const cadeia = Array.isArray(bruto) ? bruto.join(',') : bruto;
+  if (typeof cadeia === 'string' && cadeia.trim() !== '') {
+    const saltos = cadeia.split(',').map((parte) => parte.trim()).filter(Boolean);
+    const ultimo = saltos[saltos.length - 1];
+    if (ultimo) return ultimo;
+  }
+  return request.ip;
 }

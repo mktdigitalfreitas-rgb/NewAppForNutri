@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { chamarApi } from '@/api/cliente';
 import type { Chaves } from '@/api/tipos';
 import { useSessao } from '@/estado/sessao';
+import { t } from '@/i18n';
 import { corDeIcone, useCores } from '@/tema';
 
 /**
@@ -51,14 +52,14 @@ export default function LayoutDoPaciente() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Hoje',
+          title: t('abas.hoje'),
           tabBarIcon: ({ color, size }) => <Ionicons name="today" size={size} color={corDeIcone(color, cores.textoApagado)} />,
         }}
       />
       <Tabs.Screen
         name="plano"
         options={{
-          title: 'Meu plano',
+          title: t('abas.meuPlano'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="restaurant" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -67,7 +68,7 @@ export default function LayoutDoPaciente() {
       <Tabs.Screen
         name="diario"
         options={{
-          title: 'Diário',
+          title: t('abas.diario'),
           href: diario ? undefined : null,
           tabBarIcon: ({ color, size }) => <Ionicons name="book" size={size} color={corDeIcone(color, cores.textoApagado)} />,
         }}
@@ -75,7 +76,7 @@ export default function LayoutDoPaciente() {
       <Tabs.Screen
         name="progresso"
         options={{
-          title: 'Progresso',
+          title: t('abas.progresso'),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="trending-up" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -84,7 +85,7 @@ export default function LayoutDoPaciente() {
       <Tabs.Screen
         name="conversa"
         options={{
-          title: 'Conversa',
+          title: t('abas.conversa'),
           href: mensagens ? undefined : null,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="chatbubbles" size={size} color={corDeIcone(color, cores.textoApagado)} />
@@ -94,7 +95,7 @@ export default function LayoutDoPaciente() {
       <Tabs.Screen
         name="perfil"
         options={{
-          title: 'Perfil',
+          title: t('abas.perfil'),
           tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoApagado)} />,
         }}
       />

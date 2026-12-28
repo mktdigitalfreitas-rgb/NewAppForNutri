@@ -6,14 +6,31 @@
  * é interpretado como meia-noite em UTC, e num fuso a oeste isso volta um dia.
  * O paciente veria "8 de dezembro" onde ele registrou dia 9.
  */
+import { t } from '@/i18n';
 
-const MESES = [
-  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+/**
+ * Os nomes vêm do catálogo de i18n, não de uma constante aqui: era o último
+ * texto de interface fora dele. Lidos a cada chamada, de propósito — trocar o
+ * idioma em tempo de execução precisa mudar o que já está na tela.
+ */
+const MESES = (): string[] => [
+  t('datas.mes1'), t('datas.mes2'), t('datas.mes3'), t('datas.mes4'),
+  t('datas.mes5'), t('datas.mes6'), t('datas.mes7'), t('datas.mes8'),
+  t('datas.mes9'), t('datas.mes10'), t('datas.mes11'), t('datas.mes12'),
 ];
-const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const MESES_CURTOS = (): string[] => [
+  t('datas.mesCurto1'), t('datas.mesCurto2'), t('datas.mesCurto3'), t('datas.mesCurto4'),
+  t('datas.mesCurto5'), t('datas.mesCurto6'), t('datas.mesCurto7'), t('datas.mesCurto8'),
+  t('datas.mesCurto9'), t('datas.mesCurto10'), t('datas.mesCurto11'), t('datas.mesCurto12'),
+];
+const DIAS = (): string[] => [
+  t('datas.dia0'), t('datas.dia1'), t('datas.dia2'), t('datas.dia3'),
+  t('datas.dia4'), t('datas.dia5'), t('datas.dia6'),
+];
+const DIAS_CURTOS = (): string[] => [
+  t('datas.diaCurto0'), t('datas.diaCurto1'), t('datas.diaCurto2'), t('datas.diaCurto3'),
+  t('datas.diaCurto4'), t('datas.diaCurto5'), t('datas.diaCurto6'),
+];
 
 function partes(data: string): { ano: number; mes: number; dia: number } {
   const [ano = '0', mes = '1', dia = '1'] = data.split('-');
@@ -47,19 +64,19 @@ export function diaDaSemana(data: string): number {
 export function dataLonga(data: string): string {
   const { ano, mes, dia } = partes(data);
   const anoAtual = new Date().getFullYear();
-  const base = `${dia} de ${MESES[mes - 1] ?? ''}`;
+  const base = `${dia} de ${MESES()[mes - 1] ?? ''}`;
   return ano === anoAtual ? base : `${base} de ${ano}`;
 }
 
 /** "qua, 9 dez" */
 export function dataCurta(data: string): string {
   const { mes, dia } = partes(data);
-  return `${DIAS_CURTOS[diaDaSemana(data)] ?? ''}, ${dia} ${MESES_CURTOS[mes - 1] ?? ''}`;
+  return `${DIAS_CURTOS()[diaDaSemana(data)] ?? ''}, ${dia} ${MESES_CURTOS()[mes - 1] ?? ''}`;
 }
 
 /** O nome do dia da semana pelo número (0 = domingo), sem precisar de data. */
 export function nomeDoDiaDaSemana(dia: number, forma: 'curto' | 'longo' = 'longo'): string {
-  const lista = forma === 'curto' ? DIAS_CURTOS : DIAS;
+  const lista = forma === 'curto' ? DIAS_CURTOS() : DIAS();
   return lista[((dia % 7) + 7) % 7] ?? '';
 }
 
@@ -73,7 +90,7 @@ export function dataHoraCurta(iso: string): string {
 }
 
 export function nomeDoDia(data: string): string {
-  return DIAS[diaDaSemana(data)] ?? '';
+  return DIAS()[diaDaSemana(data)] ?? '';
 }
 
 /** "Hoje", "Ontem", "Amanhã" ou a data — como uma pessoa diria. */

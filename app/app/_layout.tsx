@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Carregando } from '@/componentes/base';
 import { ProvedorDeSessao, useSessao } from '@/estado/sessao';
 import { ProvedorDeLembretes } from '@/funcionalidades/lembretes/contexto';
+import { t } from '@/i18n';
 import { useCores } from '@/tema';
 
 /**
@@ -62,7 +63,7 @@ function Roteador() {
     if (grupo !== grupoCerto && !naFichaDeAlguem) router.replace(destino);
   }, [carregando, token, usuario, segmentos, router]);
 
-  if (carregando) return <Carregando texto="Abrindo…" />;
+  if (carregando) return <Carregando texto={t('comum.abrindo')} />;
 
   return (
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
