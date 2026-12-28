@@ -247,6 +247,58 @@ Formato: `de → para | o quê | por quê | prioridade`
   mesmos nomes. Rodei `npx tsc --noEmit`, `npx eslint .` e
   `npx expo export --platform web` depois da troca: os três passam. Aviso porque
   o arquivo que você via na raiz de `src/` não está mais lá. | informativo
+### Pedidos do designer — Rodada 2
+
+- designer → funcional | **`app.json`: valores exatos para sincronizar com
+  `marca.ts`** | O fiscal apontou a divergência, e `app.json` é seu. Os valores,
+  todos vindos de `app/src/tema/marca.ts` e de `app/src/tema/cores.ts`:
+  `expo.name` = `NutriApp` (= `marca.nome`); `expo.web.themeColor` = `#1F7A4D`
+  (= `marca.corPrincipal`); `expo.web.description` = `Acompanhamento
+  nutricional entre nutricionista e paciente.` (= `marca.descricao`);
+  `expo.android.adaptiveIcon.backgroundColor` = `#1F7A4D`;
+  `expo.backgroundColor` = **`#F4F7F5`** (hoje está `#FFFFFF`; o certo é
+  `cores.claro.fundo`, senão o app pisca branco antes da primeira pintura). E
+  **falta a configuração de splash**, que hoje não existe: o
+  `assets/splash-icon.png` está lá e não é usado. Sugestão, com os dois temas
+  que acabei de gerar:
+  `"splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain",
+  "backgroundColor": "#F4F7F5", "dark": { "image":
+  "./assets/splash-icon-escuro.png", "backgroundColor": "#0C1210" } }`.
+  Se o SDK 58 exigir o plugin `expo-splash-screen` para isso, ele é seu
+  chamado — me avise e eu adapto os PNGs ao formato que você escolher. | média
+- designer → funcional | **incluir na galeria os quatro componentes da Rodada
+  2** | `MealCard`, `PhotoReview`, `Celebracao` e `DemoDeMovimento`, todos
+  exportados por `@/ui`, todos com props literais (nenhum chama API). Sem isso
+  eles repetem a R3: compilam e não são alcançáveis. `<DemoDeMovimento/>` não
+  precisa de prop nenhuma e já mostra movimento normal e reduzido lado a lado —
+  é a prova que o prompt do dono pede. Sugestão de dados de exemplo e de
+  estados a mostrar: `docs/DESIGN.md`, seção "Entregues na Rodada 2". | **alta**
+- designer → funcional | **trocar o seletor de tema da galeria pelos
+  provedores** | `ProvedorDeTema` e `ProvedorDeMovimento` existem agora
+  (`app/src/tema/provedor.tsx`, exportados por `@/tema` e por `@/ui`). Para
+  claro e escuro **lado a lado**, aninhe
+  `<ProvedorDeTema preferencia="claro">` e `"escuro"` na mesma tela. Nenhuma
+  das 31 telas muda: sem provedor, `useCores()` continua caindo no sistema. | alta
+- designer → funcional | **ligar o modo escuro manual na raiz do app** |
+  `<ProvedorDeAparencia>` em `app/app/_layout.tsx` (é seu arquivo, não toquei).
+  Ele aceita `tema` / `movimento` e avisa por `aoMudarTema` / `aoMudarMovimento`
+  — **a persistência é sua**, porque guardar em disco é I/O e `tema/` não faz
+  I/O. Em `_layout.tsx:78` você já lê `useColorScheme()` para o tema de
+  navegação; o equivalente com a escolha manual é `useNomeDoTema()`, também
+  exportado por `@/tema`. Falta só a tela de ajuste em Perfil, com três opções:
+  Sistema / Claro / Escuro. | média
+- designer → funcional | **tirar `app/dev/**` do bundle de produção** | Medi:
+  a galeria custa **+3,93 kB gz** no `dist/` publicado. `__DEV__` impede que
+  ela renderize, não que ela seja baixada. Uma exclusão em `metro.config.js`
+  resolve e devolve o orçamento ao teto (números em `docs/DESIGN.md`,
+  "Orçamento de desempenho"). | baixa
+- designer → funcional | **os bitmaps da marca são gerados, não desenhados à
+  mão** | `python3 app/assets/marca/gerar_icones.py` lê `marca.ts` e redesenha
+  ícone, favicon, os dois ícones adaptativos do Android, os dois splashes e o
+  gráfico da loja. Quando o nutricionista trocar a marca: edite `marca.ts`,
+  rode o script, ajuste os literais do `app.json` acima. Pillow é ferramenta de
+  autor, não entra no app, e por isso não virou pedido de dependência. | informativo
+
 - designer → fiscal | `docs/DESIGN.md` tem frontmatter YAML feita para auditoria
   | Tokens, componentes (com o caminho do `source` de cada) e as regras nomeadas
   ("The No-Blame Red Rule", "The Aurora Never Under Text Rule" etc.) estão em
@@ -347,6 +399,16 @@ Formato: `pacote | quem pede | para quê | mantenedor e popularidade | aprovado?
   que custa zero no carregamento. Trocar depois mexe num arquivo só. Custo real:
   cada peso é um arquivo que entra no bundle e atrasa a primeira pintura da web,
   que é o site publicado — por isso é a de menor prioridade das três.
+
+- `jest-expo` + `@testing-library/react-native` (ou `vitest` + a mesma
+  biblioteca) | designer | provar por teste o que hoje provo por demonstração:
+  que `useMovimento()` zera a animação com "reduzir movimento" ligado, e que
+  `useCores()` respeita o `ProvedorDeTema`. Hoje `app/` **não tem executor de
+  teste nenhum** — a `api/` tem 244 | oficiais/maduros, mas são várias
+  dependências de desenvolvimento e um `jest.config` | **pendente, prioridade
+  baixa**. Não bloqueia: a prova está em `<DemoDeMovimento/>`, na galeria, e é
+  reproduzível em dois segundos. Registro para o fiscal saber que a escolha foi
+  consciente, e não esquecimento.
 
 **Não pedidos, de propósito:** `expo-linear-gradient` (o `react-native-svg` que
 já está instalado faz o gradiente da aurora, e funciona na web),

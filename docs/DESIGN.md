@@ -764,6 +764,22 @@ de que amanhã começa limpo. A celebração diz isso, e só isso.
   vez por dia fechado. O componente não sabe que dia é hoje — isso é regra de
   negócio, e `ui/` não tem nenhuma.
 
+#### Contraste dos pares novos da Rodada 2
+
+Medidos com a mesma fórmula WCAG 2.x usada na Rodada 1 (relativa, sobre a
+superfície real em que o texto cai — não sobre branco por reflexo).
+
+| par | claro | escuro | AA |
+| --- | --- | --- | --- |
+| etiqueta TACO: `principal` sobre `principalFraco` | 4,67:1 | 6,62:1 | passa |
+| etiqueta de origem neutra: `textoApagado` sobre `neutroFraco` | 4,52:1 | 5,25:1 | passa |
+| "Confira a porção": `aviso` sobre `cartao` | 6,18:1 | 9,82:1 | passa |
+| "Pode estar errado": `acento` sobre `cartao` | 5,65:1 | 8,09:1 | passa |
+| legenda de item: `textoApagado` sobre `cartao` | 4,99:1 | 5,80:1 | passa |
+
+O menor par novo é 4,52:1, em texto `micro` de 11 px. Abaixo de 18 pt não há
+exceção de tamanho no AA, e por isso nenhum destes pares usa a faixa de 3:1.
+
 ### Ainda não entregues (Rodada 3 em diante)
 
 `IconButton`, `LineChart`/`BarChart` (hoje `grafico.tsx` cobre o essencial),
