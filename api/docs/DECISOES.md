@@ -353,3 +353,30 @@ publicação acontecer.
 Para o Vulnify realmente impedir alguma coisa, é preciso escrever ao menos uma
 política no painel dele. Fica anotado na lista de pendências do dono do
 projeto, e não como algo que eu possa resolver daqui.
+
+## 23. A triagem de risco alimentar entra como estrutura, com as perguntas vazias
+
+A spec 10 propõe perguntar ao paciente, no primeiro acesso, como ele se sente
+com números, para o nutricionista saber se deve desligar calorias e peso antes
+de o paciente passar um mês vendo número todo dia. A chave de ocultar já
+existe no código; o que falta é como o profissional descobre que precisa
+ligá-la.
+
+A spec proíbe que a engenharia escreva as perguntas, e com razão: perguntar a
+alguém sobre a relação dela com comida e peso, mal formulado, faz mal, e
+instrumento clínico validado tem licença, população-alvo e regra de aplicação.
+Isso é decisão de profissional habilitado.
+
+O dono do projeto escolheu construir a estrutura inteira com o arquivo de
+perguntas vazio, para que no dia em que o nutricionista escrever as perguntas
+seja só preencher.
+
+**A regra que torna isso seguro, e que é inegociável na implementação:** com o
+arquivo vazio, a função fica **desligada de ponta a ponta**. A tela não entra
+no fluxo de primeiro acesso, o bloco não aparece na ficha, e nenhuma rota de
+API responde. Nada de tela em branco com um botão "pular", que é pior do que
+não ter a função: o paciente leva um susto sem motivo e o nutricionista acha
+que perguntou algo.
+
+Vale um teste que garanta isso: com zero perguntas configuradas, o primeiro
+acesso vai direto da troca de senha para a tela Hoje.

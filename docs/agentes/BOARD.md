@@ -166,6 +166,15 @@ Isto é exatamente o tipo de defeito que um relatório de agente esconderia e
 que só aparece rodando. Serve de aviso para o fiscal: desconfie de suíte
 verde que ninguém roda há uma semana.
 
+## 4.2 Decisão do dono sobre a spec 10 (triagem)
+
+Construir a estrutura com o arquivo de perguntas **vazio**. Com o arquivo
+vazio a função fica desligada de ponta a ponta: a tela não entra no primeiro
+acesso, o bloco não aparece na ficha, nenhuma rota responde. Teste exigido:
+com zero perguntas, o primeiro acesso vai da troca de senha direto para Hoje.
+As perguntas são escritas pelo nutricionista, nunca pela engenharia.
+Registrado em `api/docs/DECISOES.md` §23.
+
 ## 5. Pedidos entre agentes
 
 Formato: `de → para | o quê | por quê | prioridade`
