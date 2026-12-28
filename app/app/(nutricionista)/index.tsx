@@ -20,7 +20,8 @@ import {
 } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
-import { dataRelativa, iniciais, plural, primeiroNome } from '@/formato';
+import { dataRelativa, iniciais, primeiroNome } from '@/formato';
+import { t, tn } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
 
 interface RespostaDaLista {
@@ -80,7 +81,7 @@ export default function Pacientes() {
       .sort((a, b) => peso(a) - peso(b) || a.name.localeCompare(b.name, 'pt-BR'));
   }, [dados, filtro, busca]);
 
-  if (carregando) return <Carregando texto="Carregando os seus pacientes…" />;
+  if (carregando) return <Carregando texto={t('pacientes.carregando')} />;
 
   const totalDeAlertas =
     (dados?.alerts.missing.length ?? 0) +
@@ -92,9 +93,9 @@ export default function Pacientes() {
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         <View style={{ gap: 2 }}>
           <Txt tipo="legenda" cor="apagado">
-            {usuario ? `Olá, ${primeiroNome(usuario.name)}` : 'Olá'}
+            {usuario ? t('comum.olaNome', { nome: primeiroNome(usuario.name) }) : t('comum.ola')}
           </Txt>
-          <Txt tipo="titulo">Pacientes</Txt>
+          <Txt tipo="titulo">{t('pacientes.titulo')}</Txt>
         </View>
 
         {erro ? <Aviso texto={erro} /> : null}
@@ -103,28 +104,25 @@ export default function Pacientes() {
           <Cartao style={{ gap: espaco.sm, borderColor: cores.aviso }}>
             <Linha style={{ gap: espaco.sm }}>
               <Ionicons name="alert-circle" size={20} color={cores.aviso} />
-              <Txt tipo="corpoForte">Precisa de você hoje</Txt>
+              <Txt tipo="corpoForte">{t('pacientes.precisaDeVoce')}</Txt>
             </Linha>
             {dados.alerts.pending.length > 0 ? (
               <Txt tipo="legenda" cor="fraco">
-                {plural(dados.alerts.pending.length, 'pessoa pediu', 'pessoas pediram')} para entrar
-                com o seu código.
+                {tn('pacientes.pedidosDeEntrada', dados.alerts.pending.length)}
               </Txt>
             ) : null}
             {dados.alerts.unanswered.length > 0 ? (
               <Txt tipo="legenda" cor="fraco">
-                {plural(dados.alerts.unanswered.length, 'paciente', 'pacientes')} com mensagem sem
-                resposta.
+                {tn('pacientes.semResposta', dados.alerts.unanswered.length)}
               </Txt>
             ) : null}
             {dados.alerts.missing.length > 0 ? (
               <Txt tipo="legenda" cor="fraco">
-                {plural(dados.alerts.missing.length, 'paciente', 'pacientes')} sem registrar nada há
-                dias.
+                {tn('pacientes.semRegistro', dados.alerts.missing.length)}
               </Txt>
             ) : null}
             <Botao
-              titulo="Ver só quem precisa"
+              titulo={t('pacientes.verSoQuemPrecisa')}
               variante="secundario"
               onPress={() => setFiltro('atencao')}
             />
@@ -132,19 +130,19 @@ export default function Pacientes() {
         ) : null}
 
         <Campo
-          rotulo="Procurar"
+          rotulo={t('pacientes.procurar')}
           valor={busca}
           onChange={setBusca}
-          dica="nome do paciente"
+          dica={t('pacientes.dicaProcurar')}
           autoCapitalize="none"
         />
 
         <Linha style={{ gap: espaco.sm }}>
           {(
             [
-              ['todos', 'Todos'],
-              ['atencao', 'Precisam de atenção'],
-              ['pendentes', 'Pedidos de entrada'],
+              ['todos', t('pacientes.filtroTodos')],
+              ['atencao', t('pacientes.filtroAtencao')],
+              ['pendentes', t('pacientes.filtroPendentes')],
             ] as const
           ).map(([valor, rotulo]) => {
             const ativo = filtro === valor;
@@ -172,19 +170,26 @@ export default function Pacientes() {
         {lista.length === 0 ? (
           <Vazio
             icone="people-outline"
-            titulo={dados?.patients.length === 0 ? 'Nenhum paciente ainda' : 'Nada neste filtro'}
+            titulo={
+              dados?.patients.length === 0
+                ? t('pacientes.nenhumPacienteAinda')
+                : t('pacientes.nadaNesteFiltro')
+            }
             texto={
               dados?.patients.length === 0
-                ? 'Cadastre o primeiro paciente, ou passe o seu Código do Profissional para ele se cadastrar sozinho.'
-                : 'Troque o filtro ou limpe a busca para ver os outros.'
+                ? t('pacientes.textoSemPacientes')
+                : t('pacientes.textoFiltroVazio')
             }
             acao={
               dados?.patients.length === 0
                 ? {
-                    titulo: 'Cadastrar paciente',
+                    titulo: t('pacientes.cadastrarPaciente'),
                     onPress: () => router.push('/(nutricionista)/novo-paciente'),
                   }
-                : { titulo: 'Ver todos', onPress: () => { setFiltro('todos'); setBusca(''); } }
+                : {
+                    titulo: t('pacientes.verTodos'),
+                    onPress: () => { setFiltro('todos'); setBusca(''); },
+                  }
             }
           />
         ) : (
@@ -194,7 +199,7 @@ export default function Pacientes() {
                 key={paciente.id}
                 onPress={() => router.push(`/paciente/${paciente.id}`)}
                 accessibilityRole="button"
-                accessibilityLabel={`Abrir a ficha de ${paciente.name}`}
+                accessibilityLabel={t('pacientes.abrirFicha', { nome: paciente.name })}
               >
                 <Cartao style={{ gap: espaco.sm }}>
                   <Linha style={{ gap: espaco.md }}>
@@ -213,7 +218,7 @@ export default function Pacientes() {
                     <View style={{ flex: 1, gap: 2 }}>
                       <Txt tipo="corpoForte" numberOfLines={1}>{paciente.name}</Txt>
                       <Txt tipo="legenda" cor="apagado" numberOfLines={1}>
-                        {paciente.goal ?? 'sem objetivo anotado'}
+                        {paciente.goal ?? t('pacientes.semObjetivo')}
                       </Txt>
                     </View>
                     <Ionicons name="chevron-forward" size={20} color={cores.textoApagado} />
@@ -221,16 +226,18 @@ export default function Pacientes() {
 
                   <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
                     {paciente.status === 'pending' ? (
-                      <Etiqueta texto="pediu para entrar" cor={cores.aviso} fundo={cores.avisoFraco} />
+                      <Etiqueta texto={t('pacientes.pediuParaEntrar')} cor={cores.aviso} fundo={cores.avisoFraco} />
                     ) : (
                       <EtiquetaDeAderencia estado={paciente.weekState} />
                     )}
                     {paciente.weekRate !== null ? (
-                      <Txt tipo="legenda" cor="fraco">{paciente.weekRate}% na semana</Txt>
+                      <Txt tipo="legenda" cor="fraco">
+                        {t('pacientes.naSemana', { taxa: paciente.weekRate })}
+                      </Txt>
                     ) : null}
                     {paciente.unreadMessages > 0 ? (
                       <Etiqueta
-                        texto={`${paciente.unreadMessages} sem resposta`}
+                        texto={t('pacientes.semRespostaEtiqueta', { n: paciente.unreadMessages })}
                         cor={cores.alerta}
                         fundo={cores.alertaFraco}
                       />
@@ -239,8 +246,10 @@ export default function Pacientes() {
 
                   <Txt tipo="legenda" cor="apagado">
                     {paciente.lastActivityDate === null
-                      ? 'nunca registrou nada'
-                      : `último registro ${dataRelativa(paciente.lastActivityDate)}`}
+                      ? t('pacientes.nuncaRegistrou')
+                      : t('pacientes.ultimoRegistro', {
+                          data: dataRelativa(paciente.lastActivityDate),
+                        })}
                     {paciente.lastWeightKg !== null ? ` · ${paciente.lastWeightKg} kg` : ''}
                   </Txt>
                 </Cartao>
@@ -250,7 +259,7 @@ export default function Pacientes() {
         )}
 
         <Botao
-          titulo="Cadastrar paciente"
+          titulo={t('pacientes.cadastrarPaciente')}
           icone="person-add"
           onPress={() => router.push('/(nutricionista)/novo-paciente')}
         />

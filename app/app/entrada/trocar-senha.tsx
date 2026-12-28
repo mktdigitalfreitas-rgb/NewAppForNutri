@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { useSessao } from '@/estado/sessao';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 /**
@@ -32,7 +33,7 @@ export default function TrocarSenha() {
   async function trocar() {
     setErro(null);
     if (nova !== repetida) {
-      setErro('As duas senhas novas não são iguais. Confira e tente de novo.');
+      setErro(t('trocarSenha.naoConferem'));
       return;
     }
     setEnviando(true);
@@ -61,40 +62,37 @@ export default function TrocarSenha() {
       >
         <Tela style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
-            <Txt tipo="titulo">Escolha a sua senha</Txt>
-            <Txt cor="fraco">
-              A senha que você usou para entrar foi criada pelo seu nutricionista. Defina uma só
-              sua para continuar.
-            </Txt>
+            <Txt tipo="titulo">{t('trocarSenha.titulo')}</Txt>
+            <Txt cor="fraco">{t('trocarSenha.subtitulo')}</Txt>
           </View>
 
           {erro ? <Aviso texto={erro} /> : null}
 
           <View style={{ gap: espaco.lg }}>
             <Campo
-              rotulo="Senha atual"
+              rotulo={t('trocarSenha.rotuloAtual')}
               valor={atual}
               onChange={setAtual}
-              dica="a que você acabou de usar"
+              dica={t('trocarSenha.dicaAtual')}
               secureTextEntry
             />
             <Campo
-              rotulo="Nova senha"
+              rotulo={t('trocarSenha.rotuloNova')}
               valor={nova}
               onChange={setNova}
-              dica="pelo menos 6 caracteres"
-              ajuda="Escolha uma senha que você não use em outro lugar."
+              dica={t('comum.dicaSenhaMinima')}
+              ajuda={t('comum.ajudaSenhaUnica')}
               secureTextEntry
               autoComplete="new-password"
             />
             <Campo
-              rotulo="Repita a nova senha"
+              rotulo={t('trocarSenha.rotuloRepetida')}
               valor={repetida}
               onChange={setRepetida}
               secureTextEntry
             />
             <Botao
-              titulo="Salvar e continuar"
+              titulo={t('trocarSenha.salvar')}
               onPress={trocar}
               carregando={enviando}
               desabilitado={!completo}
@@ -102,7 +100,7 @@ export default function TrocarSenha() {
           </View>
 
           <Botao
-            titulo="Sair desta conta"
+            titulo={t('trocarSenha.sairDaConta')}
             onPress={() => {
               void sair().then(() => router.replace('/entrada/entrar'));
             }}

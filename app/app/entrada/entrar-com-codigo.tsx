@@ -6,6 +6,7 @@ import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { RespostaDeEntrada } from '@/api/tipos';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { useSessao } from '@/estado/sessao';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 /**
@@ -69,67 +70,66 @@ export default function EntrarComCodigo() {
       >
         <Tela style={{ gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
-            <Txt tipo="titulo">Entrar com código</Txt>
-            <Txt cor="fraco">
-              O seu nutricionista passa um código e um PIN. Depois do cadastro, ele confirma a
-              sua entrada — isso pode levar um tempo.
-            </Txt>
+            <Txt tipo="titulo">{t('entrarComCodigo.titulo')}</Txt>
+            <Txt cor="fraco">{t('entrarComCodigo.subtitulo')}</Txt>
           </View>
 
           {erro ? <Aviso texto={erro} /> : null}
 
           <View style={{ gap: espaco.lg }}>
             <Campo
-              rotulo="Código do Profissional"
+              rotulo={t('entrarComCodigo.rotuloCodigo')}
               valor={codigo}
               onChange={(v) => setCodigo(v.toUpperCase())}
-              dica="ABC123"
+              dica={t('entrarComCodigo.dicaCodigo')}
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={16}
             />
             <Campo
-              rotulo="PIN"
+              rotulo={t('entrarComCodigo.rotuloPin')}
               valor={pin}
               onChange={setPin}
-              dica="0000"
+              dica={t('entrarComCodigo.dicaPin')}
               keyboardType="number-pad"
               maxLength={8}
             />
-            <Campo rotulo="Seu nome" valor={nome} onChange={setNome} dica="Nome e sobrenome" />
             <Campo
-              rotulo="E-mail"
+              rotulo={t('comum.seuNome')}
+              valor={nome}
+              onChange={setNome}
+              dica={t('comum.dicaNomeCompleto')}
+            />
+            <Campo
+              rotulo={t('comum.email')}
               valor={email}
               onChange={setEmail}
-              dica="voce@exemplo.com"
+              dica={t('comum.dicaEmailGenerico')}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
             />
             <Campo
-              rotulo="Senha"
+              rotulo={t('comum.senha')}
               valor={senha}
               onChange={setSenha}
-              dica="pelo menos 6 caracteres"
-              ajuda="Escolha uma senha que você não use em outro lugar."
+              dica={t('comum.dicaSenhaMinima')}
+              ajuda={t('comum.ajudaSenhaUnica')}
               secureTextEntry
               autoComplete="new-password"
             />
           </View>
 
-          <Txt tipo="legenda" cor="apagado">
-            Ao criar a conta você aceita o termo de uso e de privacidade. Você pode excluir a
-            sua conta e todo o histórico a qualquer momento, pelo próprio app.
-          </Txt>
+          <Txt tipo="legenda" cor="apagado">{t('entrarComCodigo.termo')}</Txt>
 
           <View style={{ gap: espaco.sm }}>
             <Botao
-              titulo="Criar minha conta"
+              titulo={t('entrarComCodigo.criar')}
               onPress={cadastrar}
               carregando={enviando}
               desabilitado={!completo}
             />
-            <Botao titulo="Voltar" onPress={() => router.back()} variante="texto" />
+            <Botao titulo={t('comum.voltar')} onPress={() => router.back()} variante="texto" />
           </View>
         </Tela>
       </KeyboardAvoidingView>

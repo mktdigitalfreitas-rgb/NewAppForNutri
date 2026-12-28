@@ -6,6 +6,7 @@ import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { RespostaDeEntrada } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Linha, Tela, Txt } from '@/componentes/base';
 import { useSessao } from '@/estado/sessao';
+import { t } from '@/i18n';
 import { espaco, fonte, useCores } from '@/tema';
 
 /**
@@ -57,32 +58,29 @@ export default function CadastrarNutricionista() {
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
         <Tela style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
-            <Txt tipo="titulo">Conta criada</Txt>
-            <Txt cor="fraco">
-              Este é o seu Código do Profissional. Passe-o aos seus pacientes para eles
-              entrarem no app.
-            </Txt>
+            <Txt tipo="titulo">{t('cadastrarNutricionista.contaCriada')}</Txt>
+            <Txt cor="fraco">{t('cadastrarNutricionista.contaCriadaSubtitulo')}</Txt>
           </View>
 
           <Cartao style={{ gap: espaco.lg, alignItems: 'center' }}>
             <View style={{ alignItems: 'center', gap: espaco.xs }}>
-              <Txt tipo="legenda" cor="apagado">CÓDIGO</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('cadastrarNutricionista.rotuloCodigo')}</Txt>
               <Txt style={{ ...fonte.titulo, fontSize: 40, letterSpacing: 4 }}>
                 {convite.code}
               </Txt>
             </View>
             <Linha gap={espaco.md} style={{ alignItems: 'baseline' }}>
-              <Txt tipo="legenda" cor="apagado">PIN</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('cadastrarNutricionista.rotuloPin')}</Txt>
               <Txt style={{ ...fonte.secao, letterSpacing: 3 }}>{convite.pin}</Txt>
             </Linha>
           </Cartao>
 
           <Aviso
             tipo="atencao"
-            texto="Você encontra este código sempre que precisar, na aba Perfil. Se ele vazar, pode gerar outro — quem já entrou não é afetado."
+            texto={t('cadastrarNutricionista.avisoDoCodigo')}
           />
 
-          <Botao titulo="Começar" onPress={continuar} />
+          <Botao titulo={t('cadastrarNutricionista.comecar')} onPress={continuar} />
         </Tela>
       </SafeAreaView>
     );
@@ -98,31 +96,33 @@ export default function CadastrarNutricionista() {
       >
         <Tela style={{ gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
-            <Txt tipo="titulo">Criar conta de nutricionista</Txt>
-            <Txt cor="fraco">
-              Você vai acompanhar os seus pacientes por aqui: plano, registros, conversa e
-              evolução.
-            </Txt>
+            <Txt tipo="titulo">{t('cadastrarNutricionista.titulo')}</Txt>
+            <Txt cor="fraco">{t('cadastrarNutricionista.subtitulo')}</Txt>
           </View>
 
           {erro ? <Aviso texto={erro} /> : null}
 
           <View style={{ gap: espaco.lg }}>
-            <Campo rotulo="Seu nome" valor={nome} onChange={setNome} dica="Nome e sobrenome" />
             <Campo
-              rotulo="E-mail"
+              rotulo={t('comum.seuNome')}
+              valor={nome}
+              onChange={setNome}
+              dica={t('comum.dicaNomeCompleto')}
+            />
+            <Campo
+              rotulo={t('comum.email')}
               valor={email}
               onChange={setEmail}
-              dica="voce@exemplo.com"
+              dica={t('comum.dicaEmailGenerico')}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
             />
             <Campo
-              rotulo="Senha"
+              rotulo={t('comum.senha')}
               valor={senha}
               onChange={setSenha}
-              dica="pelo menos 6 caracteres"
+              dica={t('comum.dicaSenhaMinima')}
               secureTextEntry
               autoComplete="new-password"
             />
@@ -130,12 +130,12 @@ export default function CadastrarNutricionista() {
 
           <View style={{ gap: espaco.sm }}>
             <Botao
-              titulo="Criar conta"
+              titulo={t('cadastrarNutricionista.criar')}
               onPress={cadastrar}
               carregando={enviando}
               desabilitado={!completo}
             />
-            <Botao titulo="Voltar" onPress={() => router.back()} variante="texto" />
+            <Botao titulo={t('comum.voltar')} onPress={() => router.back()} variante="texto" />
           </View>
         </Tela>
       </KeyboardAvoidingView>

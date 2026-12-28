@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { mensagemDoErro } from '@/api/cliente';
 import { useSessao } from '@/estado/sessao';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 export default function Entrar() {
@@ -42,35 +43,35 @@ export default function Entrar() {
       >
         <Tela style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
-            <Txt tipo="titulo">Entrar</Txt>
-            <Txt cor="fraco">Acompanhamento nutricional com o seu nutricionista.</Txt>
+            <Txt tipo="titulo">{t('entrar.titulo')}</Txt>
+            <Txt cor="fraco">{t('entrar.subtitulo')}</Txt>
           </View>
 
           {erro ? <Aviso texto={erro} /> : null}
 
           <View style={{ gap: espaco.lg }}>
             <Campo
-              rotulo="E-mail"
+              rotulo={t('comum.email')}
               valor={email}
               onChange={setEmail}
-              dica="voce@exemplo.com"
+              dica={t('comum.dicaEmailGenerico')}
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
               autoCorrect={false}
             />
             <Campo
-              rotulo="Senha"
+              rotulo={t('comum.senha')}
               valor={senha}
               onChange={setSenha}
-              dica="a sua senha"
+              dica={t('entrar.dicaSenha')}
               secureTextEntry
               autoComplete="current-password"
               onSubmitEditing={podeEntrar ? aoEntrar : undefined}
               returnKeyType="go"
             />
             <Botao
-              titulo="Entrar"
+              titulo={t('entrar.titulo')}
               onPress={aoEntrar}
               carregando={entrando}
               desabilitado={!podeEntrar}
@@ -78,10 +79,10 @@ export default function Entrar() {
           </View>
 
           <View style={{ gap: espaco.md, alignItems: 'center' }}>
-            <Txt tipo="legenda" cor="apagado">Primeira vez aqui?</Txt>
+            <Txt tipo="legenda" cor="apagado">{t('entrar.primeiraVez')}</Txt>
             <Link href="/entrada/entrar-com-codigo" asChild>
               <Botao
-                titulo="Tenho um Código do Profissional"
+                titulo={t('entrar.tenhoCodigo')}
                 onPress={() => router.push('/entrada/entrar-com-codigo')}
                 variante="secundario"
                 icone="key-outline"
@@ -89,7 +90,7 @@ export default function Entrar() {
               />
             </Link>
             <Botao
-              titulo="Sou nutricionista e quero criar minha conta"
+              titulo={t('entrar.souNutricionista')}
               onPress={() => router.push('/entrada/cadastrar-nutricionista')}
               variante="texto"
             />

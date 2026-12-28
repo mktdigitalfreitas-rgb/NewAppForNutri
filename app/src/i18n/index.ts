@@ -1,67 +1,100 @@
 /**
- * i18n do app (PRD §2.1).
+ * i18n do app (PRD §2.1: "textos da interface em arquivo de i18n, começando só
+ * com pt-BR, nunca espalhados no código").
  *
- * Por que escrito à mão e não `i18next`: a necessidade de hoje é um catálogo
- * único, uma função de busca e interpolação, e tipagem que impeça chave
- * inventada. São 40 linhas. Uma biblioteca traria detecção de idioma, plural
- * por língua e carregamento sob demanda — úteis quando houver um segundo
- * idioma, e só aí vale o pedido de dependência (BOARD §6).
+ * Por que escrito à mão e não `i18next`: a necessidade de hoje é um catálogo,
+ * uma busca com interpolação, plural e tipagem que impeça chave inventada —
+ * as 70 linhas abaixo. Uma biblioteca traria detecção de idioma, regra de
+ * plural por língua e carregamento sob demanda, que só valem quando houver um
+ * segundo idioma; aí sim vale o pedido de dependência (BOARD §6).
  *
- * O que já está pronto para o segundo idioma:
- * - `IDIOMAS`: basta registrar `'es-ES': esES` e o resto do app não muda;
- * - `definirIdioma()`/`idioma()`: a troca em um lugar só;
- * - o tipo `Chave`: um catálogo novo que esqueça uma chave não compila.
+ * Pronto para o segundo idioma:
+ * - `IDIOMAS`: registrar `'es-ES': esES` e nenhuma tela muda;
+ * - `Catalogo`: um idioma novo que esqueça uma chave não compila;
+ * - `definirIdioma()`: a troca num lugar só.
  *
- * O que FALTA para o segundo idioma, e está registrado no BOARD:
- * - detectar o idioma do aparelho (precisa de `expo-localization`);
- * - plural ('1 refeição' / '2 refeições');
- * - os nomes de mês e de dia da semana, hoje em `src/formato.ts`.
+ * Ainda falta (registrado no BOARD):
+ * - detectar o idioma do aparelho (pede `expo-localization`);
+ * - `tn` usa a regra de plural do português (1 / resto); línguas com mais
+ *   formas precisarão de `Intl.PluralRules`;
+ * - os nomes de mês e dia da semana, hoje em `src/formato.ts`.
  */
 import { ptBR } from './pt-BR';
 
-/** Todo caminho de chave do catálogo: 'entrada.entrar.titulo' e nenhum outro. */
+type Plural = { readonly um: string; readonly outros: string };
+
+/** Todo caminho de chave de texto simples: 'entrar.titulo' e nenhum outro. */
 type Caminhos<T> = {
   [K in keyof T & string]: T[K] extends string ? K : `${K}.${Caminhos<T[K]>}`;
 }[keyof T & string];
 
+/** Todo caminho de grupo `{ um, outros }`, que é o que `tn` aceita. */
+type CaminhosPlurais<T> = {
+  [K in keyof T & string]: T[K] extends string
+    ? never
+    : T[K] extends Plural
+      ? K
+      : `${K}.${CaminhosPlurais<T[K]>}`;
+}[keyof T & string];
+
 export type Chave = Caminhos<typeof ptBR>;
+export type ChavePlural = CaminhosPlurais<typeof ptBR>;
 
-/** Um catálogo de idioma tem exatamente as mesmas chaves do pt-BR. */
-export type Catalogo = { [C in Chave]: string };
+/** Um idioma novo tem exatamente as mesmas chaves do pt-BR. */
+export type Catalogo = typeof ptBR;
 
-export const IDIOMAS = { 'pt-BR': ptBR } as const;
+export const IDIOMAS: Record<string, Catalogo> = { 'pt-BR': ptBR };
 export type Idioma = keyof typeof IDIOMAS;
 
-export const IDIOMA_PADRAO: Idioma = 'pt-BR';
+export const IDIOMA_PADRAO = 'pt-BR';
 
-let idiomaAtual: Idioma = IDIOMA_PADRAO;
+let atual: Idioma = IDIOMA_PADRAO;
 
-export const idioma = (): Idioma => idiomaAtual;
+export const idioma = (): Idioma => atual;
 
 export function definirIdioma(novo: Idioma): void {
-  idiomaAtual = novo;
+  atual = novo in IDIOMAS ? novo : IDIOMA_PADRAO;
 }
 
-function buscar(catalogo: unknown, chave: string): string | undefined {
+function buscar(catalogo: unknown, chave: string): unknown {
   let no: unknown = catalogo;
   for (const parte of chave.split('.')) {
     if (typeof no !== 'object' || no === null) return undefined;
     no = (no as Record<string, unknown>)[parte];
   }
-  return typeof no === 'string' ? no : undefined;
+  return no;
+}
+
+function interpolar(texto: string, variaveis?: Record<string, string | number>): string {
+  if (!variaveis) return texto;
+  return texto.replace(/\{(\w+)\}/g, (inteiro, nome: string) =>
+    nome in variaveis ? String(variaveis[nome]) : inteiro,
+  );
 }
 
 /**
  * O texto da chave, com `{variavel}` trocada pelos valores informados.
  *
- * Chave ausente devolve a própria chave em vez de quebrar a tela: numa língua
- * incompleta é melhor o usuário ver `paciente.hoje.titulo` do que um app em
- * branco, e a chave crua aparece no teste e na revisão.
+ * Chave ausente devolve a própria chave em vez de quebrar a tela: num idioma
+ * incompleto é melhor o usuário ver `hoje.titulo` do que uma tela em branco, e
+ * a chave crua salta aos olhos na revisão.
  */
 export function t(chave: Chave, variaveis?: Record<string, string | number>): string {
-  const texto = buscar(IDIOMAS[idiomaAtual], chave) ?? buscar(ptBR, chave) ?? chave;
-  if (!variaveis) return texto;
-  return texto.replace(/\{(\w+)\}/g, (inteiro, nome: string) =>
-    nome in variaveis ? String(variaveis[nome]) : inteiro,
-  );
+  const achado = buscar(IDIOMAS[atual], chave) ?? buscar(ptBR, chave);
+  return interpolar(typeof achado === 'string' ? achado : chave, variaveis);
+}
+
+/**
+ * O texto que varia com a quantidade. `n` já entra como `{n}`.
+ *
+ * `tn('pacientes.semResposta', 1)` → "1 paciente com mensagem sem resposta."
+ */
+export function tn(
+  chave: ChavePlural,
+  n: number,
+  variaveis?: Record<string, string | number>,
+): string {
+  const grupo = (buscar(IDIOMAS[atual], chave) ?? buscar(ptBR, chave)) as Plural | undefined;
+  const forma = n === 1 ? grupo?.um : grupo?.outros;
+  return interpolar(forma ?? chave, { n, ...variaveis });
 }

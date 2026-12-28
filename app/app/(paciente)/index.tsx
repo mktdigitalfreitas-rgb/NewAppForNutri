@@ -18,7 +18,8 @@ import {
 import { BarraDaMeta, ListaDeItens } from '@/componentes/nutrientes';
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
-import { dataRelativa, hoje as hojeNoAparelho, inteiro, plural, primeiroNome } from '@/formato';
+import { dataRelativa, hoje as hojeNoAparelho, inteiro, primeiroNome } from '@/formato';
+import { t, tn } from '@/i18n';
 import { aparenciaDaAderencia, espaco, raio, useCores } from '@/tema';
 
 /**
@@ -90,8 +91,8 @@ export default function Hoje() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
         <Tela>
-          <Aviso texto={erro ?? 'Não conseguimos carregar o seu dia.'} />
-          <Botao titulo="Tentar de novo" onPress={recarregar} variante="secundario" />
+          <Aviso texto={erro ?? t('hoje.naoCarregou')} />
+          <Botao titulo={t('comum.tentarDeNovo')} onPress={recarregar} variante="secundario" />
         </Tela>
       </SafeAreaView>
     );
@@ -107,7 +108,9 @@ export default function Hoje() {
         {/* Cabeçalho */}
         <View style={{ gap: espaco.xs }}>
           <Txt tipo="titulo">
-            {ehHoje ? `Olá, ${primeiroNome(usuario?.name ?? '')}` : dataRelativa(data)}
+            {ehHoje
+              ? t('comum.olaNome', { nome: primeiroNome(usuario?.name ?? '') })
+              : dataRelativa(data)}
           </Txt>
           <Linha style={{ justifyContent: 'space-between' }}>
             <Txt cor="fraco">{dataRelativa(data)}</Txt>
@@ -115,7 +118,7 @@ export default function Hoje() {
               <Linha gap={espaco.xs}>
                 <Ionicons name="flame" size={16} color={cores.principal} />
                 <Txt tipo="legenda" cor="principal">
-                  {plural(dados.streak, 'dia')} seguidos
+                  {tn('hoje.diasSeguidos', dados.streak)}
                 </Txt>
               </Linha>
             ) : null}
@@ -127,7 +130,7 @@ export default function Hoje() {
         {/* Resumo do dia */}
         <Cartao style={{ gap: espaco.md }}>
           <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt tipo="secao">Seu dia</Txt>
+            <Txt tipo="secao">{t('hoje.seuDia')}</Txt>
             <EtiquetaDeAderencia estado={dados.adherence.state} />
           </Linha>
           <Txt tipo="legenda" cor="fraco">{resumo.explicacao}</Txt>
@@ -138,13 +141,13 @@ export default function Hoje() {
                 {cumpridas}
                 <Txt tipo="corpo" cor="apagado">{` / ${dados.plan.length}`}</Txt>
               </Txt>
-              <Txt tipo="legenda" cor="apagado">refeições do plano</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('hoje.refeicoesDoPlano')}</Txt>
             </View>
             {/* O bloco de calorias só existe se a API mandou o número. */}
             {dados.totals ? (
               <View style={{ gap: 2 }}>
                 <Txt tipo="numero">{inteiro(dados.totals.kcal)}</Txt>
-                <Txt tipo="legenda" cor="apagado">kcal registradas</Txt>
+                <Txt tipo="legenda" cor="apagado">{t('hoje.kcalRegistradas')}</Txt>
               </View>
             ) : null}
           </Linha>
@@ -153,20 +156,17 @@ export default function Hoje() {
             <BarraDaMeta
               valor={dados.totals.kcal}
               meta={dados.goals.kcal}
-              rotulo="Meta do dia"
+              rotulo={t('hoje.metaDoDia')}
             />
           ) : null}
         </Cartao>
 
         {/* O plano do dia */}
         <View style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Plano de hoje</Txt>
+          <Txt tipo="secao">{t('hoje.planoDeHoje')}</Txt>
           {dados.plan.length === 0 ? (
             <Cartao>
-              <Txt cor="fraco">
-                O seu nutricionista ainda não montou o plano. Assim que ele montar, ele aparece
-                aqui.
-              </Txt>
+              <Txt cor="fraco">{t('hoje.semPlano')}</Txt>
             </Cartao>
           ) : (
             dados.plan.map((refeicao) => {
@@ -187,7 +187,7 @@ export default function Hoje() {
                       {/* A kcal planejada também respeita a chave. */}
                       {refeicao.kcal != null ? (
                         <Txt tipo="legenda" cor="apagado">
-                          {inteiro(refeicao.kcal)} kcal previstas
+                          {t('hoje.kcalPrevistas', { kcal: inteiro(refeicao.kcal) })}
                         </Txt>
                       ) : null}
                     </View>
@@ -198,7 +198,9 @@ export default function Hoje() {
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: feito }}
                       accessibilityLabel={
-                        feito ? `Desmarcar ${refeicao.name}` : `Marcar ${refeicao.name} como feita`
+                        feito
+                          ? t('hoje.desmarcar', { refeicao: refeicao.name })
+                          : t('hoje.marcarComoFeita', { refeicao: refeicao.name })
                       }
                       style={({ pressed }) => ({
                         width: 48,
@@ -241,13 +243,13 @@ export default function Hoje() {
         {dados.settings.diaryEnabled ? (
           <Linha gap={espaco.md}>
             <Botao
-              titulo="Tirar foto"
+              titulo={t('hoje.tirarFoto')}
               icone="camera"
               onPress={() => router.push('/(paciente)/analisar-foto')}
               style={{ flex: 1 }}
             />
             <Botao
-              titulo="Registrar"
+              titulo={t('hoje.registrar')}
               icone="create-outline"
               variante="secundario"
               onPress={() => router.push('/(paciente)/registrar')}
@@ -259,7 +261,7 @@ export default function Hoje() {
         {/* O que foi registrado hoje */}
         {dados.meals.length > 0 ? (
           <View style={{ gap: espaco.md }}>
-            <Txt tipo="secao">Registrado hoje</Txt>
+            <Txt tipo="secao">{t('hoje.registradoHoje')}</Txt>
             {dados.meals.map((refeicao) => (
               <Cartao key={refeicao.id} style={{ gap: espaco.sm }}>
                 <Linha style={{ justifyContent: 'space-between' }}>
@@ -288,7 +290,7 @@ export default function Hoje() {
                       {comentario.body ? (
                         <Txt tipo="legenda" style={{ flex: 1 }}>{comentario.body}</Txt>
                       ) : null}
-                      <Txt tipo="legenda" cor="apagado">do seu nutricionista</Txt>
+                      <Txt tipo="legenda" cor="apagado">{t('hoje.doSeuNutricionista')}</Txt>
                     </View>
                   </Linha>
                 ))}
@@ -300,7 +302,7 @@ export default function Hoje() {
         {/* Rotina */}
         {dados.routine.length > 0 ? (
           <View style={{ gap: espaco.md }}>
-            <Txt tipo="secao">Rotina</Txt>
+            <Txt tipo="secao">{t('hoje.rotina')}</Txt>
             {dados.routine.map((tarefa) => (
               <Cartao key={tarefa.id} onPress={() => void marcarTarefa(tarefa)}>
                 <Linha style={{ justifyContent: 'space-between' }}>
@@ -312,7 +314,9 @@ export default function Hoje() {
                       </Txt>
                     ) : tarefa.target != null ? (
                       <Txt tipo="legenda" cor="apagado">
-                        meta: {inteiro(tarefa.target)} {tarefa.unit ?? ''}
+                        {t('hoje.metaDaTarefa', {
+                          valor: `${inteiro(tarefa.target)} ${tarefa.unit ?? ''}`.trim(),
+                        })}
                       </Txt>
                     ) : null}
                   </View>
@@ -331,9 +335,9 @@ export default function Hoje() {
         {dados.settings.showWeight ? (
           <Cartao style={{ gap: espaco.md }}>
             <Linha style={{ justifyContent: 'space-between' }}>
-              <Txt tipo="secao">Peso</Txt>
+              <Txt tipo="secao">{t('hoje.peso')}</Txt>
               <Botao
-                titulo="Registrar"
+                titulo={t('hoje.registrar')}
                 variante="texto"
                 onPress={() => router.push('/(paciente)/progresso')}
               />
@@ -342,11 +346,11 @@ export default function Hoje() {
               <View style={{ gap: 2 }}>
                 <Txt tipo="numero">{dados.lastWeight.weightKg.toLocaleString('pt-BR')} kg</Txt>
                 <Txt tipo="legenda" cor="apagado">
-                  em {dataRelativa(dados.lastWeight.date).toLowerCase()}
+                  {t('hoje.pesoEm', { data: dataRelativa(dados.lastWeight.date).toLowerCase() })}
                 </Txt>
               </View>
             ) : (
-              <Txt cor="fraco">Você ainda não registrou nenhum peso.</Txt>
+              <Txt cor="fraco">{t('hoje.semPeso')}</Txt>
             )}
           </Cartao>
         ) : null}
@@ -354,14 +358,14 @@ export default function Hoje() {
         {/* Ver outro dia */}
         <Linha gap={espaco.md} style={{ justifyContent: 'center' }}>
           <Botao
-            titulo="Dia anterior"
+            titulo={t('hoje.diaAnterior')}
             variante="texto"
             icone="chevron-back"
             onPress={() => setData((atual) => somarUmDia(atual, -1))}
           />
           {!ehHoje ? (
             <Botao
-              titulo="Voltar para hoje"
+              titulo={t('hoje.voltarParaHoje')}
               variante="texto"
               onPress={() => setData(hojeNoAparelho())}
             />
