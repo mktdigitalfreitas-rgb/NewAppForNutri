@@ -18,6 +18,7 @@ import {
   Txt,
 } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
+import { BlocoDaTriagem } from '@/funcionalidades/triagem/bloco-da-ficha';
 import { useToken } from '@/estado/sessao';
 import { dataCurta, dataRelativa, numero } from '@/formato';
 import { espaco, useCores } from '@/tema';
@@ -293,6 +294,12 @@ export default function Ficha() {
         </View>
 
         <Separador />
+
+        {/*
+          Não renderiza nada enquanto o arquivo de perguntas do servidor
+          estiver vazio: a função some de ponta a ponta (decisão §23).
+        */}
+        <BlocoDaTriagem pacienteId={id} aoMudarChaves={recarregar} />
 
         <Cartao style={{ gap: espaco.lg }}>
           <Txt tipo="secao">O que este paciente vê</Txt>

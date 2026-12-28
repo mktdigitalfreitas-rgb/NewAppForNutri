@@ -434,6 +434,28 @@ export const ptBR = {
     tirarOutra: 'Tirar outra foto',
   },
 
+  /**
+   * Triagem do primeiro acesso (spec 10).
+   *
+   * As PERGUNTAS não estão aqui: elas são escritas pelo nutricionista, no
+   * servidor (`api/src/intake/perguntas.ts`), e chegam pela API. Aqui ficam só
+   * as palavras da moldura. Nenhuma delas diz "triagem" ou "risco": o paciente
+   * nunca lê um rótulo sobre si mesmo.
+   */
+  triagem: {
+    titulo: 'Como você se sente com números',
+    prefiroNaoResponder: 'Prefiro não responder',
+    pular: 'Pular',
+    continuar: 'Continuar',
+    concluir: 'Concluir',
+    obrigado: 'Obrigado',
+    textoObrigado: 'Sua nutricionista vai ver isto.',
+    avisoDeDesconforto:
+      'Se em algum momento pensar em comida ou em peso incomodar você, fale com a sua nutricionista.',
+    irParaHoje: 'Ir para Hoje',
+    naoEnviou: 'Não conseguimos enviar agora. Vamos tentar de novo depois.',
+  },
+
   pacientes: {
     titulo: 'Pacientes',
     carregando: 'Carregando os seus pacientes…',

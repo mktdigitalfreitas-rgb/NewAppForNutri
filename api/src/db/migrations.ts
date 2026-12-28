@@ -428,4 +428,36 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_meal_logs_photo_file
 ALTER TABLE users ADD COLUMN IF NOT EXISTS session_epoch integer NOT NULL DEFAULT 0;
 `,
   },
+  {
+    version: 3,
+    name: 'triagem_primeiro_acesso',
+    sql: `
+-- RESPOSTAS DO PRIMEIRO ACESSO (spec 10).
+--
+-- Guarda a RESPOSTA, e só isso. Não há \`risk_score\`, não há
+-- \`risk_level\`, não há faixa, não há cor. Não é instrumento clínico, não
+-- produz escore e não classifica ninguém: o que o app faz é mostrar as
+-- respostas literais ao profissional responsável, que decide.
+--
+-- Se alguém propuser somar pontos aqui, a spec 10 foi mal lida: o semáforo
+-- de risco é exatamente o que ela existe para impedir.
+--
+-- A tabela nasce mesmo com o arquivo de perguntas vazio
+-- (\`src/intake/perguntas.ts\`). Com ele vazio, nenhuma rota responde e
+-- nada é gravado — mas a estrutura está pronta para o dia em que o
+-- nutricionista escrever as perguntas.
+CREATE TABLE IF NOT EXISTS intake_answers (
+  id            serial PRIMARY KEY,
+  patient_id    integer NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  question_code text    NOT NULL,
+  answer_code   text    NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (patient_id, question_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_intake_answers_patient ON intake_answers (patient_id);
+
+ALTER TABLE intake_answers ENABLE ROW LEVEL SECURITY;
+`,
+  },
 ];

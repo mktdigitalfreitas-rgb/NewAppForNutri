@@ -190,12 +190,18 @@ export function normalizeVisionInput(input: unknown): Omit<VisionResult, 'simula
   const items: VisionItem[] = [];
   for (const entry of rawItems.slice(0, 20)) {
     const item = (entry ?? {}) as Record<string, unknown>;
-    const name = typeof item.name === 'string' ? item.name.trim() : '';
+    // Todo texto que vem do modelo é CORTADO no tamanho. A foto pode
+    // conter texto, e o texto da foto pode instruir o modelo: nada que ele
+    // devolva pode chegar a uma tela (ou a um log) sem limite de tamanho.
+    // Ver docs/SEGURANCA.md §5.
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 120) : '';
     if (!name) continue;
 
     const grams = Number(item.grams);
     const terms = Array.isArray(item.search_terms)
-      ? item.search_terms.filter((term): term is string => typeof term === 'string' && term.trim() !== '')
+      ? item.search_terms
+          .filter((term): term is string => typeof term === 'string' && term.trim() !== '')
+          .map((term) => term.slice(0, 120))
       : [];
     const confidence =
       item.confidence === 'high' || item.confidence === 'medium' || item.confidence === 'low'
@@ -209,22 +215,32 @@ export function normalizeVisionInput(input: unknown): Omit<VisionResult, 'simula
       // Gramas fora da faixa plausível de um item de prato vira um valor
       // conservador em vez de derrubar a análise.
       grams: Number.isFinite(grams) && grams > 0 ? Math.min(Math.round(grams), 3000) : 100,
-      preparation: typeof item.preparation === 'string' ? item.preparation : null,
+      preparation: typeof item.preparation === 'string' ? item.preparation.slice(0, 80) : null,
       confidence,
-      kcal_estimate: Number.isFinite(kcalEstimate) && kcalEstimate > 0 ? Math.round(kcalEstimate) : null,
+      // Teto na caloria estimada pelo modelo: um item de prato não passa
+      // disso, e um número absurdo numa tela de paciente em tratamento não é
+      // só um defeito de formato.
+      kcal_estimate:
+        Number.isFinite(kcalEstimate) && kcalEstimate > 0
+          ? Math.min(Math.round(kcalEstimate), 10_000)
+          : null,
     });
   }
 
   const questions = Array.isArray(raw.questions)
     ? raw.questions
         .filter((q): q is string => typeof q === 'string' && q.trim() !== '')
+        .map((q) => q.slice(0, 300))
         .slice(0, 3)
     : [];
 
   return {
     items,
     questions,
-    notes: typeof raw.notes === 'string' && raw.notes.trim() !== '' ? raw.notes.trim() : null,
+    notes:
+      typeof raw.notes === 'string' && raw.notes.trim() !== ''
+        ? raw.notes.trim().slice(0, 500)
+        : null,
   };
 }
 

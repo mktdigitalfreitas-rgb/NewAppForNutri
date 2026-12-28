@@ -753,11 +753,23 @@ calórico, só no máximo um nome de alimento. Há cota diária por paciente
 prompt: o contexto extra é só o texto que o próprio paciente escreveu. A
 imagem não vai para o log — `imageFingerprint` grava um hash curto.
 
+**Endurecido na Rodada 2.** `normalizeVisionInput` passou a **cortar todo
+texto** que vem do modelo (nome do item 120, preparo 80, observação 500,
+pergunta 300) e a pôr teto na caloria estimada (10.000). Faltava: uma foto
+com um bilhete escrito podia fazer o modelo devolver um texto de qualquer
+tamanho, que ia para a revisão do paciente, para o diário e para o feed da
+nutricionista sem limite nenhum. Sete testes em `test/security/ia.test.ts`
+cobram o formato, as faixas e o fato de **campo inventado pelo modelo não
+atravessar a fronteira** (`patient_id`, `private_notes` e afins são
+descartados, porque a normalização é allowlist, não cópia).
+
 **O que falta, para a Rodada 3.** Teto de gasto agregado (hoje a cota é por
 pessoa; 50 pacientes × 30 análises é um custo que ninguém limita); e um teste
 que mande uma foto **com texto de instrução dentro dela** e confirme que a
-saída continua obedecendo ao esquema. Enquanto não existir esse teste, a
-resistência a injeção por imagem é expectativa, não fato verificado.
+saída continua obedecendo ao esquema. Isso exige a chave real da Anthropic e
+uma imagem preparada; enquanto não existir, a resistência do **modelo** a
+injeção por imagem é expectativa, não fato verificado — o que está provado é
+que a saída dele não passa sem formato e sem faixa.
 
 ---
 

@@ -45,7 +45,14 @@ import {
   replaceDietPlan,
   replaceRoutine,
 } from '../data/plan.js';
+import { listIntakeAnswers } from '../data/intake.js';
 import { parseItems, type PatientWithUser } from '../data/types.js';
+import {
+  PREFIRO_NAO_RESPONDER,
+  acharPergunta,
+  sugereOcultarNumeros,
+  triagemAtiva,
+} from '../intake/perguntas.js';
 import { createUser, findUserByEmail, updateUserProfile } from '../data/users.js';
 import { config } from '../config.js';
 import { addDays, ageFromBirthDate, isIsoDate, todayUtc } from '../lib/dates.js';
@@ -538,6 +545,48 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(204).send();
     },
   );
+
+  /**
+   * As respostas do primeiro acesso, para o profissional responsável.
+   *
+   * O que ele recebe são as respostas LITERAIS e, quando for o caso, uma
+   * sugestão de configuração. Nada de escore, faixa ou nível: esta função
+   * existe para ele descobrir que talvez deva desligar os números ANTES de o
+   * paciente passar um mês vendo caloria todo dia — não para o app
+   * classificar ninguém.
+   *
+   * 404 enquanto o arquivo de perguntas estiver vazio.
+   */
+  app.get('/patients/:id/intake', { preHandler: requireNutritionist }, async (request) => {
+    if (!triagemAtiva()) throw notFound('Recurso não encontrado.');
+    const params = idParam.parse(request.params);
+    const patient = await owned(request, params.id);
+    const respostas = await listIntakeAnswers(app.db, patient.id);
+
+    return {
+      answered: respostas.length > 0,
+      answers: respostas.map((resposta) => {
+        const pergunta = acharPergunta(resposta.question_code);
+        const opcao = pergunta?.opcoes.find((o) => o.code === resposta.answer_code);
+        return {
+          questionCode: resposta.question_code,
+          question: pergunta?.texto ?? resposta.question_code,
+          answerCode: resposta.answer_code,
+          // "Prefiro não responder" é do app, não da lista do profissional.
+          answer:
+            resposta.answer_code === PREFIRO_NAO_RESPONDER
+              ? null
+              : (opcao?.texto ?? resposta.answer_code),
+          createdAt: resposta.created_at,
+        };
+      }),
+      /**
+       * Sugestão, nunca ação. O app jamais muda uma chave sozinho: quem
+       * decide é o profissional, nos botões da própria ficha.
+       */
+      suggestHideNumbers: sugereOcultarNumeros(respostas),
+    };
+  });
 
   app.get('/patients/:id/progress', { preHandler: requireNutritionist }, async (request) => {
     const query = z

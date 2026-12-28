@@ -20,6 +20,7 @@ import {
   upsertWeight,
 } from '../data/logs.js';
 import { countUnread, createMessage, listMessages, markMessagesRead } from '../data/messages.js';
+import { deleteIntakeAnswers, listIntakeAnswers, saveIntakeAnswers } from '../data/intake.js';
 import { getSettings } from '../data/patients.js';
 import {
   listDietMeals,
@@ -31,6 +32,12 @@ import {
   upsertRoutineCheck,
 } from '../data/plan.js';
 import type { MealItem } from '../data/types.js';
+import {
+  PERGUNTAS,
+  TEXTO_DE_ABERTURA,
+  respostaValida,
+  triagemAtiva,
+} from '../intake/perguntas.js';
 import { config } from '../config.js';
 import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
 import { badRequest, forbidden, notFound, tooManyRequests } from '../lib/errors.js';
@@ -114,7 +121,96 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
   app.get('/me', { preHandler: requirePatient }, async (request) => {
     const patient = await me(request);
     const settings = await getSettings(app.db, patient.id);
-    return { patient: patientForSelf(patient, settings) };
+    return {
+      patient: patientForSelf(patient, settings),
+      nextStep: await proximoPassoDoPaciente(patient.id),
+    };
+  });
+
+  // -------------------------------------------------------------------------
+  // Triagem do primeiro acesso (spec 10)
+  //
+  // Com `src/intake/perguntas.ts` vazio, TODAS as rotas abaixo respondem 404 e
+  // `nextStep` nunca vale `'intake'`. A função fica desligada de ponta a ponta,
+  // como manda a decisao §23 — e não existe tela em branco com botão "pular",
+  // que é pior do que não ter a função.
+
+  /**
+   * O que o app faz a seguir. Decidido no SERVIDOR, e não espalhado pelas
+   * telas, para poder ser provado por teste.
+   */
+  async function proximoPassoDoPaciente(patientId: number): Promise<'intake' | 'home'> {
+    if (!triagemAtiva()) return 'home';
+    const respostas = await listIntakeAnswers(app.db, patientId);
+    // A triagem é feita UMA vez: quem já respondeu não é perguntado de novo.
+    return respostas.length > 0 ? 'home' : 'intake';
+  }
+
+  /** Recusa tudo quando o nutricionista ainda não escreveu as perguntas. */
+  const exigirTriagemAtiva = (): void => {
+    if (!triagemAtiva()) throw notFound('Recurso não encontrado.');
+  };
+
+  app.get('/me/intake', { preHandler: requirePatient }, async (request) => {
+    exigirTriagemAtiva();
+    const patient = await me(request);
+    const respostas = await listIntakeAnswers(app.db, patient.id);
+    return {
+      intro: TEXTO_DE_ABERTURA,
+      questions: PERGUNTAS.map((pergunta) => ({
+        code: pergunta.code,
+        texto: pergunta.texto,
+        opcoes: pergunta.opcoes,
+      })),
+      answers: respostas.map((resposta) => ({
+        questionCode: resposta.question_code,
+        answerCode: resposta.answer_code,
+      })),
+      // NÃO devolve escore, faixa, cor nem rótulo: o paciente nunca lê nada
+      // sobre si mesmo aqui (critério de aceite 2 da spec 10).
+    };
+  });
+
+  app.post('/me/intake', { preHandler: requirePatient }, async (request) => {
+    exigirTriagemAtiva();
+    const body = z
+      .object({
+        answers: z
+          .array(
+            z.object({
+              questionCode: z.string().trim().min(1).max(60),
+              answerCode: z.string().trim().min(1).max(60),
+            }),
+          )
+          .max(20),
+      })
+      .parse(request.body);
+
+    // Pergunta inventada ou resposta fora das opções do profissional não
+    // entra: o conteúdo desta tabela é o que ele vai ler como se fosse a
+    // palavra do paciente.
+    for (const resposta of body.answers) {
+      if (!respostaValida(resposta.questionCode, resposta.answerCode)) {
+        throw badRequest('Resposta não reconhecida.');
+      }
+    }
+
+    const patient = await me(request);
+    await saveIntakeAnswers(app.db, patient.id, body.answers);
+    return { ok: true, saved: body.answers.length };
+  });
+
+  /**
+   * O paciente apaga as próprias respostas (direito do titular).
+   *
+   * Apagar NÃO reverte as chaves que o nutricionista já configurou: a conduta
+   * dele não é consequência automática de um dado que o titular retirou.
+   */
+  app.delete('/me/intake', { preHandler: requirePatient }, async (request, reply) => {
+    exigirTriagemAtiva();
+    const patient = await me(request);
+    await deleteIntakeAnswers(app.db, patient.id);
+    return reply.code(204).send();
   });
 
   /**

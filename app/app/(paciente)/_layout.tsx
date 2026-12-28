@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Tabs, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { chamarApi } from '@/api/cliente';
 import type { Chaves } from '@/api/tipos';
 import { useSessao } from '@/estado/sessao';
@@ -18,21 +18,36 @@ import { corDeIcone, useCores } from '@/tema';
  */
 export default function LayoutDoPaciente() {
   const cores = useCores();
+  const router = useRouter();
   const { token } = useSessao();
   const [chaves, setChaves] = useState<Chaves | null>(null);
+  // Uma vez e só uma: sem isto o layout mandaria a pessoa de volta para a
+  // triagem no instante em que ela saísse dela.
+  const jaDecidiu = useRef(false);
 
   useEffect(() => {
     if (!token) return;
     let vivo = true;
-    chamarApi<{ patient: { settings: Chaves } }>('/me', { token })
+    chamarApi<{ patient: { settings: Chaves }; nextStep?: 'intake' | 'home' }>('/me', { token })
       .then((r) => {
-        if (vivo) setChaves(r.patient.settings);
+        if (!vivo) return;
+        setChaves(r.patient.settings);
+        /**
+         * O servidor é quem decide se há uma pergunta a fazer no primeiro
+         * acesso (decisão §23). Com o arquivo de perguntas vazio ele responde
+         * sempre `'home'`, e esta linha nunca leva ninguém a lugar nenhum —
+         * é assim que a função some de ponta a ponta, sem tela em branco.
+         */
+        if (!jaDecidiu.current && r.nextStep === 'intake') {
+          jaDecidiu.current = true;
+          router.replace('/(paciente)/triagem');
+        }
       })
       .catch(() => undefined);
     return () => {
       vivo = false;
     };
-  }, [token]);
+  }, [token, router]);
 
   // Enquanto as chaves não chegam, mostramos só o que vale para todo mundo.
   // É melhor uma aba aparecer do que uma aba desaparecer na frente da pessoa.
@@ -104,6 +119,7 @@ export default function LayoutDoPaciente() {
       <Tabs.Screen name="analisar-foto" options={{ href: null }} />
       <Tabs.Screen name="medidas" options={{ href: null }} />
       <Tabs.Screen name="lembretes" options={{ href: null }} />
+      <Tabs.Screen name="triagem" options={{ href: null }} />
     </Tabs>
   );
 }
