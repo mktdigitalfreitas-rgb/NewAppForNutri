@@ -417,10 +417,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_meal_logs_photo_file
 -- REVOGAÇÃO DE SESSÃO (achado M4).
 --
 -- Não havia gesto nenhum capaz de derrubar um token: trocar a senha deixava
--- a sessão copiada valendo por até 30 dias. Esta coluna é o corte: todo
--- token emitido ANTES dela deixa de valer. A troca de senha a empurra para
--- agora, que é o que a pessoa espera quando troca a senha por medo.
-ALTER TABLE users ADD COLUMN IF NOT EXISTS sessions_valid_from timestamptz;
+-- a sessão copiada valendo por até 30 dias.
+--
+-- O corte é um CONTADOR, não uma data. O token carrega o valor que a conta
+-- tinha quando ele foi emitido; revogar é somar 1. Com data haveria o
+-- problema de o \`iat\` do JWT ser em segundos inteiros: a sessão emitida no
+-- mesmo segundo do corte cairia junto, ou sobreviveria junto com a sessão
+-- que se queria derrubar — dependendo do arredondamento. Com contador não
+-- há empate possível.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_epoch integer NOT NULL DEFAULT 0;
 `,
   },
 ];

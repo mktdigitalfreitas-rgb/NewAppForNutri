@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { Db } from '../db/index.js';
 import type {
   ActivityLevel,
@@ -199,10 +200,18 @@ export async function updateSettings(
 // ---------------------------------------------------------------------------
 // Código do Profissional
 
+/**
+ * Gerador do Código do Profissional e do PIN.
+ *
+ * `randomInt` de `node:crypto`, não `Math.random()`: o PIN é a única coisa
+ * entre um estranho e a inscrição como paciente de um profissional
+ * qualquer, e o Código é feito para ser divulgado (achado M1 de
+ * docs/SEGURANCA.md).
+ */
 function randomCode(length: number, alphabet: string): string {
   let out = '';
   for (let i = 0; i < length; i += 1) {
-    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+    out += alphabet[randomInt(alphabet.length)];
   }
   return out;
 }

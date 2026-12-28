@@ -23,4 +23,28 @@ export { EmptyState, type Figura } from './vazio';
 export { Toast, AncoraDeToast, type TomDeToast } from './toast';
 export { Badge, type TomDeBadge } from './badge';
 export { LogoMarca } from './logo-marca';
+export {
+  MealCard,
+  kcalComOrigem,
+  origemDoItem,
+  alturaDoMealCard,
+  type ItemDeRefeicao,
+  type OrigemDoItem,
+} from './cartao-refeicao';
+export { PhotoReview, type ItemAnalisado, type Confianca } from './revisao-foto';
+export { Celebracao } from './celebracao';
+export { DemoDeMovimento } from './demo-movimento';
 export { tato } from './tato';
+
+/**
+ * Reexportados de `@/tema` por conveniência: a galeria e a raiz do app
+ * precisam dos provedores junto com os componentes, e um import só evita
+ * esquecer o `<ProvedorDeMovimento/>`.
+ */
+export {
+  ProvedorDeTema,
+  ProvedorDeMovimento,
+  ProvedorDeAparencia,
+  usePreferenciaDeTema,
+  usePreferenciaDeMovimento,
+} from '@/tema';

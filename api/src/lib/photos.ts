@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.js';
+import { semMetadados, tipoRealDaImagem } from '../security/imagem.js';
 import { badRequest } from './errors.js';
 
 /**
@@ -168,6 +169,14 @@ export function photoValidationError(buffer: Buffer, mediaType: string): string 
   if (buffer.byteLength > config.analysis.maxImageBytes) {
     return 'A imagem está muito grande. Tente novamente com uma foto menor.';
   }
+  // O tipo declarado pelo cliente não vale nada sozinho: conferimos a
+  // ASSINATURA dos bytes, e exigimos que ela bata com o que foi declarado.
+  // Antes disto, qualquer conteúdo entrava no bucket dizendo-se `image/png`.
+  const real = tipoRealDaImagem(buffer);
+  if (real === null) return 'Este arquivo não é uma imagem. Envie JPEG, PNG ou WebP.';
+  if (real !== mediaType) {
+    return 'O formato declarado não bate com o arquivo. Tente tirar a foto de novo.';
+  }
   return null;
 }
 
@@ -185,10 +194,17 @@ export async function savePhoto(
     throw badRequest('Formato de imagem não aceito. Envie JPEG, PNG ou WebP.');
   }
 
+  // Metadados fora ANTES de guardar: o EXIF de uma foto de celular carrega a
+  // coordenada GPS de onde ela foi tirada, e a refeição é tirada em casa.
+  // Guardar o endereço residencial de um paciente sem finalidade nenhuma é
+  // exatamente o que a minimização de dados da LGPD proíbe. Ver M5 em
+  // docs/SEGURANCA.md.
+  const limpo = semMetadados(buffer, mediaType);
+
   // O nome é sempre gerado por nós, nunca o que o cliente mandou.
   const file = `${randomUUID()}.${EXTENSIONS[mediaType]}`;
-  await storage.put(file, buffer, mediaType);
-  return { file, bytes: buffer.byteLength };
+  await storage.put(file, limpo, mediaType);
+  return { file, bytes: limpo.byteLength };
 }
 
 export async function deletePhoto(storage: PhotoStorage, file: string | null): Promise<void> {

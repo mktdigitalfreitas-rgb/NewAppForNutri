@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 
 /**
@@ -24,7 +25,10 @@ export function generateTempPassword(): string {
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let out = '';
   for (let i = 0; i < 8; i += 1) {
-    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+    // `randomInt` e não `Math.random()`: isto é uma credencial. O gerador do
+    // V8 tem estado interno recuperável a partir das saídas observadas, e
+    // quem cadastra pacientes VÊ as saídas (achado M1).
+    out += alphabet[randomInt(alphabet.length)];
   }
   return out;
 }

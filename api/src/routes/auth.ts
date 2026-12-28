@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
@@ -20,6 +21,8 @@ import {
 } from '../data/users.js';
 import { badRequest, conflict, notFound, unauthorized } from '../lib/errors.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
+import { problemaNaSenha, TAMANHO_MINIMO_DE_SENHA } from '../security/senhas.js';
+import { epocaDaConta, revogarSessoes } from '../security/sessoes.js';
 import { requireAuth } from './guards.js';
 import { patientForSelf, publicUser } from './presenters.js';
 
@@ -33,14 +36,44 @@ const emailSchema = z
   .max(160)
   .email('Informe um e-mail válido.');
 
+/**
+ * Política mínima de senha. O mínimo era 6 e `123456` era aceito (achado
+ * B1); as regras agora moram em `src/security/senhas.ts`, num lugar só, para
+ * cadastro e troca de senha não divergirem.
+ */
 const passwordSchema = z
   .string()
-  .min(6, 'A senha precisa de pelo menos 6 caracteres.')
-  .max(200);
+  .min(TAMANHO_MINIMO_DE_SENHA)
+  .max(200)
+  .superRefine((valor, ctx) => {
+    const problema = problemaNaSenha(valor);
+    if (problema) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problema });
+  });
+
+/**
+ * Hash de referência, para o login custar o MESMO tempo com e-mail que
+ * existe e com e-mail que não existe (achado M2).
+ *
+ * Sem ele, o bcrypt simplesmente não rodava quando a conta não existia:
+ * medido em ~100× de diferença em produção. O tempo respondia a pergunta que
+ * a mensagem se recusa a responder — *esta pessoa tem conta neste app de
+ * nutrição* —, que num app de saúde é dado sensível.
+ *
+ * Calculado uma vez por processo, sob demanda, para não atrasar a subida.
+ */
+let hashFantasma: Promise<string> | null = null;
+const referenciaDeTempo = (): Promise<string> => {
+  hashFantasma ??= hashPassword(randomBytes(24).toString('hex'));
+  return hashFantasma;
+};
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
-  const sign = (id: number, role: 'nutritionist' | 'patient'): string =>
-    app.jwt.sign({ sub: id, role });
+  /**
+   * O token carrega o contador de sessão da conta (`epoch`). Sem ele não há
+   * como revogar nada: ver `src/security/sessoes.ts` e o achado M4.
+   */
+  const sign = (id: number, role: 'nutritionist' | 'patient', epoch = 0): string =>
+    app.jwt.sign({ sub: id, role, epoch });
 
   /**
    * Cadastro do NUTRICIONISTA. O paciente não se cadastra por aqui: ou o
@@ -140,13 +173,18 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       .parse(request.body);
 
     const user = await findUserByEmail(app.db, body.email);
-    const ok = user ? await verifyPassword(body.password, user.password_hash) : false;
+    // O bcrypt roda SEMPRE, inclusive contra o hash de referência quando a
+    // conta não existe: é o que iguala o tempo das duas respostas.
+    const ok = await verifyPassword(
+      body.password,
+      user?.password_hash ?? (await referenciaDeTempo()),
+    );
     if (!user || !ok) {
       throw unauthorized('E-mail ou senha incorretos.');
     }
 
     const response: Record<string, unknown> = {
-      token: sign(user.id, user.role),
+      token: sign(user.id, user.role, (await epocaDaConta(app.db, user.id)) ?? 0),
       user: publicUser(user),
     };
     if (user.role === 'patient') {
@@ -206,7 +244,16 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     }
 
     await updatePassword(app.db, user.id, await hashPassword(body.newPassword));
-    return { ok: true, message: 'Senha alterada.' };
+    // Trocar a senha derruba TODAS as sessões abertas, inclusive a que está
+    // fazendo a troca. É o que a pessoa espera quando troca a senha com medo
+    // de alguém ter copiado o acesso — e até esta rodada não acontecia
+    // (achado M4). O app recebe o token novo abaixo e segue sem relogar.
+    const epoca = await revogarSessoes(app.db, user.id);
+    return {
+      ok: true,
+      message: 'Senha alterada. As outras sessões foram desconectadas.',
+      token: sign(user.id, user.role, epoca),
+    };
   });
 
   /** Aceite do termo de uso e privacidade (LGPD). */

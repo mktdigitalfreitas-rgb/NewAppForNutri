@@ -7,6 +7,12 @@ import type { PhotoStorage } from './lib/photos.js';
 export interface TokenPayload {
   sub: number;
   role: Role;
+  /**
+   * Contador de sessão da conta no momento da emissão (`users.session_epoch`).
+   * Quando ele não bate com o do banco, o token foi revogado. Ausente nos
+   * tokens emitidos antes da Rodada 2.
+   */
+  epoch?: number;
 }
 
 declare module 'fastify' {

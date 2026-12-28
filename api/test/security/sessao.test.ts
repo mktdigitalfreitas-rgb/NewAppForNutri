@@ -132,18 +132,19 @@ describe('o que a autenticação já protege', () => {
 
 describe('C1: revogação de sessão', () => {
   /**
-   * Não existe nada que invalide um token já emitido: nem logout, nem troca
-   * de senha, nem rotação. O token é um JWT assinado com validade padrão de
-   * **30 dias** (`src/config.ts:84`), e `requireAuth` só confere a
-   * assinatura (`src/routes/guards.ts:15`).
+   * CORRIGIDO na Rodada 2 (achado M4).
    *
-   * Consequência prática: quem perde o celular destrancado, ou deixa a
-   * sessão aberta num navegador compartilhado, NÃO TEM O QUE FAZER. Trocar a
-   * senha é o gesto que toda pessoa faz nessa hora, e aqui ele não adianta
-   * nada — a sessão antiga continua lendo o diário, as fotos e as mensagens
-   * por até 30 dias.
+   * Até aqui nada invalidava um token já emitido: nem logout, nem troca de
+   * senha. Quem perdia o celular destrancado, ou deixava a sessão aberta num
+   * navegador compartilhado, NÃO TINHA O QUE FAZER — trocar a senha, que é o
+   * gesto que toda pessoa faz nessa hora, não adiantava, e o token valia 30
+   * dias.
+   *
+   * Agora o token carrega `epoch`, o contador de sessão da conta
+   * (`users.session_epoch`), e a troca de senha o incrementa
+   * (`src/security/sessoes.ts`). Todo token anterior morre no mesmo instante.
    */
-  it.fails('trocar a senha DEVERIA derrubar as sessões abertas', async () => {
+  it('trocar a senha derruba as sessões abertas', async () => {
     const vitima = await criarPaciente(h.app, ana, {
       email: 'vitima@exemplo.com',
       name: 'Paciente Vítima',
@@ -158,6 +159,10 @@ describe('C1: revogação de sessão', () => {
 
     const depois = await chamar(h.app, 'GET', '/me', { token: tokenRoubado });
     expect(depois.status, 'o token anterior à troca de senha continua valendo').toBe(401);
+
+    // E quem trocou a senha NÃO é deslogado: a resposta traz o token novo.
+    const novo = await chamar(h.app, 'GET', '/me', { token: troca.body.token });
+    expect(novo.status, 'quem trocou a senha perdeu a própria sessão').toBe(200);
   });
 
   it('o token de uma conta EXCLUÍDA deixa de dar acesso a dado', async () => {
@@ -197,10 +202,17 @@ describe('C2: oráculo de enumeração pelo TEMPO de resposta', () => {
    * entregar: quem tem conta neste sistema. Num app de saúde, confirmar que
    * um e-mail é de paciente de nutricionista já é vazamento.
    *
-   * O teste NÃO afirma um limiar apertado (seria instável). Afirma só que a
-   * diferença é grande e consistente o bastante para ser um sinal.
+   * CORRIGIDO na Rodada 2: o bcrypt roda SEMPRE, contra um hash de
+   * referência quando a conta não existe (`referenciaDeTempo` em
+   * `src/routes/auth.ts`). Este teste passou a cobrar o contrário do que
+   * cobrava: que os dois caminhos custem aproximadamente o mesmo.
+   *
+   * A faixa é larga de propósito. Medir tempo numa máquina compartilhada é
+   * ruidoso, e um teste de tempo apertado falha sozinho na terça-feira. O
+   * que ele precisa pegar é a diferença de ORDEM DE GRANDEZA que existia
+   * antes (2,8× no teste, ~100× em produção), não um ruído de 20%.
    */
-  it('hoje o tempo de resposta diferencia conta existente de inexistente', async () => {
+  it('o tempo de resposta não diz mais quem tem conta', async () => {
     const medianaDe = async (email: string): Promise<number> => {
       const amostras: number[] = [];
       for (let i = 0; i < 15; i += 1) {
@@ -217,13 +229,12 @@ describe('C2: oráculo de enumeração pelo TEMPO de resposta', () => {
     const existente = await medianaDe('ana@exemplo.com');
     const inexistente = await medianaDe('nao-existe-ninguem-aqui@exemplo.com');
 
-    // Documenta o estado ATUAL. Quando a correção entrar (rodar sempre um
-    // bcrypt contra um hash de referência quando o e-mail não existe), esta
-    // asserção passa a falhar — e aí ela vira `toBeLessThan(1.5)`.
-    expect(
-      existente / inexistente,
-      `conta existente ${existente.toFixed(2)} ms x inexistente ${inexistente.toFixed(2)} ms`,
-    ).toBeGreaterThan(1.4);
+    const razao = existente / inexistente;
+    const legenda =
+      `conta existente ${existente.toFixed(2)} ms x ` +
+      `inexistente ${inexistente.toFixed(2)} ms (razão ${razao.toFixed(2)})`;
+    expect(razao, legenda).toBeGreaterThan(0.5);
+    expect(razao, legenda).toBeLessThan(2);
   });
 });
 
@@ -231,11 +242,43 @@ describe('C2: oráculo de enumeração pelo TEMPO de resposta', () => {
 // C3 — política de senha
 
 describe('C3: política mínima de senha', () => {
-  it.fails('senha de 6 caracteres NÃO deveria ser aceita num app de dado de saúde', async () => {
+  it('senha de 6 caracteres não é aceita num app de dado de saúde', async () => {
     const resposta = await chamar(h.app, 'POST', '/auth/register', {
       body: { name: 'Fraco de Senha', email: 'fraco@exemplo.com', password: '123456' },
     });
     expect(resposta.status, 'aceitou uma senha de 6 dígitos sequenciais').toBe(400);
+  });
+
+  it('senha comprida mas conhecida do mundo inteiro também não passa', async () => {
+    for (const senha of ['password123', 'nutricionista', 'aaaaaaaaaaaa']) {
+      const resposta = await chamar(h.app, 'POST', '/auth/register', {
+        body: { name: 'Fraco', email: `fraco-${senha}@exemplo.com`, password: senha },
+      });
+      expect(resposta.status, `aceitou "${senha}"`).toBe(400);
+    }
+  });
+
+  it('uma senha longa e própria passa, sem exigir símbolo nem maiúscula', async () => {
+    const resposta = await chamar(h.app, 'POST', '/auth/register', {
+      body: {
+        name: 'Senha Boa',
+        email: 'senha-boa@exemplo.com',
+        password: 'cachorro azul na janela',
+      },
+    });
+    expect(resposta.status).toBe(201);
+  });
+
+  it('a troca de senha usa a MESMA política do cadastro', async () => {
+    const pessoa = await criarPaciente(h.app, ana, {
+      email: 'politica@exemplo.com',
+      name: 'Política de Senha',
+    });
+    const fraca = await chamar(h.app, 'POST', '/auth/change-password', {
+      token: pessoa.token,
+      body: { newPassword: '123456' },
+    });
+    expect(fraca.status, 'a troca de senha aceitou 6 caracteres').toBe(400);
   });
 
   it('a senha provisória obriga a troca no primeiro acesso', async () => {

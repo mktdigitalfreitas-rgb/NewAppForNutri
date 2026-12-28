@@ -181,6 +181,27 @@ com zero perguntas, o primeiro acesso vai da troca de senha direto para Hoje.
 As perguntas são escritas pelo nutricionista, nunca pela engenharia.
 Registrado em `api/docs/DECISOES.md` §23.
 
+## 4.3 Plano de publicação (decisão do dono, 28/12)
+
+Nada do que foi feito nesta sessão está no ar. O APK é de 23/12, o site e a
+função do Supabase seguem na versão anterior, e os commits não saem do
+container porque o push ao GitHub responde 403.
+
+Isso inclui a correção da força bruta no login: **a API publicada ainda tem a
+falha**. Risco hoje baixo — a produção tem uma conta, a do dono, e nenhum
+paciente —, mas é a conta dele.
+
+O dono optou por **esperar a Rodada 2 terminar** e publicar tudo de uma vez,
+em vez de soltar só a correção agora. Depois do portão 2, a publicação tem
+três partes independentes, e duas dependem dele:
+
+1. Republicar a função no Supabase — o orquestrador faz, passando antes pelo
+   Vulnify, conforme §7.
+2. Gerar o APK novo — o orquestrador gera, o dono instala por cima.
+3. Gerar o pacote web — o orquestrador gera, o dono arrasta no Netlify.
+
+O GitHub continua bloqueado até o dono autorizar em `claude.ai/connect-github`.
+
 ## 5. Pedidos entre agentes
 
 Formato: `de → para | o quê | por quê | prioridade`

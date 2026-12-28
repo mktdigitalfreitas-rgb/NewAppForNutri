@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { findPatientByUserId } from '../data/patients.js';
+import { sessaoRevogada } from '../security/sessoes.js';
 import type { PatientWithUser } from '../data/types.js';
 import { forbidden, notFound, unauthorized } from '../lib/errors.js';
 
@@ -7,8 +8,14 @@ import { forbidden, notFound, unauthorized } from '../lib/errors.js';
  * Confere o token e preenche `request.auth`.
  *
  * O erro é sempre a mesma mensagem, qualquer que seja o motivo (token
- * ausente, expirado, assinatura errada): o cliente não precisa saber qual
- * foi, e contar a diferença só ajudaria quem está tentando adivinhar.
+ * ausente, expirado, assinatura errada, sessão revogada): o cliente não
+ * precisa saber qual foi, e contar a diferença só ajudaria quem está
+ * tentando adivinhar.
+ *
+ * A assinatura válida deixou de ser suficiente: um token emitido antes de a
+ * conta revogar as sessões não vale mais (achado M4). Custa uma leitura de
+ * usuário por requisição; é o preço de poder derrubar uma sessão copiada
+ * sem reescrever a autenticação.
  */
 export async function requireAuth(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
   try {
@@ -17,6 +24,9 @@ export async function requireAuth(request: FastifyRequest, _reply: FastifyReply)
     throw unauthorized();
   }
   request.auth = request.user;
+  if (await sessaoRevogada(request.server.db, request.auth.sub, request.auth.epoch)) {
+    throw unauthorized();
+  }
 }
 
 export async function requireNutritionist(
