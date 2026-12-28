@@ -195,6 +195,24 @@ export const ptBR = {
     enviando: 'Enviando…',
   },
 
+  feed: {
+    titulo: 'Atividade',
+    carregando: 'Carregando a atividade…',
+    nadaAinda: 'Nada novo hoje',
+    textoNadaAinda:
+      'Seus pacientes aparecem aqui assim que registrarem refeição, peso ou mandarem mensagem.',
+    semComentario: 'sem comentário',
+    abrirDiario: 'Abrir o diário de {nome}',
+    reagir: 'Reagir com {rotulo} ao registro de {nome}',
+    desfazerReacao: 'Desfazer a reação ao registro de {nome}',
+    escrever: 'Escrever',
+    dicaDoCampo: 'Comece pelo que o paciente fez bem…',
+    enviar: 'Enviar',
+    cancelar: 'Cancelar',
+    naoEnviou: 'Não enviou. Tentar de novo.',
+    respostasProntas: 'Respostas prontas',
+  },
+
   pacientes: {
     titulo: 'Pacientes',
     carregando: 'Carregando os seus pacientes…',

@@ -271,6 +271,9 @@ export interface ItemDoFeed {
   photoFile: string | null;
   kcal: number | null;
   hasComment: number;
+  /** O último comentário do próprio nutricionista nesta refeição, se houver. */
+  commentId: number | null;
+  commentEmoji: string | null;
 }
 
 export interface FormulaDeEnergia {

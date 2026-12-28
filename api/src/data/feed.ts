@@ -15,6 +15,13 @@ export interface FeedItem {
   kcal: number | null;
   /** Já comentado pelo nutricionista? Destaca o que ainda falta responder. */
   hasComment: number;
+  /**
+   * O último comentário do PRÓPRIO nutricionista nesta refeição, quando
+   * existe. É o que permite ao feed mostrar o emoji já enviado e oferecer o
+   * desfazer sem uma segunda chamada por item (spec 07).
+   */
+  commentId: number | null;
+  commentEmoji: string | null;
 }
 
 /**
@@ -43,7 +50,13 @@ export async function activityFeed(
               m.photo_file  AS "photoFile",
               m.kcal        AS kcal,
               (SELECT COUNT(*)::int FROM meal_comments c
-                WHERE c.meal_log_id = m.id AND c.author_role = 'nutritionist') AS "hasComment"
+                WHERE c.meal_log_id = m.id AND c.author_role = 'nutritionist') AS "hasComment",
+              (SELECT c.id FROM meal_comments c
+                WHERE c.meal_log_id = m.id AND c.author_user_id = @nutritionistId
+                ORDER BY c.created_at DESC, c.id DESC LIMIT 1) AS "commentId",
+              (SELECT c.emoji FROM meal_comments c
+                WHERE c.meal_log_id = m.id AND c.author_user_id = @nutritionistId
+                ORDER BY c.created_at DESC, c.id DESC LIMIT 1) AS "commentEmoji"
        FROM meal_logs m
        JOIN patients p ON p.id = m.patient_id
        JOIN users u ON u.id = p.user_id
@@ -52,7 +65,7 @@ export async function activityFeed(
        UNION ALL
        SELECT 'weight', w.created_at, p.id, u.name, w.id,
               'Novo peso registrado', CAST(w.weight_kg AS text) || ' kg',
-              NULL::text, NULL::float8, 0
+              NULL::text, NULL::float8, 0, NULL::int, NULL::text
        FROM weight_logs w
        JOIN patients p ON p.id = w.patient_id
        JOIN users u ON u.id = p.user_id
@@ -61,7 +74,7 @@ export async function activityFeed(
        UNION ALL
        SELECT 'message', msg.created_at, p.id, u.name, msg.id,
               'Nova mensagem', msg.body,
-              NULL::text, NULL::float8, 0
+              NULL::text, NULL::float8, 0, NULL::int, NULL::text
        FROM messages msg
        JOIN patients p ON p.id = msg.patient_id
        JOIN users u ON u.id = p.user_id
@@ -70,7 +83,7 @@ export async function activityFeed(
        UNION ALL
        SELECT 'meal_check', mc.created_at, p.id, u.name, mc.id,
               'Marcou refeição como feita', dm.name,
-              NULL::text, NULL::float8, 0
+              NULL::text, NULL::float8, 0, NULL::int, NULL::text
        FROM meal_checks mc
        JOIN patients p ON p.id = mc.patient_id
        JOIN users u ON u.id = p.user_id
@@ -80,7 +93,7 @@ export async function activityFeed(
        UNION ALL
        SELECT 'routine', rc.created_at, p.id, u.name, rc.id,
               'Cumpriu tarefa da rotina', rt.label,
-              NULL::text, NULL::float8, 0
+              NULL::text, NULL::float8, 0, NULL::int, NULL::text
        FROM routine_checks rc
        JOIN patients p ON p.id = rc.patient_id
        JOIN users u ON u.id = p.user_id

@@ -12,6 +12,8 @@ import {
   commentsForMeals,
   createMealComment,
   dayTotals,
+  deleteMealComment,
+  findMealComment,
   findMealLog,
   lastWeight,
   listMealLogs,
@@ -52,6 +54,13 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { generateTempPassword, hashPassword } from '../lib/password.js';
 import { canAccessPatient, requireNutritionist } from './guards.js';
 import { commentPublic, mealPublic, patientForNutritionist, settingsPublic } from './presenters.js';
+
+/**
+ * Janela do desfazer da reação (spec 07). Passado isso, o paciente já pode
+ * ter visto o emoji no diário dele, e apagar seria mexer na memória de outra
+ * pessoa: o caminho honesto vira escrever um segundo comentário.
+ */
+const JANELA_DE_DESFAZER_MS = 5 * 60 * 1000;
 
 const isoDate = z.string().refine(isIsoDate, 'Informe a data no formato AAAA-MM-DD.');
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -478,6 +487,55 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
         emoji: body.emoji ?? null,
       });
       return reply.code(201).send({ comment: commentPublic(comment) });
+    },
+  );
+
+  /**
+   * Desfazer a reação em um toque (spec 07).
+   *
+   * Quatro portas, nesta ordem, e nenhuma delas é dispensável:
+   *   1. `owned()` — a ficha é deste nutricionista;
+   *   2. a refeição é DESTE paciente (sem isso o id na URL comentaria a de outro);
+   *   3. o comentário é DESTA refeição e foi escrito por QUEM está pedindo;
+   *   4. faz menos de 5 minutos.
+   *
+   * `notFound` em vez de `forbidden` nos casos 2 e 3 de propósito: quem não
+   * tem acesso não descobre que o recurso existe.
+   */
+  app.delete(
+    '/patients/:id/meals/:mealId/comments/:commentId',
+    { preHandler: requireNutritionist },
+    async (request, reply) => {
+      const params = z
+        .object({
+          id: z.coerce.number().int().positive(),
+          mealId: z.coerce.number().int().positive(),
+          commentId: z.coerce.number().int().positive(),
+        })
+        .parse(request.params);
+
+      const patient = await owned(request, params.id);
+      const meal = await findMealLog(app.db, params.mealId);
+      if (!meal || meal.patient_id !== patient.id) throw notFound('Refeição não encontrada.');
+
+      const comment = await findMealComment(app.db, params.commentId);
+      if (
+        !comment ||
+        comment.meal_log_id !== meal.id ||
+        comment.author_user_id !== request.auth.sub
+      ) {
+        throw notFound('Comentário não encontrado.');
+      }
+
+      const idadeMs = Date.now() - new Date(comment.created_at).getTime();
+      if (idadeMs > JANELA_DE_DESFAZER_MS) {
+        throw badRequest(
+          'Este comentário já foi visto pelo paciente. Em vez de apagar, escreva outro.',
+        );
+      }
+
+      await deleteMealComment(app.db, comment.id);
+      return reply.code(204).send();
     },
   );
 

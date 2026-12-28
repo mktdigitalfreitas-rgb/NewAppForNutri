@@ -318,6 +318,23 @@ export async function createMealComment(
   return row!;
 }
 
+export async function findMealComment(db: Db, id: number): Promise<MealCommentRow | null> {
+  return (
+    (await db.get<MealCommentRow>('SELECT * FROM meal_comments WHERE id = @id', { id })) ?? null
+  );
+}
+
+/**
+ * Apaga um comentário. É o "desfazer" da reação em um toque (spec 07).
+ *
+ * Quem pode apagar NÃO se decide aqui: a rota confere dono da ficha, dono da
+ * refeição, autoria do comentário e a janela de tempo antes de chamar. Esta
+ * função recebe um id já autorizado.
+ */
+export async function deleteMealComment(db: Db, id: number): Promise<void> {
+  await db.run('DELETE FROM meal_comments WHERE id = @id', { id });
+}
+
 export async function listMealComments(db: Db, mealLogId: number): Promise<MealCommentRow[]> {
   return db.all<MealCommentRow>(
     'SELECT * FROM meal_comments WHERE meal_log_id = @mealLogId ORDER BY created_at, id',
