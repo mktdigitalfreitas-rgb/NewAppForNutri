@@ -94,6 +94,18 @@ export default function Hoje() {
         <Tela>
           <Aviso texto={erro ?? t('hoje.naoCarregou')} />
           <Botao titulo={t('comum.tentarDeNovo')} onPress={recarregar} variante="secundario" />
+          {/*
+            Sem rede, "Hoje" não tem o que mostrar — mas o plano está guardado
+            no aparelho (spec 02). Deixar a pessoa parada numa tela de erro
+            quando a informação de que ela precisa já está no celular seria o
+            mesmo defeito, só que escondido.
+          */}
+          <Botao
+            titulo={t('plano.titulo')}
+            icone="restaurant-outline"
+            variante="texto"
+            onPress={() => router.push('/(paciente)/plano')}
+          />
         </Tela>
       </SafeAreaView>
     );

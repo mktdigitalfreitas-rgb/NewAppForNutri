@@ -5,51 +5,83 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
 import type { RefeicaoDoPlano, TarefaDaRotina } from '@/api/tipos';
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, Tela, Txt, Vazio } from '@/componentes/base';
-import { useRecurso } from '@/estado/recurso';
+import { useRecursoComCache } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
-import { inteiro } from '@/formato';
+import { dataHoraCurta, inteiro, nomeDoDiaDaSemana } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
-
-const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
 interface Resposta {
   meals: RefeicaoDoPlano[];
   routine: TarefaDaRotina[];
 }
 
+/** Acima disto, a tarja de desatualizado fica mais visível (spec 02). */
+const HORAS_ATE_FICAR_VELHO = 24;
+
 /**
  * "Meu plano": o plano completo, não só o de hoje.
  *
+ * Fica GUARDADO NO APARELHO (spec 02, PRD §2.3-1b). O lugar em que o plano é
+ * mais necessário — o restaurante, o metrô, a fila do mercado — é justamente
+ * onde a internet falha. A tela mostra primeiro o que está guardado e busca a
+ * versão nova em paralelo; sem rede, fica o conteúdo com uma tarja dizendo de
+ * quando ele é. Sumir com o plano é o defeito que isto conserta, então nunca
+ * há expiração silenciosa: a tarja é a proteção, não o apagamento.
+ *
  * As refeições sem dia da semana valem todos os dias, e as que têm um dia
- * aparecem com a etiqueta dele. Mostrar "segunda" num item que vale só na
- * segunda evita a dúvida mais comum do paciente: "isso é para hoje?".
+ * aparecem com a etiqueta dele.
  */
 export default function Plano() {
   const cores = useCores();
   const token = useToken();
   const buscar = useCallback(() => chamarApi<Resposta>('/me/plan', { token }), [token]);
-  const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
+  const { dados, origem, guardadoEm, erro, semRede, carregando, atualizando, recarregar } =
+    useRecursoComCache<Resposta>('plano.cache', buscar);
 
-  if (carregando) return <Carregando />;
+  // Só há indicador de carregamento quando NÃO há nada para mostrar.
+  if (carregando && !dados) return <Carregando />;
+
+  const horasDeIdade =
+    guardadoEm ? (Date.now() - new Date(guardadoEm).getTime()) / 3_600_000 : null;
+  const mostrandoCache = origem === 'cache' && semRede;
+  const velho = horasDeIdade !== null && horasDeIdade >= HORAS_ATE_FICAR_VELHO;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Txt tipo="titulo">Meu plano</Txt>
-        {erro ? <Aviso texto={erro} /> : null}
+        <Txt tipo="titulo">{t('plano.titulo')}</Txt>
 
-        {!dados || dados.meals.length === 0 ? (
+        {mostrandoCache && guardadoEm ? (
+          <Aviso
+            texto={t(velho ? 'plano.offlineAntigo' : 'plano.offlineRecente', {
+              data: dataHoraCurta(guardadoEm),
+            })}
+            tipo="atencao"
+          />
+        ) : null}
+        {/* Erro que não é falta de rede, e sem nada guardado para mostrar. */}
+        {erro && !mostrandoCache && !dados ? <Aviso texto={erro} /> : null}
+
+        {!dados ? (
+          <Vazio
+            icone="cloud-offline-outline"
+            titulo={t('plano.semCacheOffline')}
+            texto={t('plano.textoSemCacheOffline')}
+            acao={{ titulo: t('comum.tentarDeNovo'), onPress: recarregar }}
+          />
+        ) : dados.meals.length === 0 ? (
           <Vazio
             icone="restaurant-outline"
-            titulo="Plano ainda não montado"
-            texto="Assim que o seu nutricionista montar o plano, ele aparece aqui com horários e substituições."
+            titulo={t('plano.naoMontado')}
+            texto={t('plano.textoNaoMontado')}
           />
         ) : (
           <View style={{ gap: espaco.md }}>
             {dados.meals.map((refeicao) => (
               <Cartao key={refeicao.id} style={{ gap: espaco.sm }}>
                 <Linha style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flex: 1, gap: espaco.hair }}>
                     <Linha gap={espaco.sm}>
                       <Txt tipo="corpoForte">{refeicao.name}</Txt>
                       {refeicao.time ? (
@@ -58,13 +90,13 @@ export default function Plano() {
                     </Linha>
                     {refeicao.kcal != null ? (
                       <Txt tipo="legenda" cor="apagado">
-                        {inteiro(refeicao.kcal)} kcal previstas
+                        {t('plano.kcalPrevistas', { kcal: inteiro(refeicao.kcal) })}
                       </Txt>
                     ) : null}
                   </View>
                   {refeicao.weekday != null ? (
                     <Etiqueta
-                      texto={DIAS[refeicao.weekday] ?? ''}
+                      texto={nomeDoDiaDaSemana(refeicao.weekday)}
                       cor={cores.principal}
                       fundo={cores.principalFraco}
                     />
@@ -79,10 +111,10 @@ export default function Plano() {
                       name="swap-horizontal"
                       size={16}
                       color={cores.textoApagado}
-                      style={{ marginTop: 2 }}
+                      style={{ marginTop: espaco.hair }}
                     />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Txt tipo="legenda" cor="apagado">Pode trocar por</Txt>
+                    <View style={{ flex: 1, gap: espaco.hair }}>
+                      <Txt tipo="legenda" cor="apagado">{t('plano.podeTrocarPor')}</Txt>
                       <Txt tipo="legenda" cor="fraco">{refeicao.substitutions}</Txt>
                     </View>
                   </Linha>
@@ -94,7 +126,7 @@ export default function Plano() {
 
         {dados && dados.routine.length > 0 ? (
           <View style={{ gap: espaco.md }}>
-            <Txt tipo="secao">Rotina combinada</Txt>
+            <Txt tipo="secao">{t('plano.rotinaCombinada')}</Txt>
             {dados.routine.map((tarefa) => (
               <Cartao key={tarefa.id}>
                 <Linha style={{ justifyContent: 'space-between' }}>
@@ -110,7 +142,7 @@ export default function Plano() {
           </View>
         ) : null}
 
-        <Botao titulo="Atualizar" onPress={recarregar} variante="texto" />
+        <Botao titulo={t('plano.atualizar')} onPress={recarregar} variante="texto" />
       </Tela>
     </SafeAreaView>
   );

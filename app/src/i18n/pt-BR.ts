@@ -168,6 +168,33 @@ export const ptBR = {
     reagendar: 'Reagendar agora',
   },
 
+  plano: {
+    titulo: 'Meu plano',
+    naoMontado: 'Plano ainda não montado',
+    textoNaoMontado:
+      'Assim que o seu nutricionista montar o plano, ele aparece aqui com horários e substituições.',
+    semCacheOffline: 'Ainda não baixamos o seu plano',
+    textoSemCacheOffline:
+      'Conecte-se uma vez e ele fica guardado aqui, para abrir mesmo sem internet.',
+    kcalPrevistas: '{kcal} kcal previstas',
+    podeTrocarPor: 'Pode trocar por',
+    rotinaCombinada: 'Rotina combinada',
+    atualizar: 'Atualizar',
+    offlineRecente: 'Sem internet. Mostrando o plano de {data}.',
+    offlineAntigo: 'Sem internet há um tempo. Este plano é de {data}.',
+  },
+
+  agua: {
+    titulo: 'Água',
+    adicionar: 'Adicionar {ml} mililitros',
+    doDia: '{valor} de {meta}',
+    semMeta: '{valor} hoje',
+    metaAlcancada: 'Meta de hoje alcançada',
+    desfazer: 'Desfazer o último',
+    pendente: 'Guardado aqui. Vamos enviar quando a internet voltar.',
+    enviando: 'Enviando…',
+  },
+
   pacientes: {
     titulo: 'Pacientes',
     carregando: 'Carregando os seus pacientes…',

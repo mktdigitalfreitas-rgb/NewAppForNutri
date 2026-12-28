@@ -8,7 +8,10 @@ source:
   - app/src/tema/tipografia.ts
   - app/src/tema/movimento.ts
   - app/src/tema/marca.ts
+  - app/src/tema/contexto.ts
+  - app/src/tema/provedor.tsx
 generatedAt: "2026-12-28"
+updatedAt: "2026-12-28 (Rodada 2)"
 
 marca:
   arquivo: app/src/tema/marca.ts
@@ -189,6 +192,39 @@ components:
     source: "app/src/ui/logo-marca.tsx"
     color: currentColor
     states: [padrao]
+  MealCard:
+    source: "app/src/ui/cartao-refeicao.tsx"
+    backgroundColor: "{colors.cartao}"
+    radius: "{radius.lg}"
+    origens: [taco, ia, manual]
+    states: [padrao, pressionado, carregando, semTotal, origensMisturadas]
+  PhotoReview:
+    source: "app/src/ui/revisao-foto.tsx"
+    confianca: [alta, media, baixa]
+    states: [analisando, pronto, semItens, erro, salvando]
+  Celebracao:
+    source: "app/src/ui/celebracao.tsx"
+    radius: "{radius.xxl}"
+    duracaoTotalMs: 1100
+    states: [oculta, visivel, visivelComAcao, movimentoReduzido]
+  DemoDeMovimento:
+    source: "app/src/ui/demo-movimento.tsx"
+    uso: "somente galeria — prova visual de 'reduzir movimento'"
+    states: [normal, reduzido]
+
+providers:
+  ProvedorDeTema:
+    source: "app/src/tema/provedor.tsx"
+    preferencias: [sistema, claro, escuro]
+    padrao: sistema
+    controlado: "props `preferencia` + `aoMudar`; sem elas, estado interno"
+  ProvedorDeMovimento:
+    source: "app/src/tema/provedor.tsx"
+    preferencias: [sistema, normal, reduzido]
+    padrao: sistema
+  ProvedorDeAparencia:
+    source: "app/src/tema/provedor.tsx"
+    uso: "os dois juntos, para a raiz do app"
 ---
 
 # Design System: NutriApp
