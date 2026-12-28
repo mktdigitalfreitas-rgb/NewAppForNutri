@@ -1,0 +1,911 @@
+# Segurança do NutriApp
+
+Dono deste arquivo: **guardião de segurança**. Rodada 1.
+
+Este sistema **não é um protótipo**. Está no ar, com dados reais de uma
+pessoa real: uma nutricionista e os pacientes dela. Tudo o que está escrito
+aqui foi medido contra o código que está publicado, não contra uma ideia do
+que ele deveria ser.
+
+O critério, que vale mais que qualquer item desta lista: **um paciente jamais
+vê dados de outro, e ninguém de fora vê nada.**
+
+---
+
+## 1. O que estamos defendendo
+
+### 1.1 Ativos, em ordem de gravidade se vazarem
+
+| # | ativo | onde mora | por que está no topo |
+| --- | --- | --- | --- |
+| A1 | **Foto da refeição** | bucket privado `refeicoes` (Supabase Storage) | É o dado mais íntimo do app. Mostra a casa, a mesa, a companhia, às vezes a própria pessoa. E carrega EXIF, inclusive GPS (achado **M5**). |
+| A2 | **Diário alimentar, peso, medidas** | `meal_logs`, `weight_logs`, `measurements` | Dado de saúde, sensível pela LGPD (art. 5º, II). Peso e medida são o que mais machuca quem está em tratamento de transtorno alimentar. |
+| A3 | **Anotação privada do profissional** | `patients.private_notes` | Texto clínico escrito para não ser lido pelo paciente ("suspeita de compulsão alimentar noturna"). Vazar para o próprio titular é um dano diferente, e real. |
+| A4 | **Fome, humor, conversa** | `meal_logs.hunger_*`, `mood`, `messages` | A pergunta mais invasiva do app. Por isso é regida por chave do profissional. |
+| A5 | **Credenciais** | `users.password_hash`, `app_config.jwt_secret` | O segredo das sessões abre tudo o que está acima, de uma vez. |
+| A6 | **Identidade da relação clínica** | `patients.nutritionist_id` | Saber *que fulano é paciente de nutricionista* já é dado de saúde. É por isso que a API responde 404 e não 403. |
+| A7 | **Disponibilidade e custo** | função de borda, chave da Anthropic | O app é a rotina diária de alguém. E a análise de foto é metered: abuso vira conta. |
+
+### 1.2 Atores
+
+| ator | pode | quer |
+| --- | --- | --- |
+| **Atacante externo** (sem conta) | falar com a função de borda e com o site; baixar o APK e abri-lo | entrar; enumerar quem tem conta |
+| **Paciente curioso** (conta legítima) | tudo o que a API dá a um paciente | ver o diário, a foto ou o peso de outro paciente |
+| **Nutricionista malicioso** (conta legítima) | tudo o que a API dá a um profissional | ler a ficha de paciente de outro profissional |
+| **Ex-parceiro / pessoa próxima** | o aparelho destravado da vítima, por minutos | ler o diário; manter acesso depois (achado **M4**) |
+| **Dependência comprometida** | rodar código no processo da API | ler `app_config`, o banco inteiro |
+| **A própria IA** | receber a foto do paciente | ser instruída pelo conteúdo da imagem (§5) |
+
+### 1.3 Fronteiras de confiança e fluxos
+
+```mermaid
+flowchart TB
+  subgraph Cliente["CLIENTE — nada aqui é confiável"]
+    APK["APK Android<br/>NutriApp.apk"]
+    WEB["App web<br/>splendorous-queijadas-a98b36.netlify.app"]
+  end
+
+  subgraph Borda["FUNÇÃO DE BORDA (Deno) — supabase/functions/nutriapp"]
+    FN["index.ts<br/>verify_jwt DESLIGADO<br/>repassa TODO cabeçalho do cliente"]
+  end
+
+  subgraph API["API Fastify — pacote api/src, carregado em tempo de execução"]
+    RL["limite de taxa<br/>src/security/limites.ts"]
+    AUTH["requireAuth / requireNutritionist / requirePatient<br/>src/routes/guards.ts"]
+    AUTZ["owned() + canAccessPatient()<br/>src/routes/patients.ts:103 · guards.ts:49"]
+    ROTAS["rotas"]
+  end
+
+  subgraph Dados["POSTGRES — papel nutriapp_api, BYPASSRLS"]
+    DB[("tabelas<br/>RLS ligado, ZERO políticas")]
+    CFG[("app_config<br/>jwt_secret · database_url · cors_origin")]
+  end
+
+  ST[("Storage privado<br/>bucket refeicoes")]
+  IA["api.anthropic.com"]
+
+  APK -->|HTTPS| FN
+  WEB -->|HTTPS + CORS| FN
+  FN -->|app.inject| RL --> AUTH --> AUTZ --> ROTAS
+  ROTAS --> DB
+  FN -.->|service_role| CFG
+  ROTAS -->|service_role| ST
+  ROTAS -->|foto do paciente| IA
+
+  classDef fronteira stroke-dasharray: 6 4,stroke-width:2px
+  class Cliente,Borda,API,Dados fronteira
+```
+
+**O que guarda cada fronteira, hoje:**
+
+| fronteira | o que a guarda | estado |
+| --- | --- | --- |
+| internet → borda | TLS do Supabase; `verify_jwt` **desligado** de propósito | ok, e documentado |
+| borda → API | nada: a borda repassa todo cabeçalho do cliente sem higienizar | **achado M3** |
+| anônimo → autenticado | `requireAuth`, JWT HS256 assinado com `app_config.jwt_secret` | ok |
+| paciente → nutricionista | `requirePatient` / `requireNutritionist` | ok, testado |
+| paciente A → paciente B | `currentPatient()` resolve a ficha pelo token; nenhuma rota `/me/*` aceita id de paciente do cliente | ok, testado — **exceto fotos (A2/B2)** |
+| nutricionista X → paciente de Y | `owned()` em toda rota `/patients/:id*` | ok, 16 rotas testadas uma a uma |
+| API → banco | papel `nutriapp_api` com `BYPASSRLS` | ver §3 |
+| API → IA | resposta do modelo tratada como entrada não confiável | parcial, ver §5 |
+
+---
+
+## 2. Matriz de autorização
+
+Papel × recurso × ação, como a API se comporta **hoje**. Verificada rota a
+rota em `api/test/security/matriz-autorizacao.test.ts` (99 testes).
+
+Legenda: **✅** permitido · **404** recusado sem confirmar que o recurso existe
+· **403** recusado por papel errado · **401** sem crachá · **—** não se aplica.
+
+### 2.1 Recursos do paciente
+
+| recurso / ação | paciente dono | outro paciente | nutricionista dono | outro nutricionista | sem login |
+| --- | --- | --- | --- | --- | --- |
+| `GET /me` ficha própria | ✅ sem `privateNotes` | — (resolve pelo token) | 403 | 403 | 401 |
+| `GET /me/today`, `/plan`, `/diary`, `/progress` | ✅ | — | 403 | 403 | 401 |
+| `POST /me/meals` criar refeição | ✅ se `diary_enabled` | — | 403 | 403 | 401 |
+| `PATCH` / `DELETE /me/meals/:id` | ✅ só a própria | **404** | 403 | 403 | 401 |
+| `POST /me/meals/:id/comments` | ✅ só na própria | **404** | 403 | 403 | 401 |
+| `POST /me/meal-check` (`dietMealId`) | ✅ só do próprio plano | **404** | 403 | 403 | 401 |
+| `POST /me/weight`, `/measurements` | ✅ se a chave permitir | — | 403 | 403 | 401 |
+| `GET` / `POST /me/messages` | ✅ se `messages_enabled` | — | 403 | 403 | 401 |
+| `POST /me/analyze-photo` (`imageBase64`) | ✅ cota diária | — | 403 | 403 | 401 |
+| `POST /me/analyze-photo` (`photoFile`) | ✅ | ⚠️ **✅ — achado A2** | 403 | 403 | 401 |
+| `GET /photos/:arquivo` **com** refeição salva | ✅ | **404** | ✅ | **404** | 401 |
+| `GET /photos/:arquivo` **sem** refeição salva | ✅ | ⚠️ **✅ — achado A2** | **404** | **404** | 401 |
+
+### 2.2 Recursos do nutricionista
+
+Nas 16 rotas `/patients/:id*`, sem exceção: **dono ✅ · outro profissional 404
+· paciente (qualquer um, inclusive o titular da ficha) 403 · sem login 401.**
+
+| recurso / ação | dono | outro nutricionista | paciente titular | outro paciente | sem login |
+| --- | --- | --- | --- | --- | --- |
+| `GET`/`PATCH`/`DELETE /patients/:id` | ✅ | 404 | 403 | 403 | 401 |
+| `GET`/`PATCH /patients/:id/settings` | ✅ | 404 | 403 | 403 | 401 |
+| `GET`/`PUT /patients/:id/plan` · `PUT …/routine` | ✅ | 404 | 403 | 403 | 401 |
+| `GET /patients/:id/adherence` · `/diary` · `/progress` · `/report` | ✅ | 404 | 403 | 403 | 401 |
+| `POST /patients/:id/energy` | ✅ | 404 | 403 | 403 | 401 |
+| `GET`/`POST /patients/:id/messages` | ✅ | 404 | 403 | 403 | 401 |
+| `POST /patients/:id/meals/:mealId/comments` | ✅ **e a refeição tem de ser daquele paciente** | 404 | 403 | 403 | 401 |
+| `GET /patients` · `/feed` | ✅ só os seus | ✅ só os seus | 403 | 403 | 401 |
+| `GET /invite-code` · `POST /invite-code/rotate` | ✅ | ✅ o seu | 403 | 403 | 401 |
+| `GET`/`PUT /quick-replies` · `GET /analysis-feedback` | ✅ | ✅ os seus | 403 | 403 | 401 |
+
+### 2.3 Regras transversais
+
+1. **Negar por padrão.** Um teste lê o roteador do Fastify e exige 401 de
+   **toda** rota registrada, menos quatro públicas de propósito (`GET /health`,
+   `POST /auth/login`, `/auth/register`, `/auth/register-patient`). Rota nova
+   sem `preHandler` reprova sozinha, sem ninguém lembrar de escrever o teste.
+2. **404, nunca 403, para recurso de outra pessoa.** Um 403 confirmaria a
+   existência (ativo **A6**). Decisão registrada em `api/docs/DECISOES.md` §8 —
+   e agora cobrada por teste em cada uma das 16 rotas.
+3. **O segundo id da URL também é verificado.** Em
+   `/patients/:id/meals/:mealId/comments` não basta a ficha ser sua: a
+   refeição tem de ser daquele paciente (`src/routes/patients.ts:468`). É o
+   lugar clássico onde se confere o pai e se esquece o filho.
+4. **As chaves por paciente valem no servidor.** Com `show_calories`
+   desligada, nenhum número de caloria sai da API — nem no diário, nem na
+   revisão da foto. Isso é autorização, não apresentação.
+5. **`privateNotes` nunca chega ao paciente**, nem na rota em que ele é o
+   titular do dado.
+
+---
+
+## 3. Veredito pedido: RLS ligado com zero políticas
+
+**A escolha é defensável, e eu a manteria.** Com uma ressalva que precisa ficar
+escrita.
+
+O desenho é: RLS ligado em todas as tabelas, nenhuma política, e a API
+conectando como `nutriapp_api`, que tem `BYPASSRLS`. Quem decide autorização é
+a API, em `guards.ts` e `owned()`.
+
+**Por que é defensável:**
+
+1. **O RLS aqui não está desligado — ele está em modo "nega tudo".** Tabela com
+   RLS ligado e zero políticas não devolve linha nenhuma para quem não o
+   ignora. A chave pública (`anon`) do Supabase passa pelo RLS. Então o pior
+   caso do vazamento mais provável — a chave pública, que por definição vai no
+   app e está nas mãos de qualquer um — é **zero linha lida**. Isso é uma
+   propriedade forte, e é a que de fato protege o paciente hoje.
+2. **A regra de autorização deste app não é expressável em RLS sem duplicação
+   perigosa.** As chaves por paciente (`show_calories`, `diary_enabled`) não
+   são "esta linha é sua": são "este campo não sai, e nem como nulo". Isso vive
+   na camada de apresentação, não numa política de linha. Manter as duas em
+   sintonia é o cenário em que a segunda diverge em silêncio — e uma política
+   SQL que diverge falha **aberta**.
+3. **A regra está num lugar só e é testada.** `canAccessPatient()` é uma função
+   só, e `owned()` é a única porta das rotas de profissional. Hoje são 40
+   testes do projeto mais 99 meus. Autorização concentrada e testada vale mais
+   que autorização espalhada em dois dialetos.
+
+**A ressalva, que é o preço real:** sem RLS, uma consulta que esqueça o filtro
+falha **aberta**, não fechada. Hoje isso não acontece porque nenhuma rota
+`/me/*` aceita id de paciente vindo do cliente, e toda rota `/patients/:id*`
+passa por `owned()`. Mas é uma propriedade mantida por disciplina, não por
+construção — e o achado **A2/B2** é exatamente esse modo de falha acontecendo:
+as fotos são o único recurso cuja dona não é resolvida pela função central, e é
+lá que o isolamento vaza.
+
+**O que peço, sem desfazer a decisão:**
+
+- Manter o desenho e manter `rls_enabled_no_policy` como aviso esperado.
+- Tratar as fotos como a exceção que precisa voltar para a regra: a dona do
+  arquivo tem de ser resolvida por uma função central, como a da ficha.
+- Revisar o veredito **se** algum dia a chave `service_role` passar a ser usada
+  pelo cliente, ou se uma segunda aplicação (relatório, exportação, BI) falar
+  com este banco. Aí o RLS deixa de ser redundância e vira a única rede.
+
+---
+
+## 4. Achados
+
+Gravidade por **exploração realista × impacto**. Nada aqui entrou sem o caminho
+provado da entrada até o ponto perigoso; o que é hipótese está marcado como
+tal, em §6.
+
+### Resumo
+
+| # | gravidade | achado | estado |
+| --- | --- | --- | --- |
+| **A1** | **ALTA** | Limite de taxa anulado por cabeçalho que o cliente escolhe | **corrigido nesta rodada** |
+| **A2** | **ALTA** | Foto de um paciente acessível e reanalisável por outro | aberto — funcional |
+| **B2** | **ALTA** | `photoFile` sequestra a dona do arquivo | aberto — funcional |
+| **M1** | média | Código do Profissional, PIN e senha provisória vêm de `Math.random()` | aberto — funcional |
+| **M2** | média | Login revela, **pelo tempo**, quem tem conta | aberto — funcional |
+| **M3** | média | `X-Forwarded-For` do cliente vira `request.ip` | aberto — funcional |
+| **M4** | média | Nenhuma sessão pode ser revogada; token vale 30 dias | aberto — funcional |
+| **M5** | média | Foto guardada crua: sem magic bytes, sem reencode, **com EXIF/GPS** | aberto — guardião R2 |
+| **M6** | média | Sem log de auditoria de acesso do profissional (LGPD) | aberto — guardião R2 |
+| **B1** | baixa | Senha mínima de 6 caracteres, sem lista de vazadas | aberto |
+| **B3** | baixa | Cliente sobrescreve o `x-correlacao` da borda | aberto |
+| **B4** | baixa | `assertProductionConfig()` não roda no caminho que é produção | aberto |
+| **I1** | info | `/health` descreve a implantação sem autenticação | aceito, ver §7 |
+
+---
+
+### [ALTA] A1 — O limite de taxa é anulado por um cabeçalho que o atacante escolhe
+
+```
+Local:      api/src/app.ts:66-69 (antes da correção)
+Classe:     OWASP A07:2021 Identification and Authentication Failures / CWE-307
+Confiança:  Confirmado — medido
+Estado:     CORRIGIDO nesta rodada (ver §8)
+```
+
+**Evidência.** O balde de contagem saía do cabeçalho `Authorization`, que quem
+chama escreve:
+
+```ts
+keyGenerator: (request) => {
+  const header = request.headers.authorization;
+  return header ? `tok:${header.slice(-24)}` : `ip:${request.ip}`;
+},
+```
+
+Nada ali era verificado — nem assinatura, nem formato. Medido em
+`test/security/limites.test.ts`, lendo `x-ratelimit-remaining`:
+
+```
+mesmo cabeçalho    -> 99999, 99998, 99997   (o contador anda)
+cabeçalho variado  -> 99999, 99999, 99999   (balde novo a cada vez)
+```
+
+**Caminho de exploração.**
+
+1. Atacante manda `POST /auth/login` com
+   `Authorization: Bearer lixo-<contador>`, incrementando o contador a cada
+   requisição.
+2. Cada valor abre um balde novo. O teto de 300/minuto nunca é alcançado.
+3. A rota de login não tem bloqueio por conta, atraso progressivo nem limite
+   próprio, e a senha mínima é de 6 caracteres (**B1**).
+4. O mesmo serve para `POST /auth/register-patient`, cujo **PIN tem 4 dígitos
+   — 10.000 combinações**, com o Código do Profissional já conhecido (ele é
+   feito para ser divulgado).
+
+**Impacto.** Força bruta sem teto contra a conta da nutricionista real e contra
+o PIN de inscrição; e cadastro em massa de contas em qualquer profissional.
+
+**Correção aplicada.** A chave por usuário passa a valer **só quando o token é
+verdadeiro** — conferido com o mesmo segredo das rotas. Token inválido ou
+ausente cai no balde de IP, que o atacante não escolhe. Em
+`api/src/security/limites.ts`, chamada de `app.ts:70`.
+
+**Risco residual.** Continua sem limite próprio em `/auth/login` e sem bloqueio
+por conta: um atacante com **um** IP ainda tenta 300 senhas por minuto. E o
+balde de IP é falsificável enquanto **M3** existir. A1 fecha o desvio trivial,
+não entrega força-bruta resolvida. Ver §8, pedido ao funcional.
+
+---
+
+### [ALTA] A2 — A foto de um paciente é legível e reanalisável por outro
+
+```
+Local:      api/src/routes/photos.ts:28-31   (leitura do arquivo)
+            api/src/routes/me.ts:461         (reanálise pelo nome do arquivo)
+Classe:     OWASP A01:2021 Broken Access Control / CWE-639
+Confiança:  Confirmado — exercitado em test/security/fotos.test.ts
+Pré-condição: o atacante precisa saber o nome do arquivo (UUID v4)
+```
+
+**Evidência.** Em `photos.ts`, quando ainda não existe `meal_logs` apontando
+para o arquivo, a rota só exige que quem pede seja **um** paciente — não
+pergunta **qual**:
+
+```ts
+} else if (request.auth.role !== 'patient') {
+  // Foto recém-enviada, ainda sem refeição salva: só um paciente a vê.
+  throw notFound('Foto não encontrada.');
+}
+```
+
+Em `me.ts:461`, `POST /me/analyze-photo` com apenas `photoFile` relê a imagem
+guardada e a manda para o modelo, **sem conferir de quem ela é**:
+
+```ts
+const stored = await readPhotoAsBase64(app.photos, body.photoFile!);
+```
+
+**Caminho de exploração.**
+
+1. Paciente A envia a foto; a API devolve `photoFile: "05a1acad-….png"`.
+2. Antes de A salvar a refeição, o paciente B chama
+   `GET /photos/05a1acad-….png` → **200, a imagem**.
+3. Ou chama `POST /me/analyze-photo {"photoFile":"05a1acad-….png"}` → **200,
+   com os itens e os gramas do prato de A**.
+
+Medido: `B GET /photos (sem meal_log) -> 200`, `B reanalisa a foto de A -> 200`.
+
+**Impacto.** Paciente lê a foto da refeição de outro paciente, de outro
+consultório, e recebe a descrição do que a pessoa comeu.
+
+**Por que ALTA apesar da pré-condição.** O UUID é um obstáculo real, e por isso
+isto não é CRÍTICA. Mas **UUID não é controle de acesso**: o nome do arquivo é
+devolvido ao cliente, guardado em `meal_logs.photo_file`, aparece em captura de
+tela e em relato de defeito, e é listável por qualquer coisa com acesso ao
+bucket. A autorização simplesmente não existe nestes dois pontos — o que
+protege a foto hoje é um segredo que circula.
+
+**Correção recomendada.** Resolver a dona do arquivo numa função central, como
+`owned()` faz com a ficha, e negar quando não houver dona conhecida:
+
+```ts
+// src/routes/photos.ts — a foto sem refeição salva pertence a QUEM a enviou.
+// Hoje não há como saber: nada registra o autor do upload. Por isso a
+// correção tem duas partes.
+// 1. Gravar o autor no momento do upload (coluna `uploaded_by_patient_id`
+//    numa tabela de fotos pendentes, ou já criar o `meal_logs` como rascunho).
+// 2. Aqui, exigir dona conhecida — sem dona, 404 para todo mundo:
+const dona = await donaDaFoto(app.db, params.file);
+if (!dona || !canAccessPatient(request, dona)) throw notFound('Foto não encontrada.');
+```
+
+E em `me.ts:461`, antes de reler: conferir que o arquivo é do paciente logado.
+
+**Risco residual.** Fotos já enviadas antes da correção continuam sem autor
+registrado; para elas, a regra "sem dona conhecida, 404" nega o acesso
+legítimo do próprio dono até a refeição ser salva. É o lado certo para errar.
+
+---
+
+### [ALTA] B2 — `photoFile` no corpo sequestra a dona do arquivo
+
+```
+Local:      api/src/routes/me.ts:275, 308   (POST /me/meals)
+            api/src/routes/me.ts:506, 523   (POST /me/meals/from-analysis)
+            api/src/routes/photos.ts:21     (SELECT … LIMIT 1, sem ORDER BY)
+Classe:     OWASP A01:2021 Broken Access Control / CWE-639 + CWE-20
+Confiança:  Confirmado — exercitado em test/security/fotos.test.ts
+```
+
+**Evidência.** O campo é texto livre. Não passa por `isValidPhotoName`, não
+confere dona, e vai direto para `meal_logs.photo_file`:
+
+```ts
+photoFile: z.string().max(80).nullable().optional(),   // :275
+...
+photoFile: body.photoFile ?? null,                     // :308
+```
+
+E a autorização da leitura descobre a dona assim (`photos.ts:21`):
+
+```sql
+SELECT patient_id FROM meal_logs WHERE photo_file = @file LIMIT 1
+```
+
+`LIMIT 1` **sem `ORDER BY`**: com duas linhas apontando para o mesmo arquivo,
+qual delas decide a autorização não é definido pelo Postgres.
+
+**Caminho de exploração (determinístico, provado).**
+
+1. Paciente A envia a foto e **não salva** a refeição — abandona a revisão, que
+   é um caminho normal do app.
+2. Paciente B chama
+   `POST /me/meals {"title":"x","photoFile":"<arquivo de A>"}` → **201**.
+3. Agora a linha de B é a **única** que a consulta encontra. B lê a foto de A,
+   e **o nutricionista de B também** — um profissional sem nenhuma relação
+   clínica com A.
+
+Medido: `B registra refeição com a foto de A -> 201`,
+`B GET /photos -> 200`, `nutri do B GET /photos -> 200`,
+`nutri do A GET /photos -> 404`, `o proprio A GET /photos -> 404`.
+
+**Caminho não determinístico (registrado, não afirmado).** Quando A salvou
+antes, hoje a linha mais antiga ganha e A continua dono. Isso **não é promessa
+do Postgres**: muda com plano, `VACUUM` ou atualização de linha. O teste
+`a foto nunca fica legível para o dono E para o intruso ao mesmo tempo` cobra a
+invariante sem apostar em qual lado vence.
+
+**Impacto.** Vazamento de foto de saúde para um terceiro fora da relação
+clínica, **e** perda de acesso do titular à própria imagem — confidencialidade
+e disponibilidade na mesma falha.
+
+**Correção recomendada.**
+
+```ts
+// 1. Validar o formato (vale para os três pontos: :275, :429, :506)
+photoFile: z.string().max(80).refine(isValidPhotoName, 'Arquivo inválido.')
+  .nullable().optional(),
+
+// 2. Exigir que o arquivo seja de quem está gravando, antes de criar o log.
+// 3. UNIQUE em meal_logs.photo_file, para o sequestro falhar no banco
+//    mesmo se alguém esquecer a checagem acima — a defesa que não depende
+//    de a rota estar certa.
+```
+
+**Risco residual.** O `UNIQUE` precisa de migração e de decidir o que fazer com
+duplicatas já existentes em produção. Conferir antes com um `SELECT
+photo_file, count(*) … HAVING count(*) > 1`.
+
+---
+
+### [MÉDIA] M1 — Código do Profissional, PIN e senha provisória vêm de `Math.random()`
+
+```
+Local:      api/src/lib/password.ts:27      (senha provisória do paciente)
+            api/src/data/patients.ts:205    (Código do Profissional e PIN)
+Classe:     CWE-338 Use of Cryptographically Weak PRNG
+Confiança:  Confirmado para o PIN (força bruta). Provável para a predição.
+```
+
+**Evidência.** Os três segredos saem do mesmo gerador não criptográfico:
+
+```ts
+out += alphabet[Math.floor(Math.random() * alphabet.length)];
+```
+
+**Caminho de exploração — a parte confirmada.** O PIN tem 4 dígitos: 10.000
+combinações. O Código do Profissional é feito para ser divulgado. Com **A1**
+antes da correção, isso era esgotável em minutos; mesmo depois, 300
+tentativas/minuto por IP esgotam 10.000 em pouco mais de meia hora, e nada
+bloqueia o código após N erros. Resultado: inscrição como paciente de um
+profissional qualquer.
+
+**A parte provável, declarada como tal.** `Math.random()` do V8 é um
+xorshift128+ cujo estado interno é recuperável a partir de saídas observadas. A
+função de borda serve vários inquilinos no mesmo isolate, e quem registra
+contas **vê** as saídas (o próprio código e PIN; a nutricionista vê cada senha
+provisória que gera). Em princípio isso permite prever segredos emitidos para
+outras pessoas. **Não construí esse exploit** — cada saída é reduzida a
+`Math.floor(r*31)`, o que descarta a maior parte dos bits e exige muitas
+amostras e um solver. Registro como *provável*, não como provado.
+
+**Impacto.** Inscrição indevida (confirmado). Possível previsão da senha
+provisória de pacientes de outros profissionais (não provado).
+
+**Correção recomendada.** Troca direta, sem dependência nova:
+
+```ts
+import { randomInt } from 'node:crypto';
+// ...
+out += alphabet[randomInt(alphabet.length)];
+```
+
+E, à parte: PIN de 6 dígitos, e bloqueio do código após N tentativas erradas.
+
+---
+
+### [MÉDIA] M2 — O login revela, pelo tempo de resposta, quem tem conta
+
+```
+Local:      api/src/routes/auth.ts:143
+Classe:     CWE-208 Observable Timing Discrepancy / CWE-204
+Confiança:  Confirmado — medido em test/security/sessao.test.ts
+```
+
+**Evidência.** A mensagem é a mesma; o tempo não:
+
+```ts
+const ok = user ? await verifyPassword(body.password, user.password_hash) : false;
+```
+
+E-mail inexistente → bcrypt **nem roda**, resposta imediata. E-mail existente →
+bcrypt roda inteiro antes da recusa. Medido com custo 4 (teste): mediana
+**2,23 ms** contra **0,79 ms**, razão **2,8×**. Em produção o custo é 10
+(`password.ts:7`): ~100 ms contra ~1 ms, **~100×** — mensurável pela internet
+sem ambiguidade.
+
+**Impacto.** Entrega exatamente a informação que o comentário de `auth.ts:136`
+diz não entregar, e que o ativo **A6** classifica como dado de saúde: *esta
+pessoa tem conta neste app de nutrição*. Com a lista de e-mails de uma clínica,
+confirma-se quem é paciente.
+
+**Correção recomendada.** Gastar o mesmo tempo nos dois caminhos:
+
+```ts
+// Hash de referência, calculado uma vez na subida do processo.
+const HASH_FANTASMA = await hashPassword(randomBytes(32).toString('hex'));
+// ...
+const ok = await verifyPassword(body.password, user?.password_hash ?? HASH_FANTASMA);
+if (!user || !ok) throw unauthorized('E-mail ou senha incorretos.');
+```
+
+**Risco residual.** Cadastro (`/auth/register`) e troca de e-mail
+(`PATCH /auth/profile`) continuam enumerando por **resposta**, não por tempo:
+devolvem 409 "Já existe uma conta com este e-mail". É enumeração mais barata
+que a de tempo, e fica em aberto — a correção aqui (confirmar por e-mail em vez
+de responder 409) é mudança de produto, não de segurança apenas.
+
+---
+
+### [MÉDIA] M3 — O `X-Forwarded-For` do cliente vira `request.ip`
+
+```
+Local:      api/src/app.ts:34                              (trustProxy)
+            api/supabase/functions/nutriapp/index.ts:163-168 (repasse dos cabeçalhos)
+Classe:     CWE-290 Authentication Bypass by Spoofing
+Confiança:  Confirmado por leitura do caminho. Não exercitável em teste
+            (trustProxy é falso sob NODE_ENV=test).
+```
+
+**Evidência.** A borda copia **todo** cabeçalho do cliente para dentro da
+requisição interna, tirando só `content-length` e `transfer-encoding`:
+
+```ts
+for (const [nome, valor] of req.headers) {
+  if (nome === 'content-length' || nome === 'transfer-encoding') continue;
+  cabecalhos[nome] = valor;
+}
+```
+
+E a API, em produção, confia no proxy:
+
+```ts
+trustProxy: config.isProduction,
+```
+
+**Caminho.** Cliente manda `X-Forwarded-For: 1.2.3.4` → a borda repassa →
+`trustProxy` faz o Fastify adotar esse valor como `request.ip` → o balde de IP
+de `src/security/limites.ts` passa a ser escolhido pelo atacante.
+
+**Impacto.** Desfaz boa parte da correção **A1**: com IP forjável, o atacante
+volta a ter cota nova a cada requisição. E qualquer bloqueio por IP que venha a
+ser construído nasce inútil.
+
+**Correção recomendada.** A borda é o único proxy, e ela sabe o endereço real.
+Higienizar na borda — descartar o `x-forwarded-for` do cliente e reescrevê-lo
+com o endereço observado:
+
+```ts
+// supabase/functions/nutriapp/index.ts, depois do laço de cópia
+delete cabecalhos['x-forwarded-for'];
+const real = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-real-ip');
+if (real) cabecalhos['x-forwarded-for'] = real;
+```
+
+Confirmar antes **qual** cabeçalho a infraestrutura do Supabase preenche com o
+endereço verdadeiro: se nenhum for confiável, o certo é `trustProxy: false` e
+contar tudo num balde só, que é pior para o consultório e melhor para a defesa.
+
+---
+
+### [MÉDIA] M4 — Nenhuma sessão pode ser revogada, e o token vale 30 dias
+
+```
+Local:      api/src/config.ts:84       (expiresIn padrão: 30d)
+            api/src/routes/guards.ts:15 (requireAuth só confere a assinatura)
+            api/src/routes/auth.ts:187  (change-password não invalida nada)
+Classe:     OWASP A07:2021 / CWE-613 Insufficient Session Expiration
+Confiança:  Confirmado — exercitado em test/security/sessao.test.ts
+```
+
+**Evidência.** Não existe logout no servidor, nem `jti`, nem lista de
+revogação, nem token de renovação com rotação. `requireAuth` chama
+`request.jwtVerify()` e pronto. Medido:
+
+```
+troca de senha              -> 200
+token ANTIGO depois da troca -> 200   ← continua valendo
+```
+
+**Caminho.** Alguém com acesso de minutos ao aparelho destravado da vítima (ou
+ao `localStorage` do app web num navegador compartilhado) copia o token. A
+vítima percebe e faz a única coisa que toda pessoa faz nessa hora: **troca a
+senha**. Não adianta — a sessão copiada segue lendo diário, fotos, peso e
+mensagens por até 30 dias.
+
+**Impacto.** A vítima não tem nenhum gesto disponível para cortar o acesso. Num
+app de saúde com histórico de violência doméstica como cenário realista
+(ex-parceiro, ativo **A6**), isso é grave e não tem contorno pelo usuário.
+
+**Correção recomendada.** O mínimo que resolve o caso real, sem reescrever a
+autenticação:
+
+```ts
+// 1. Coluna users.sessions_valid_from (timestamp).
+// 2. O token passa a carregar `iat` (o @fastify/jwt já põe).
+// 3. requireAuth rejeita token emitido antes do corte:
+if (usuario.sessions_valid_from && cracha.iat * 1000 < usuario.sessions_valid_from) {
+  throw unauthorized();
+}
+// 4. change-password e um novo POST /auth/logout-everywhere empurram o corte
+//    para agora.
+```
+
+Custa uma leitura de usuário por requisição autenticada — que `requireAuth`
+hoje não faz, mas várias rotas já fazem logo depois.
+
+**Risco residual.** Reduzir `JWT_EXPIRES_IN` de 30d sem token de renovação faz
+o paciente relogar toda semana; é troca de usabilidade que o dono do produto
+decide, não eu. A revogação acima resolve o caso real sem essa troca.
+
+---
+
+### [MÉDIA] M5 — A foto é guardada crua: sem magic bytes, sem reencode, com EXIF
+
+```
+Local:      api/src/lib/photos.ts:163-192 (photoValidationError, savePhoto)
+Classe:     CWE-646 (confia no tipo declarado) + exposição de geolocalização
+Confiança:  Confirmado por leitura — nenhuma das três defesas existe no arquivo
+```
+
+**Evidência.** `photoValidationError` confere o `mediaType` **que o cliente
+declarou** e o tamanho. Mais nada:
+
+```ts
+if (!isAcceptedMediaType(mediaType)) return 'Formato de imagem não aceito. …';
+if (buffer.byteLength === 0) return 'A imagem chegou vazia. …';
+if (buffer.byteLength > config.analysis.maxImageBytes) return 'A imagem está muito grande. …';
+return null;
+```
+
+`savePhoto` grava o buffer como veio. Não há verificação de assinatura, nem
+limite de dimensão, nem reencode, nem remoção de EXIF — `grep -n "magic\|sharp\|exif"`
+no arquivo não retorna nada.
+
+**Caminho e impacto.**
+
+1. **EXIF/GPS (o que importa).** Foto de celular carrega a coordenada de onde
+   foi tirada. A refeição é tirada em casa. A coordenada da casa do paciente é
+   guardada e devolvida para quem baixa a imagem — a nutricionista hoje, e um
+   terceiro no cenário **B2**. Isso contraria a minimização de dados da LGPD:
+   coletamos e guardamos a localização residencial de pacientes sem finalidade
+   nenhuma.
+2. **Tipo declarado.** Bytes arbitrários passam se o `mediaType` disser
+   `image/png`, e voltam com `Content-Type: image/png`. O risco de execução no
+   navegador é baixo — o helmet põe `nosniff` e o tipo é coerente com a
+   extensão —, então **não** reporto XSS. É armazenamento de conteúdo não
+   verificado, não execução.
+3. **Sem limite de dimensão.** 6 MB de PNG podem ser uma imagem de dezenas de
+   milhares de pixels de lado; quem for reencodar depois paga a conta.
+
+**Correção recomendada.** É trabalho meu, na Rodada 2 (`src/security/`):
+conferir os magic bytes, reencodar e descartar todo metadado. O reencode
+resolve os três de uma vez — o que sai do encoder é imagem válida, sem EXIF e
+com dimensão limitada.
+
+**Risco residual.** Reencodar custa CPU numa função de borda e exige escolher a
+biblioteca com cuidado (a maioria dos decodificadores de imagem é superfície de
+ataque). Fotos **já guardadas** continuam com EXIF: precisa de uma passada de
+limpeza, que é alteração de dado em produção e **depende de autorização do dono
+do projeto**.
+
+---
+
+### [MÉDIA] M6 — Sem log de auditoria do acesso do profissional ao dado do paciente
+
+```
+Local:      api/src/db/migrations.ts — não há tabela de auditoria
+            (19 tabelas; nenhuma registra leitura)
+Classe:     STRIDE Repudiation / LGPD art. 37 e 46
+Confiança:  Confirmado por ausência — grep por audit/auditoria/access_log em
+            src/ não retorna nada funcional
+```
+
+**Evidência e impacto.** `GET /patients/:id/report` devolve o histórico clínico
+inteiro de uma pessoa, e **nada registra que foi lido**. Não há como responder,
+depois de um incidente, quem leu a ficha de quem e quando. Para dado sensível
+de saúde a LGPD espera esse rastro, e sem ele o titular não consegue exercer o
+direito de saber com quem seu dado foi compartilhado.
+
+Vale o mesmo para a nutricionista: hoje ela não tem como **provar** que não
+acessou algo. Auditoria protege os dois lados.
+
+**Correção recomendada.** Tabela append-only (`quem`, `qual paciente`, `qual
+recurso`, `quando`), escrita dentro de `owned()` — o único caminho das rotas de
+profissional, o que torna impossível uma rota "esquecer" de auditar. É trabalho
+meu, Rodada 2. Sem dado pessoal no registro: ids, não nomes.
+
+---
+
+### [BAIXA] B1 — Senha mínima de 6 caracteres, sem checagem de vazamento
+
+`api/src/routes/auth.ts:38`. `123456` é aceito — exercitado em
+`test/security/sessao.test.ts`. Isoladamente é baixa; o que a tornava perigosa
+era **A1**, já corrigido. Recomendo mínimo de 10, bloqueio das mais comuns, e
+nenhuma regra de "um maiúsculo e um símbolo" (atrapalha mais que ajuda).
+
+### [BAIXA] B3 — O cliente sobrescreve o `x-correlacao` da borda
+
+`api/supabase/functions/nutriapp/index.ts:161-167`. A borda gera um UUID de
+correlação e **depois** copia os cabeçalhos do cliente por cima — um cliente que
+mande o seu próprio `x-correlacao` faz a função procurar um corpo que o
+`onSend` nunca gravou, e a resposta sai **vazia**. Só prejudica quem faz, e ler
+o corpo de outra requisição exigiria adivinhar um UUID novo a cada chamada.
+Correção: mover a linha do `correlacao` para **depois** do laço de cópia.
+
+### [BAIXA] B4 — `assertProductionConfig()` não roda no caminho que é produção
+
+`src/server.ts:4` e `api/index.ts:27` a chamam; a função de borda —
+**a que está no ar** — chama `buildApp()` direto
+(`supabase/functions/nutriapp/index.ts:110`). Na prática está coberto, porque a
+borda define `NODE_ENV: 'production'` e `JWT_SECRET` vindo de `app_config`, e
+lança se o segredo faltar (`index.ts:67`). Mas a checagem oficial não está no
+caminho oficial, e o padrão `'dev-secret-nao-use-em-producao'` (`config.ts:83`)
+continua alcançável por qualquer outra forma de subir a API. Correção: chamar
+`assertProductionConfig()` logo antes de `buildApp()` na borda.
+
+---
+
+## 5. IA: a foto é entrada não confiável
+
+Revisado, **não** é achado — registro do que já protege e do que falta.
+
+**O que já está certo.** A instrução vai em `system`, separada da imagem
+(`src/analysis/vision.ts:136`). A saída do modelo é validada contra esquema e
+os gramas são limitados a 3.000 (`vision.ts:211`). O modelo **não dá calorias**:
+ele diz o alimento e os gramas, e o servidor calcula pela tabela oficial —
+então uma instrução escondida na foto não consegue inventar um número
+calórico, só no máximo um nome de alimento. Há cota diária por paciente
+(`ANALYSIS_DAILY_LIMIT`, padrão 30). Nenhum dado de outro paciente entra no
+prompt: o contexto extra é só o texto que o próprio paciente escreveu. A
+imagem não vai para o log — `imageFingerprint` grava um hash curto.
+
+**O que falta, para a Rodada 3.** Teto de gasto agregado (hoje a cota é por
+pessoa; 50 pacientes × 30 análises é um custo que ninguém limita); e um teste
+que mande uma foto **com texto de instrução dentro dela** e confirme que a
+saída continua obedecendo ao esquema. Enquanto não existir esse teste, a
+resistência a injeção por imagem é expectativa, não fato verificado.
+
+---
+
+## 6. Hipóteses que NÃO viraram achado
+
+Registradas para ninguém refazer o caminho — e porque "verifiquei e está
+limpo" é resultado.
+
+| hipótese | o que encontrei | veredito |
+| --- | --- | --- |
+| Injeção de SQL | Toda consulta usa parâmetro; a camada traduz `@nome` → `$n` sem concatenar (`DECISOES.md` §9). Li as consultas montadas dinamicamente em `data/`. | limpo |
+| Travessia de caminho no nome da foto | Barrada duas vezes: `isValidPhotoName` e `path.resolve` conferindo o prefixo (`lib/photos.ts:103-108`). Testado com 4 variantes. | limpo |
+| IDOR nas rotas de ficha | 16 rotas, 5 papéis cada, todas corretas. | limpo |
+| *Mass assignment* na ficha | `fichaSchema` é allowlist explícita; `nutritionist_id` e `user_id` não são campos aceitos. | limpo |
+| Hash de senha vazando na resposta | Testado em 5 rotas + respostas de erro. | limpo |
+| `privateNotes` chegando ao paciente | Testado em todas as rotas que ele alcança. | limpo |
+| Pilha/SQL em resposta de erro | `app.ts:108-145` traduz tudo; testado em 4 rotas. | limpo |
+| Segredo no código ou no histórico git | Ver §9. Nada real. | limpo |
+| Segredo no bundle do app | Só `EXPO_PUBLIC_API_URL`, que é público por desenho. | limpo |
+| CORS aberto | `Access-Control-Allow-Origin` recebe a origem única de `app_config.cors_origin`, nunca `*`, e só quando configurada. `Vary: Origin` presente. | limpo |
+| Roubo de token push (`ON CONFLICT (token) DO UPDATE SET user_id`) em `me.ts:686-690` | Permite reassociar um token de push a outra conta, mas exige **conhecer** o token do aparelho da vítima, que a API nunca devolve. Sem caminho da entrada ao alvo. | hipótese, não achado |
+
+---
+
+## 7. Riscos aceitos, declarados
+
+Decisões conscientes, para não virarem descuido retroativo.
+
+1. **RLS sem políticas, autorização na API.** Mantido. Fundamentação e a
+   ressalva completas em §3.
+2. **`GET /health` responde sem autenticação** (`app.ts:161`) e conta o
+   ambiente, se o banco respondeu, se a IA está ligada e onde ficam as fotos.
+   É o que torna o diagnóstico de implantação possível, e não revela dado de
+   paciente nem versão de biblioteca. Aceito. Se um dia expuser contagem ou
+   versão, deixa de ser aceitável.
+3. **Senha com bcrypt custo 10, e não Argon2id.** O arquivo do agente pede
+   Argon2id "ou bcrypt com custo adequado, registrando o motivo". O motivo: a
+   API roda num runtime Deno de borda, onde cada dependência nativa a mais é
+   risco de implantação, e `bcryptjs` já está no pacote e funcionando em
+   produção. Custo 10 é adequado. **Revisar** se o runtime mudar.
+4. **O APK é assinado com a chave de depuração do modelo do Expo**
+   (`DECISOES.md` §20). Para instalação manual serve; significa que qualquer
+   pessoa consegue assinar um APK que o Android aceita como atualização deste.
+   Aceito enquanto a distribuição for manual e fechada. **Bloqueia publicação
+   na Play Store** — ver §10.
+5. **Não há confirmação de e-mail.** Cadastro de nutricionista aceita qualquer
+   e-mail. Aceito no teste fechado; é o que também mantém a enumeração por 409
+   em aberto (**M2**, risco residual).
+
+---
+
+## 8. Correção aplicada nesta rodada, e os pedidos
+
+Nesta Rodada 1 a orientação é **reportar, não corrigir** — três agentes editam
+em paralelo. Abri **uma** exceção, prevista no meu arquivo: vulnerabilidade
+alta explorável remotamente.
+
+**Corrigido:** **A1**. Lógica nova em `api/src/security/limites.ts` (arquivo
+meu); em `api/src/app.ts` a alteração é de **uma linha** de configuração
+(`keyGenerator: chaveDeLimite`) mais o `import`, justamente para não disputar o
+arquivo com ninguém. Registrado no BOARD §5. Provado por 6 testes.
+
+**Pedidos ao engenheiro funcional** (em ordem de urgência): A2, B2, M1, M2, M3,
+M4, B1, B3, B4. Cada um com arquivo, linha e patch sugerido acima.
+
+**Meu, para a Rodada 2:** M5 (validação e reencode de imagem, em
+`src/security/`) e M6 (auditoria dentro de `owned()`).
+
+---
+
+## 9. Varredura de segredos
+
+Feita no diretório de trabalho e no **histórico completo** do git.
+
+| o que procurei | resultado |
+| --- | --- |
+| `AKIA`, `ghp_`, `github_pat_`, `glpat-`, `xoxb-`, `SG.`, chaves privadas PEM | 0 ocorrências em todo o histórico |
+| `sk-ant-` | 1 ocorrência: `ANTHROPIC_API_KEY=sk-ant-...` — **marcador de documentação**, não chave |
+| `service_role` | 2 ocorrências, ambas texto explicando onde a chave **não** deve ficar |
+| `postgresql://` | 4 ocorrências, todas com senha de exemplo (`SUA_SENHA`, `[YOUR-DATABASE-PASSWORD]`, `SENHA`) |
+| `eyJ` (JWT) | 1: o token de assinatura falsa usado num teste de `autorizacao.test.ts` |
+| Arquivos sensíveis rastreados | só `api/.env.example`, sem valor real |
+| `.env` já esteve no índice? | **nunca** (`git log --all --diff-filter=A`) |
+| `git stash list` | vazio |
+| Segredo no app cliente | só `EXPO_PUBLIC_API_URL`, público por desenho |
+
+**Nada a rotacionar.** O desenho de `app_config` com `gen_random_bytes` é a
+razão: os segredos nasceram dentro do Postgres e nunca passaram por um arquivo,
+por uma variável de ambiente digitada ou por uma conversa. É a melhor
+propriedade de segurança deste projeto, e vale mantê-la.
+
+**O que falta:** não há varredor de segredos no commit nem na CI. Com segredos
+nascendo no banco o risco é baixo, mas uma chave da Anthropic ainda vai chegar
+por outro caminho um dia. Recomendo `gitleaks` no `npm run check` — pedido ao
+funcional, prioridade baixa.
+
+---
+
+## 10. O que bloqueia, e o que não bloqueia
+
+Para o dono do projeto decidir. O sistema **já está no ar**, então "bloqueia" aqui
+quer dizer *corrigir antes de convidar mais gente*.
+
+**Bloqueia ampliar o uso (corrigir primeiro):**
+
+- **A2 + B2** — foto de paciente acessível a outro paciente e a um profissional
+  de fora. É exatamente o critério que este app não pode violar. Hoje o
+  consultório tem poucos pacientes, o que **limita** o risco; cada paciente novo
+  o aumenta.
+- **M4** — sem revogação, quem tiver a sessão comprometida não tem o que fazer.
+
+**Bloqueia a Play Store:** a chave de assinatura de depuração (§7.4).
+
+**Dá para resolver na próxima rodada:** M1, M2, M3, M5, M6, B1, B3, B4.
+
+**Não bloqueia nada:** os itens de §7.
+
+---
+
+## 11. Cobertura — o que eu verifiquei, e o que não
+
+**Verifiquei lendo o código, linha a linha:** `src/app.ts`, `src/config.ts`,
+`src/routes/*` (todos), `src/lib/photos.ts`, `src/lib/password.ts`,
+`src/lib/errors.ts`, `src/data/patients.ts`, `src/analysis/vision.ts`,
+`supabase/functions/nutriapp/index.ts`, `src/db/migrations.ts` (lista de
+tabelas), `.gitignore`, `api/.env.example`.
+
+**Verifiquei rodando:** 127 testes em `api/test/security/` (120 passando, 7
+`it.fails` que documentam achado aberto). Mais a suíte inteira:
+`npx vitest run` → **244 testes, 237 passando, 7 `it.fails`, 0 falha**.
+
+**Sobre os 7 `it.fails`.** São a prova executável dos achados A2, B2, M4 e B1.
+A asserção já está escrita na forma **correta** (o comportamento seguro). Hoje
+falha, e o `it.fails` registra isso sem deixar a suíte vermelha para os outros
+agentes. Quando alguém corrigir a rota, o `it.fails` começa a **falhar** — é o
+alarme de que chegou a hora de trocá-lo por `it`.
+
+**NÃO verifiquei, e alguém precisa:**
+
+- **Nada foi testado contra produção.** Todo teste rodou local, contra PGlite.
+  Não mandei uma requisição sequer para `hnehlfnthprertlyqrek.supabase.co`, nem
+  toquei no banco com a conta real. O ataque local está previsto para a
+  Rodada 3 e precisa do aval do dono.
+- **M3 não é exercitável em teste** (`trustProxy` é falso sob `NODE_ENV=test`).
+  Está traçado por leitura, e **a correção depende de descobrir qual cabeçalho
+  a infraestrutura do Supabase preenche com o endereço real** — isso só se
+  confirma medindo em produção.
+- **O app cliente** (`app/`): só varri segredos. Guarda de token em
+  `expo-secure-store`, HTTPS obrigatório, biometria e conteúdo de notificação
+  (§8 do meu arquivo de agente) ficam para a Rodada 2.
+- **`npm audit`** e revisão de dependências: não rodei nesta rodada.
+  `DECISOES.md` §13 afirma 0 vulnerabilidades à época; precisa de reconferência.
+- **A predição de `Math.random()`** (M1): declarada como *provável*, não
+  provada. Construir o solver é trabalho de Rodada 3.
+- **Injeção de prompt por imagem** (§5): sem teste. Expectativa, não fato.
+
+**Plugins de segurança usados nesta rodada:** `security-review-method` (a
+disciplina de evidência que governa este arquivo), `threat-model` (§1 e §3),
+`authz` (§2 e os testes de matriz), `secrets` (§9). Deixei para a Rodada 3:
+`redteam` (ataque local, precisa de aval), `llm` (a lacuna de §5), `deps`
+(`npm audit`), `ship-check` — o §10 é uma versão preliminar dele, feita à mão.
+
+---
+
+→ **Próximo passo recomendado:** o engenheiro funcional corrige **A2** e **B2**
+(as asserções certas já estão escritas em `api/test/security/fotos.test.ts`:
+basta trocar `it.fails` por `it` e ficar verde), depois **M4**. Eu retomo na
+Rodada 2 com M5, M6 e o app cliente.

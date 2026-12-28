@@ -1,0 +1,147 @@
+import { useColorScheme } from 'react-native';
+import { marca } from './marca';
+
+/**
+ * Cor, em três camadas (padrão W3C de design tokens):
+ *
+ *   referência → `paleta`, valores crus, sem papel
+ *   semântica  → `claro` / `escuro`, um papel por chave
+ *   componente → dentro de cada componente de `ui/`
+ *
+ * Nenhum componente escreve valor cru; nenhuma tela escreve cor nenhuma.
+ * Todos os números de contraste citados aqui estão medidos em `docs/DESIGN.md`.
+ */
+
+const paleta = {
+  // Verdes da marca
+  verde600: marca.corPrincipal,
+  verde400: marca.corPrincipalEscuro,
+  verde050: '#E8F3EC',
+  verde950: '#17291F',
+
+  // Quente
+  terra600: marca.corAcento,
+  terra400: marca.corAcentoEscuro,
+  terra050: '#FBF0E4',
+  terra950: '#2B1E12',
+
+  // Neutros claros
+  neve: '#FFFFFF',
+  bruma: '#F4F7F5',
+  brumaVerde: '#EAF4EE',
+  nevoa: '#F2F4F2',
+  linha: '#E3E8E4',
+  linhaForte: '#7E8C85',
+  tinta: '#101A14',
+  tintaFraca: '#55635B',
+  tintaApagada: '#64736B',
+
+  // Neutros escuros
+  breu: '#0C1210',
+  breuVerde: '#101A16',
+  grafite: '#151B18',
+  grafiteClaro: '#1E2420',
+  linhaEscura: '#28302C',
+  linhaForteEscura: '#5F6D65',
+  giz: '#E9F0EB',
+  gizFraco: '#A3B0A7',
+  gizApagado: '#8A9890',
+
+  // Orientação (nunca punição — ver The No-Blame Red Rule em DESIGN.md)
+  ambar600: '#7A5D10',
+  ambar400: '#E3BE62',
+  ambar050: '#FBF4E2',
+  ambar950: '#2B2411',
+  terracota600: '#B4451F',
+  terracota400: '#F08A62',
+  terracota050: '#FBEDE7',
+  terracota950: '#2E1A12',
+
+  // Aurora — lavagem de fundo, baixa saturação
+  auroraMenta: '#CFE9DC',
+  auroraAgua: '#DCEBF2',
+  auroraAreia: '#F3E6D6',
+  auroraMentaNoite: '#15302A',
+  auroraAguaNoite: '#172A33',
+  auroraAreiaNoite: '#2E2318',
+  // Sem `as const`: os papéis semânticos abaixo precisam do tipo `string`,
+  // senão `escuro` não é atribuível à forma de `claro`.
+};
+
+/** Tema claro — "manhã clara". */
+const claro = {
+  fundo: paleta.bruma,
+  /** Topo da lavagem de aurora, para degradê de fundo sem dependência nova. */
+  fundoAurora: paleta.brumaVerde,
+  cartao: paleta.neve,
+  /** Superfície de vidro. 0.72 é o mínimo em que texto apagado passa AA sobre a aurora. */
+  cartaoVidro: 'rgba(255,255,255,0.72)',
+  borda: paleta.linha,
+  /** Borda de CONTROLE (campo, chip): 1.4.11 exige 3:1, e `borda` dá 1.24:1. */
+  bordaForte: paleta.linhaForte,
+  /** Borda luminosa do vidro — é ela que dá a profundidade, não a sombra. */
+  bordaVidro: 'rgba(255,255,255,0.85)',
+  texto: paleta.tinta,
+  textoFraco: paleta.tintaFraca,
+  textoApagado: paleta.tintaApagada,
+  principal: paleta.verde600,
+  principalFraco: paleta.verde050,
+  principalTexto: paleta.neve,
+  acento: paleta.terra600,
+  acentoFraco: paleta.terra050,
+  alerta: paleta.terracota600,
+  alertaFraco: paleta.terracota050,
+  aviso: paleta.ambar600,
+  avisoFraco: paleta.ambar050,
+  sucesso: paleta.verde600,
+  sucessoFraco: paleta.verde050,
+  neutroFraco: paleta.nevoa,
+  /** Anel de foco de teclado (2.4.7). Importa sobretudo na web, que é o build publicado. */
+  foco: paleta.verde600,
+  auroraA: paleta.auroraMenta,
+  auroraB: paleta.auroraAgua,
+  auroraC: paleta.auroraAreia,
+};
+
+/** Tema escuro — "aurora noturna". */
+const escuro: typeof claro = {
+  fundo: paleta.breu,
+  fundoAurora: paleta.breuVerde,
+  cartao: paleta.grafite,
+  cartaoVidro: 'rgba(32,41,36,0.72)',
+  borda: paleta.linhaEscura,
+  bordaForte: paleta.linhaForteEscura,
+  bordaVidro: 'rgba(118,150,132,0.28)',
+  texto: paleta.giz,
+  textoFraco: paleta.gizFraco,
+  textoApagado: paleta.gizApagado,
+  principal: paleta.verde400,
+  principalFraco: paleta.verde950,
+  principalTexto: '#06140C',
+  acento: paleta.terra400,
+  acentoFraco: paleta.terra950,
+  alerta: paleta.terracota400,
+  alertaFraco: paleta.terracota950,
+  aviso: paleta.ambar400,
+  avisoFraco: paleta.ambar950,
+  sucesso: paleta.verde400,
+  sucessoFraco: '#16291D',
+  neutroFraco: paleta.grafiteClaro,
+  foco: paleta.verde400,
+  auroraA: paleta.auroraMentaNoite,
+  auroraB: paleta.auroraAguaNoite,
+  auroraC: paleta.auroraAreiaNoite,
+};
+
+export type Cores = typeof claro;
+
+export const temas = { claro, escuro } as const;
+
+export function useCores(): Cores {
+  return useColorScheme() === 'dark' ? escuro : claro;
+}
+
+/** Útil para a galeria e para teste: o tema pelo nome, sem passar pelo sistema. */
+export function coresDoTema(nome: 'claro' | 'escuro'): Cores {
+  return temas[nome];
+}

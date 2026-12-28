@@ -48,7 +48,6 @@ let pacienteA: Paciente;
 let pacienteB: Paciente;
 let refeicaoDeA: number;
 let refeicaoDeB: number;
-let refeicaoDoPlanoDeA: number;
 
 const item = {
   name: 'Arroz',
@@ -86,8 +85,7 @@ beforeAll(async () => {
     name: 'Paciente B',
   });
 
-  const plano = await criarPlano(h.app, ana, pacienteA.id);
-  refeicaoDoPlanoDeA = plano[0].id;
+  await criarPlano(h.app, ana, pacienteA.id);
   await criarPlano(h.app, bruno, pacienteB.id);
 
   refeicaoDeA = await registrarRefeicao(pacienteA, 'Almoço do A');
@@ -140,7 +138,7 @@ const rotasDaFicha: Array<{
     metodo: 'PUT',
     rotulo: '/patients/:id/routine',
     caminho: (id) => `/patients/${id}/routine`,
-    corpo: { tasks: [{ name: 'Invadido' }] },
+    corpo: { tasks: [{ label: 'Invadido' }] },
   },
   { metodo: 'GET', rotulo: '/patients/:id/adherence', caminho: (id) => `/patients/${id}/adherence` },
   { metodo: 'GET', rotulo: '/patients/:id/diary', caminho: (id) => `/patients/${id}/diary` },
@@ -320,7 +318,14 @@ describe('matriz: rotas /me/meals/:id, com a refeição do paciente A', () => {
     const refeicao = diario.body.meals.find((m: any) => m.id === refeicaoDeA);
     expect(refeicao, 'a refeição do A foi APAGADA por outro papel').toBeDefined();
     expect(refeicao.title, 'a refeição do A foi EDITADA por outro papel').toBe('Almoço do A');
-    expect(refeicao.comments ?? [], 'alguém comentou na refeição do A').toHaveLength(0);
+    // A Ana comentou de direito, no caso positivo da tabela acima. O que
+    // não pode existir é comentário de quem não tinha acesso.
+    const corpos = (refeicao.comments ?? []).map((c: any) => c.body);
+    expect(corpos, 'comentário de quem não tinha acesso').not.toContain('invadido');
+    expect(
+      (refeicao.comments ?? []).every((c: any) => c.authorRole === 'nutritionist'),
+      'apareceu comentário de outro paciente',
+    ).toBe(true);
   });
 
   /** Os casos positivos, na ordem que não destrói o que os outros usam. */
@@ -356,10 +361,22 @@ describe('matriz: rotas /me/meals/:id, com a refeição do paciente A', () => {
  * rota `/me/*` que mesmo assim recebe um id de outra pessoa.
  */
 describe('matriz: ids que chegam pelo corpo (dietMealId)', () => {
+  /**
+   * Relido na hora: a tabela acima exerce `PUT /patients/:id/plan` com o
+   * token da dona, o que TROCA o plano do paciente A. Um id guardado no
+   * `beforeAll` já não existiria, e o teste passaria por 404 pelo motivo
+   * errado — provando nada sobre autorização.
+   */
+  const refeicaoDoPlanoDoA = async (): Promise<number> => {
+    const plano = await chamar(h.app, 'GET', '/me/plan', { token: pacienteA.token });
+    expect(plano.body.meals.length, 'o paciente A ficou sem plano').toBeGreaterThan(0);
+    return plano.body.meals[0].id;
+  };
+
   it('o paciente B não marca "Fiz ✓" numa refeição do plano do A', async () => {
     const resposta = await chamar(h.app, 'POST', '/me/meal-check', {
       token: pacienteB.token,
-      body: { dietMealId: refeicaoDoPlanoDeA, date: hojeISO(), done: true },
+      body: { dietMealId: await refeicaoDoPlanoDoA(), date: hojeISO(), done: true },
     });
     expect(resposta.status).toBe(404);
   });
@@ -367,7 +384,7 @@ describe('matriz: ids que chegam pelo corpo (dietMealId)', () => {
   it('o paciente A marca "Fiz ✓" na própria', async () => {
     const resposta = await chamar(h.app, 'POST', '/me/meal-check', {
       token: pacienteA.token,
-      body: { dietMealId: refeicaoDoPlanoDeA, date: hojeISO(), done: true },
+      body: { dietMealId: await refeicaoDoPlanoDoA(), date: hojeISO(), done: true },
     });
     expect(resposta.status).toBeLessThan(300);
   });
@@ -394,26 +411,36 @@ describe('negar por padrão', () => {
   ]);
 
   it('toda rota não pública responde 401 sem token', async () => {
-    const rotas = h.app
-      .printRoutes({ commonPrefix: false })
-      .split('\n')
-      .map((linha) => linha.replace(/^[^a-zA-Z/]*/, '').trim())
-      .filter((linha) => linha.includes('('))
-      .flatMap((linha) => {
-        const corte = linha.indexOf('(');
-        const caminho = linha.slice(0, corte).trim();
-        return linha
-          .slice(corte + 1, linha.lastIndexOf(')'))
-          .split(',')
-          .map((metodo) => ({
-            metodo: metodo.trim() as Metodo,
-            caminho: caminho.length > 1 ? caminho.replace(/\/$/, '') : caminho,
-          }));
-      })
-      .filter(({ metodo }) => ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].includes(metodo));
+    // `printRoutes` devolve uma ÁRVORE: cada linha traz só o SEGMENTO, e o
+    // caminho inteiro é a soma dos segmentos dos níveis acima. Ler a linha
+    // como se fosse o caminho daria `/plan` no lugar de
+    // `/patients/:id/plan` — e o teste passaria achando que tinha conferido.
+    const pilha: string[] = [];
+    const rotas: Array<{ metodo: Metodo; caminho: string }> = [];
 
-    // Se o formato de `printRoutes` mudar, o teste vira um "passou" vazio.
-    expect(rotas.length, 'não consegui ler o roteador do Fastify').toBeGreaterThan(20);
+    for (const linha of h.app.printRoutes({ commonPrefix: false }).split('\n')) {
+      const prefixo = linha.match(/^[\u2500-\u257F ]*/)?.[0].length ?? 0;
+      const resto = linha.slice(prefixo);
+      if (resto === '') continue;
+      const corte = resto.lastIndexOf('(');
+      if (corte < 0) continue;
+
+      const nivel = Math.floor(prefixo / 4);
+      pilha.length = nivel;
+      pilha[nivel] = resto.slice(0, corte).trim();
+
+      const caminho = pilha.join('');
+      for (const metodo of resto.slice(corte + 1, resto.lastIndexOf(')')).split(',')) {
+        const verbo = metodo.trim() as Metodo;
+        if (['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].includes(verbo)) {
+          rotas.push({ metodo: verbo, caminho });
+        }
+      }
+    }
+
+    // Se o formato de `printRoutes` mudar, o teste viraria um "passou" vazio.
+    expect(rotas.length, 'não consegui ler o roteador do Fastify').toBeGreaterThan(40);
+    expect(rotas.map((r) => r.caminho)).toContain('/patients/:id/meals/:mealId/comments');
 
     const abertas: string[] = [];
     for (const { metodo, caminho } of rotas) {

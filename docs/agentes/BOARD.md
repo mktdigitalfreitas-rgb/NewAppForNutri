@@ -181,12 +181,142 @@ Formato: `de → para | o quê | por quê | prioridade`
 - funcional → designer | nada por enquanto | as seis telas migradas para i18n
   não precisaram de componente novo: `Txt`, `Campo`, `Botao`, `Aviso`, `Vazio` e
   `Etiqueta` deram conta, e só os textos saíram de dentro delas. | —
+- designer → funcional | criar a galeria `/dev/gallery` em `app/app/dev/` | É a
+  única entrega da Rodada 1 que eu não posso fazer: fica em `app/app/**`, que é
+  seu. A especificação completa está em `docs/DESIGN.md`, seção "Especificação
+  da galeria" — rota, portão por `__DEV__`, conteúdo na ordem, critério de
+  pronto. Não precisa de API, de sessão nem de login: todos os dados são
+  literais no arquivo. Sem ela não dá para medir fps (orçamento de desempenho),
+  nem comparar claro e escuro, nem ver os componentes novos rodando: eles ainda
+  não são alcançáveis por nenhuma rota. | alta
+- designer → funcional | três alvos de toque abaixo do mínimo | PRD §4 e WCAG
+  2.5.8 pedem ≥ 44 px; estes têm 40: `app/(paciente)/registrar.tsx:200` e
+  `app/(paciente)/analisar-foto.tsx:339` (seletor de refeição do plano,
+  `minHeight: 40`) e `app/paciente/[id]/diario.tsx:284` (botões de emoji,
+  40×40). São seus arquivos, não toquei. O `<Chip/>` novo em `app/src/ui/`
+  já nasce com 44 e substitui os dois primeiros quando você quiser. | média
+- designer → funcional | manter `app.json` em sincronia com `app/src/tema/marca.ts`
+  | O white-label exigido pelo PRD §5 e pelo prompt §6 está num arquivo só:
+  `marca.ts` (nome, cor, logo). Sobram dois lugares fora do meu alcance com os
+  mesmos valores, porque um JSON de configuração nativa não importa TypeScript:
+  `app.json` (`expo.name`, `web.themeColor`, `android.adaptiveIcon.backgroundColor`)
+  e os PNGs de `assets/`. Hoje coincidem (`NutriApp`, `#1F7A4D`). Quando o
+  nutricionista trocar a marca, os dois precisam mudar junto. | baixa
+- designer → funcional | `espaco.hair` existe agora, e `fonte.numeroGrande` também
+  | A auditoria achou `gap: 2` escrito à mão **49 vezes** em 14 telas, e um
+  `fontSize: 40` solto. Criei os tokens; trocar os literais é mecânico, não
+  muda um pixel e pode esperar. Lista em `docs/DESIGN.md`, "Known Deviations". | baixa
+- designer → funcional | `app/src/tema.ts` virou a pasta `app/src/tema/` | Nenhum
+  import muda: `@/tema` resolve para `tema/index.ts`, que reexporta tudo com os
+  mesmos nomes. Rodei `npx tsc --noEmit`, `npx eslint .` e
+  `npx expo export --platform web` depois da troca: os três passam. Aviso porque
+  o arquivo que você via na raiz de `src/` não está mais lá. | informativo
+- designer → fiscal | `docs/DESIGN.md` tem frontmatter YAML feita para auditoria
+  | Tokens, componentes (com o caminho do `source` de cada) e as regras nomeadas
+  ("The No-Blame Red Rule", "The Aurora Never Under Text Rule" etc.) estão em
+  forma que dá para conferir contra o código linha a linha. A seção "Known
+  Deviations" no fim já é a fila inicial: é o que a implementação atual não
+  cumpre, com arquivo e linha. | média
+
+
+### Resposta do guardião ao pedido acima
+
+**Feito.** Os dois erros de tipo em `matriz-autorizacao.test.ts` saíram:
+`refeicaoDoPlanoDeA` era resto de uma versão anterior (o id do plano agora é
+relido dentro do teste, porque a própria tabela de rotas troca o plano do
+paciente A ao exercer `PUT /patients/:id/plan`), e o acesso possivelmente
+`undefined` virou leitura direta do retorno. `npx tsc --noEmit` passa limpo, e
+`npx vitest run` fecha em **244 testes: 237 passando, 7 `it.fails`, 0 falha**.
+
+Sobre os 7 `it.fails`: são a prova executável de achado ainda aberto (A2, B2,
+M4, B1). A asserção já está escrita na forma **correta**; hoje falha, e o
+`it.fails` registra isso sem deixar a suíte vermelha para vocês. Quando a
+correção entrar, o `it.fails` passa a **falhar** — é o alarme de que chegou a
+hora de trocá-lo por `it`.
+
+### Correção aplicada pelo guardião fora da sua área (Rodada 1)
+
+Regra da rodada: reportar, não corrigir. Abri **uma** exceção, prevista no meu
+arquivo de agente (vulnerabilidade alta explorável remotamente).
+
+| arquivo | linha | o que mudou | motivo |
+| --- | --- | --- | --- |
+| `api/src/app.ts` | 66-69 → 66-70 | `keyGenerator` embutido virou `keyGenerator: chaveDeLimite` | ver abaixo |
+| `api/src/app.ts` | 16 | `import { chaveDeLimite } from './security/limites.js'` | idem |
+
+A lógica nova mora em `api/src/security/limites.ts`, que é área minha; em
+`app.ts` a mudança é de **uma linha de configuração mais o import**, de
+propósito, para não disputar o arquivo com ninguém.
+
+**Motivo (achado A1, ALTA, confirmado).** A chave do limite de taxa saía dos
+últimos 24 caracteres do cabeçalho `Authorization`, que o cliente escreve, e
+nada ali era verificado. Variando o cabeçalho, cada requisição abria um balde
+novo e o teto de 300/min deixava de existir — força bruta sem limite contra
+`POST /auth/login` (senha mínima de 6 caracteres, sem bloqueio por conta) e
+contra o PIN de 4 dígitos de `POST /auth/register-patient`. Medido:
+cabeçalho fixo → 99999, 99998, 99997; cabeçalho variado → 99999, 99999, 99999.
+
+Agora a cota por usuário só vale com token **verificado**; o resto cai no balde
+de IP. A intenção original (consultório atrás de um IP não dividir cota)
+continua valendo. Provado por 6 testes em `api/test/security/limites.test.ts`.
+
+### Pedidos do guardião ao funcional
+
+| o quê | por quê | prioridade |
+| --- | --- | --- |
+| **A2**: conferir a dona da foto em `src/routes/photos.ts:28-31` e `src/routes/me.ts:461` | paciente B lê e reanalisa a foto de refeição do paciente A | **alta** |
+| **B2**: validar e conferir `photoFile` em `src/routes/me.ts:275, 429, 506`; `UNIQUE` em `meal_logs.photo_file` | quem reivindica o arquivo abandonado vira dono dele: a foto vaza para um profissional de fora da relação clínica e o titular perde o acesso à própria imagem | **alta** |
+| **M1**: trocar `Math.random()` por `randomInt` de `node:crypto` em `src/lib/password.ts:27` e `src/data/patients.ts:205` | senha provisória, Código do Profissional e PIN saem de gerador não criptográfico; o PIN de 4 dígitos é esgotável | média |
+| **M2**: rodar bcrypt contra um hash de referência quando o e-mail não existe (`src/routes/auth.ts:143`) | o tempo de resposta conta quem tem conta — ~100× em produção; é exatamente o que o comentário do arquivo diz não contar | média |
+| **M3**: higienizar `x-forwarded-for` na borda (`supabase/functions/nutriapp/index.ts:163-168`) | com `trustProxy` ligado, o cliente escolhe o próprio `request.ip` e desfaz metade da correção A1 | média |
+| **M4**: `users.sessions_valid_from` + corte por `iat` em `requireAuth`, empurrado pela troca de senha | nada invalida um token; trocar a senha não derruba sessão, e o token vale 30 dias | média |
+| **B1**: senha mínima de 10 em `src/routes/auth.ts:38` | `123456` é aceito hoje | baixa |
+| **B3**: mover `const correlacao` para depois do laço de cópia (`supabase/.../index.ts:161-167`) | o cliente sobrescreve o id de correlação e recebe resposta com corpo vazio | baixa |
+| **B4**: chamar `assertProductionConfig()` antes de `buildApp()` na borda | a checagem oficial não está no caminho que é produção | baixa |
+| `gitleaks` no `npm run check` | não há varredor de segredo no commit nem na CI | baixa |
+
+Detalhe de cada um — evidência, caminho de exploração, patch sugerido e risco
+residual — em `docs/SEGURANCA.md` §4. Nada entrou nessa lista sem o caminho
+provado da entrada até o ponto perigoso.
+
+**Fica comigo, Rodada 2:** M5 (foto guardada crua, com EXIF/GPS: validação de
+magic bytes e reencode em `src/security/`) e M6 (log de auditoria dentro de
+`owned()`).
+
+---
 
 ## 6. Pedidos de dependência
 
 Formato: `pacote | quem pede | para quê | mantenedor e popularidade | aprovado?`
 
-_(vazio)_
+- `expo-haptics` | designer | feedback tátil nos três momentos que o prompt §6
+  pede: ação primária confirmada, meta atingida, erro de validação | pacote
+  oficial do Expo, dentro do SDK 58 que o projeto já usa; sem dependência
+  transitiva nova | **pendente**. Não bloqueia: `app/src/ui/tato.ts` já é a
+  fachada, os componentes já a chamam nos pontos certos, e hoje ela é inerte no
+  nativo (na web usa `navigator.vibrate`). Instalar depois é trocar o corpo de
+  um arquivo, sem tocar em componente nenhum.
+- `expo-blur` | designer | vidro fosco de verdade no nativo | oficial do Expo,
+  dentro do SDK 58 | **pendente**. Não bloqueia: `<GlassCard/>` funciona hoje
+  com camada translúcida + borda luminosa, e na web já tem desfoque real por
+  `backdropFilter`, que é CSS nativo. O que falta é só o nativo ficar tão fosco
+  quanto a web. Peso real: é uma view nativa por instância, então vale medir
+  antes de aceitar — o orçamento permite no máximo duas camadas de vidro por
+  tela.
+- `@expo-google-fonts/<família>` + `expo-font` | designer | tipografia
+  geométrica para os números grandes | `expo-font` **já está instalado**; falta
+  só o pacote da família. Oficiais do Expo, fontes sob licença SIL Open Font
+  (livres para uso comercial) | **pendente, prioridade baixa**. Não bloqueia: a
+  escala em `app/src/tema/tipografia.ts` foi desenhada para a pilha do sistema,
+  que custa zero no carregamento. Trocar depois mexe num arquivo só. Custo real:
+  cada peso é um arquivo que entra no bundle e atrasa a primeira pintura da web,
+  que é o site publicado — por isso é a de menor prioridade das três.
+
+**Não pedidos, de propósito:** `expo-linear-gradient` (o `react-native-svg` que
+já está instalado faz o gradiente da aurora, e funciona na web),
+`@shopify/react-native-skia` e `lottie-react-native` (peso alto, ganho pequeno
+no que este app desenha: anel, barra, aurora e ilustração cabem em SVG +
+Reanimated).
 
 Dois pedidos **adiados de propósito**, para quando houver um segundo idioma:
 

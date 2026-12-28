@@ -1,0 +1,54 @@
+/**
+ * Tema do NutriApp — ponto único de entrada.
+ *
+ * `@/tema` resolve para este arquivo. As 31 telas que já importavam
+ * `espaco`, `raio`, `fonte`, `sombra`, `useCores`, `aparenciaDaAderencia`,
+ * `corDeIcone` e o tipo `Cores` do antigo `src/tema.ts` seguem funcionando sem
+ * uma linha alterada — é por isso que tudo abaixo é reexportado com o mesmo
+ * nome.
+ *
+ * O arquivo `src/tema.ts` foi substituído por esta pasta em vez de virar um
+ * reexportador: manter `tema.ts` e `tema/` lado a lado torna a resolução do
+ * módulo ambígua (`@/tema` passaria a ter dois alvos válidos).
+ *
+ * As regras que estes valores obedecem, com os contrastes medidos, estão em
+ * `docs/DESIGN.md`.
+ */
+
+// Cor
+export { useCores, coresDoTema, temas, type Cores } from './cores';
+
+// Marca (white-label: nome, cor, logo num arquivo só)
+export { marca, type Marca } from './marca';
+
+// Medida
+export {
+  espaco,
+  raio,
+  toque,
+  larguraMaxima,
+  sombra,
+  sombraMedia,
+  sombraEscura,
+  sombraMediaEscura,
+  sombraDoTema,
+  brilho,
+} from './medidas';
+
+// Tipografia
+export { fonte, type NomeDeFonte } from './tipografia';
+
+// Movimento
+export {
+  duracao,
+  curva,
+  mola,
+  molaSuave,
+  molaViva,
+  molaPressao,
+  useMovimento,
+  type Movimento,
+} from './movimento';
+
+// Aderência
+export { aparenciaDaAderencia, corDeIcone } from './aderencia';

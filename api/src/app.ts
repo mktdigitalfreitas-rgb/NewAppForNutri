@@ -13,6 +13,7 @@ import { foodRoutes } from './routes/foods.js';
 import { patientRoutes } from './routes/me.js';
 import { nutritionistRoutes } from './routes/patients.js';
 import { photoRoutes } from './routes/photos.js';
+import { chaveDeLimite } from './security/limites.js';
 
 export interface BuildOptions {
   /** Banco já aberto (os testes passam um PGlite em memória). */
@@ -61,12 +62,12 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     global: true,
     max: config.isTest ? 100_000 : 300,
     timeWindow: '1 minute',
-    // Por usuário logado quando houver token; por IP caso contrário. Sem
-    // isso, um consultório atrás de um único IP compartilharia a cota.
-    keyGenerator: (request) => {
-      const header = request.headers.authorization;
-      return header ? `tok:${header.slice(-24)}` : `ip:${request.ip}`;
-    },
+    // Por usuário logado quando o token for VERDADEIRO; por IP caso
+    // contrário. A versão anterior usava os últimos 24 caracteres do
+    // cabeçalho `Authorization` sem conferir nada, e quem variasse esse
+    // cabeçalho ganhava uma cota nova a cada requisição — o teto deixava de
+    // existir. Ver `src/security/limites.ts`.
+    keyGenerator: chaveDeLimite,
     errorResponseBuilder: () => ({
       error: 'too_many_requests',
       message: 'Muitas requisições em pouco tempo. Tente de novo em instantes.',
