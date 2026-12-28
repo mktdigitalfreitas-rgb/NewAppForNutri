@@ -1,0 +1,652 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Txt } from '@/componentes/base';
+import {
+  AnimatedNumber,
+  Aurora,
+  Badge,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  GlassCard,
+  LogoMarca,
+  MacroBars,
+  ProgressRing,
+  Screen,
+  Skeleton,
+  SkeletonCartao,
+  Toast,
+  type Figura,
+  type Macro,
+  type TomDeToast,
+  type VarianteDeBotao,
+} from '@/ui';
+import {
+  coresDoTema,
+  espaco,
+  fonte,
+  raio,
+  sombra,
+  sombraMedia,
+  toque,
+  useCores,
+  useMovimento,
+  type Cores,
+  type NomeDeFonte,
+} from '@/tema';
+
+/**
+ * Galeria de componentes — `/dev/gallery`.
+ *
+ * Especificação em `docs/DESIGN.md`, seção "Especificação da galeria". Existe
+ * por três motivos concretos:
+ *
+ *  1. Sem ela os 15 componentes de `app/src/ui/` são código morto: nenhuma
+ *     rota os importava, então ninguém conseguia vê-los rodando.
+ *  2. É onde se mede fps (Perf Monitor durante a rolagem) — o orçamento de
+ *     desempenho do PRD não era mensurável sem uma tela que exercite tudo.
+ *  3. É onde as duas paletas se comparam lado a lado, com contraste calculado
+ *     na hora em vez de copiado de um documento.
+ *
+ * Regras: não chama a API, não usa sessão, não exige login. Todo dado é
+ * literal neste arquivo. O portão de produção está em `_layout.tsx`.
+ */
+
+// ---------------------------------------------------------------------------
+// Contraste (WCAG 2.x). Calculado aqui e não importado do tema de propósito:
+// a galeria tem de medir a cor que está em uso, não repetir o número escrito
+// no documento.
+
+function canal(valor: number): number {
+  const v = valor / 255;
+  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+function luminancia(hex: string): number | null {
+  const limpo = hex.replace('#', '');
+  if (limpo.length !== 6) return null;
+  const r = Number.parseInt(limpo.slice(0, 2), 16);
+  const g = Number.parseInt(limpo.slice(2, 4), 16);
+  const b = Number.parseInt(limpo.slice(4, 6), 16);
+  if (Number.isNaN(r + g + b)) return null;
+  return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b);
+}
+
+/** `null` quando um dos lados é `rgba(...)`: translúcido não tem contraste fixo. */
+function contraste(frente: string, fundo: string): number | null {
+  const a = luminancia(frente);
+  const b = luminancia(fundo);
+  if (a === null || b === null) return null;
+  const claro = Math.max(a, b);
+  const escuro = Math.min(a, b);
+  return (claro + 0.05) / (escuro + 0.05);
+}
+
+function textoDeContraste(valor: number | null): string {
+  if (valor === null) return '—';
+  return `${valor.toFixed(2)}:1`;
+}
+
+// ---------------------------------------------------------------------------
+// Peças da própria galeria
+
+function Secao({ numero, titulo, children }: { numero: number; titulo: string; children: React.ReactNode }) {
+  const cores = useCores();
+  return (
+    <View style={{ gap: espaco.md }}>
+      <View
+        style={{
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: cores.borda,
+          paddingTop: espaco.md,
+        }}
+      >
+        <Txt tipo="micro" cor="apagado">
+          {numero}
+        </Txt>
+        <Txt tipo="secao">{titulo}</Txt>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function Bloco({ nome, children }: { nome: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: espaco.sm }}>
+      <Txt tipo="corpoForte" cor="principal">
+        {nome}
+      </Txt>
+      <View style={{ gap: espaco.sm }}>{children}</View>
+    </View>
+  );
+}
+
+function Rotulo({ texto }: { texto: string }) {
+  return (
+    <Txt tipo="legenda" cor="apagado">
+      {texto}
+    </Txt>
+  );
+}
+
+function Fila({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.sm, alignItems: 'center' }}>
+      {children}
+    </View>
+  );
+}
+
+/** Moldura de 320×480 para os estados de tela. */
+function Moldura({ titulo, cores, children }: { titulo: string; cores: Cores; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: espaco.xs }}>
+      <Rotulo texto={titulo} />
+      <View
+        style={{
+          width: 320,
+          height: 480,
+          borderRadius: raio.lg,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: cores.bordaForte,
+          backgroundColor: cores.fundo,
+          padding: espaco.lg,
+          gap: espaco.md,
+          overflow: 'hidden',
+        }}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Seções de conteúdo
+
+const PAPEIS: (keyof Cores)[] = [
+  'fundo',
+  'fundoAurora',
+  'cartao',
+  'cartaoVidro',
+  'borda',
+  'bordaForte',
+  'bordaVidro',
+  'texto',
+  'textoFraco',
+  'textoApagado',
+  'principal',
+  'principalFraco',
+  'principalTexto',
+  'acento',
+  'acentoFraco',
+  'alerta',
+  'alertaFraco',
+  'aviso',
+  'avisoFraco',
+  'sucesso',
+  'sucessoFraco',
+  'neutroFraco',
+  'foco',
+  'auroraA',
+  'auroraB',
+  'auroraC',
+];
+
+function GradeDeCor({ nome, paleta }: { nome: string; paleta: Cores }) {
+  return (
+    <View style={{ gap: espaco.sm, flex: 1, minWidth: 260 }}>
+      <Txt tipo="corpoForte">{nome}</Txt>
+      {PAPEIS.map((papel) => {
+        const valor = paleta[papel];
+        return (
+          <View key={papel} style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: raio.sm,
+                backgroundColor: valor,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: paleta.bordaForte,
+              }}
+            />
+            <View style={{ flex: 1, gap: espaco.hair }}>
+              <Txt tipo="legenda">{papel}</Txt>
+              <Txt tipo="legenda" cor="apagado">
+                {valor} · fundo {textoDeContraste(contraste(valor, paleta.fundo))} · cartão{' '}
+                {textoDeContraste(contraste(valor, paleta.cartao))}
+              </Txt>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Tipografia() {
+  const tokens = Object.keys(fonte) as NomeDeFonte[];
+  return (
+    <View style={{ gap: espaco.md }}>
+      {tokens.map((token) => (
+        <View key={token} style={{ gap: espaco.hair }}>
+          <Rotulo texto={`${token} · ${fonte[token].fontSize} px · peso ${fonte[token].fontWeight}`} />
+          <Txt tipo={token}>Prato colorido</Txt>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function EspacoERaio() {
+  const cores = useCores();
+  const espacos = Object.entries(espaco) as [string, number][];
+  const raios = Object.entries(raio) as [string, number][];
+  return (
+    <View style={{ gap: espaco.md }}>
+      <Bloco nome="espaco">
+        {espacos.map(([nome, valor]) => (
+          <View key={nome} style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
+            <View style={{ width: 90 }}>
+              <Rotulo texto={`${nome} ${valor}`} />
+            </View>
+            <View style={{ height: 10, width: valor, backgroundColor: cores.principal, borderRadius: 2 }} />
+          </View>
+        ))}
+      </Bloco>
+      <Bloco nome="raio">
+        <Fila>
+          {raios.map(([nome, valor]) => (
+            <View key={nome} style={{ alignItems: 'center', gap: espaco.hair }}>
+              <View
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: valor,
+                  backgroundColor: cores.principalFraco,
+                  borderWidth: 1,
+                  borderColor: cores.principal,
+                }}
+              />
+              <Rotulo texto={`${nome} ${valor}`} />
+            </View>
+          ))}
+        </Fila>
+      </Bloco>
+      <Bloco nome="toque">
+        <Fila>
+          {(Object.entries(toque) as [string, number][]).map(([nome, valor]) => (
+            <View
+              key={nome}
+              style={{
+                minHeight: valor,
+                minWidth: valor,
+                borderRadius: raio.sm,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: cores.bordaForte,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: espaco.sm,
+              }}
+            >
+              <Rotulo texto={`${nome} ${valor}`} />
+            </View>
+          ))}
+        </Fila>
+      </Bloco>
+    </View>
+  );
+}
+
+function Elevacao({ nome, paleta }: { nome: string; paleta: Cores }) {
+  const niveis = [
+    { rotulo: 'nível 1 · sombra', estilo: sombra },
+    { rotulo: 'nível 2 · sombraMedia', estilo: sombraMedia },
+    { rotulo: 'nível 3 · brilho', estilo: { shadowColor: paleta.principal, shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 0 } } },
+  ];
+  return (
+    <View style={{ gap: espaco.sm, flex: 1, minWidth: 260 }}>
+      <Txt tipo="corpoForte">{nome}</Txt>
+      <View style={{ backgroundColor: paleta.fundo, padding: espaco.lg, borderRadius: raio.md, gap: espaco.lg }}>
+        {niveis.map((nivel) => (
+          <View
+            key={nivel.rotulo}
+            style={[
+              {
+                backgroundColor: paleta.cartao,
+                borderRadius: raio.md,
+                padding: espaco.md,
+              },
+              nivel.estilo,
+            ]}
+          >
+            <Txt tipo="legenda" style={{ color: paleta.textoFraco }}>
+              {nivel.rotulo}
+            </Txt>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const VARIANTES: VarianteDeBotao[] = ['principal', 'secundario', 'suave', 'texto'];
+const TONS_DE_TOAST: TomDeToast[] = ['ok', 'erro', 'atencao', 'info'];
+const FIGURAS: Figura[] = ['prato', 'busca', 'nuvem', 'folha'];
+
+const MACROS: Macro[] = [
+  { rotulo: 'Proteína', valor: 78, meta: 120 },
+  { rotulo: 'Carboidrato', valor: 210, meta: 190 },
+  { rotulo: 'Gordura', valor: 44, meta: 60 },
+];
+
+function Componentes() {
+  const cores = useCores();
+  const [chipSelecionado, setChipSelecionado] = useState('Almoço');
+  const [toastVisivel, setToastVisivel] = useState(true);
+
+  return (
+    <View style={{ gap: espaco.xl }}>
+      <Bloco nome="Button">
+        {VARIANTES.map((variante) => (
+          <Fila key={variante}>
+            <Button titulo={variante} onPress={() => undefined} variante={variante} />
+            <Button titulo="com ícone" onPress={() => undefined} variante={variante} icone="camera" />
+            <Button titulo="carregando" onPress={() => undefined} variante={variante} carregando />
+            <Button titulo="desabilitado" onPress={() => undefined} variante={variante} desabilitado />
+          </Fila>
+        ))}
+        <Button
+          titulo="Texto longo que não cabe numa linha só e precisa quebrar sem cortar"
+          onPress={() => undefined}
+          largura="cheia"
+        />
+      </Bloco>
+
+      <Bloco nome="Chip">
+        <Fila>
+          {['Café da manhã', 'Almoço', 'Lanche', 'Jantar'].map((nome) => (
+            <Chip
+              key={nome}
+              texto={nome}
+              selecionado={chipSelecionado === nome}
+              onPress={() => setChipSelecionado(nome)}
+            />
+          ))}
+          <Chip texto="desabilitado" desabilitado />
+          <Chip texto="Um rótulo bem comprido para ver a quebra" />
+        </Fila>
+      </Bloco>
+
+      <Bloco nome="Badge">
+        <Fila>
+          <Badge texto="neutro" />
+          <Badge texto="principal" tom="principal" />
+          <Badge texto="aviso" tom="aviso" />
+          <Badge texto="alerta" tom="alerta" />
+          <Badge texto={12345} tom="principal" />
+        </Fila>
+      </Bloco>
+
+      <Bloco nome="Card">
+        <Card>
+          <Txt tipo="corpoForte">Cartão simples</Txt>
+          <Txt cor="fraco">Sem ação, sem destaque.</Txt>
+        </Card>
+        <Card onPress={() => undefined} rotulo="Cartão tocável">
+          <Txt tipo="corpoForte">Tocável</Txt>
+        </Card>
+        <Card selecionado>
+          <Txt tipo="corpoForte">Selecionado</Txt>
+        </Card>
+        <Card destaque>
+          <Txt tipo="corpoForte">Destaque</Txt>
+        </Card>
+      </Bloco>
+
+      <Bloco nome="GlassCard sobre Aurora">
+        <View style={{ borderRadius: raio.xl, overflow: 'hidden', minHeight: 200, justifyContent: 'center', padding: espaco.lg }}>
+          <Aurora />
+          <GlassCard>
+            <Txt tipo="corpoForte">Vidro sobre aurora</Txt>
+            <Txt cor="fraco">Texto nunca encosta na aurora crua: só sobre o vidro.</Txt>
+          </GlassCard>
+        </View>
+      </Bloco>
+
+      <Bloco nome="ProgressRing">
+        <Fila>
+          {[0, 42, 100, 130].map((porcento) => (
+            <ProgressRing
+              key={porcento}
+              valor={porcento}
+              meta={100}
+              unidade="%"
+              rotulo={`Anel em ${porcento} por cento`}
+            />
+          ))}
+        </Fila>
+      </Bloco>
+
+      <Bloco nome="MacroBars">
+        <Card>
+          <MacroBars macros={MACROS} />
+        </Card>
+        <Card>
+          <MacroBars macros={[{ rotulo: 'Proteína', valor: 0, meta: 0 }]} />
+        </Card>
+      </Bloco>
+
+      <Bloco nome="AnimatedNumber">
+        <Fila>
+          <AnimatedNumber valor={1842} tipo="heroi" sufixo=" kcal" />
+          <AnimatedNumber valor={12345} tipo="numeroGrande" />
+          <AnimatedNumber valor={72.4} casas={1} tipo="numero" sufixo=" kg" cor={cores.acento} />
+        </Fila>
+      </Bloco>
+
+      <Bloco nome="Skeleton">
+        <Skeleton largura="100%" altura={18} />
+        <Skeleton largura="60%" altura={18} />
+        <Skeleton largura={48} altura={48} arredondado />
+        <SkeletonCartao linhas={3} />
+      </Bloco>
+
+      <Bloco nome="EmptyState">
+        {FIGURAS.map((figura) => (
+          <Card key={figura}>
+            <EmptyState
+              figura={figura}
+              titulo={`Nada aqui ainda (${figura})`}
+              texto="Diga o que fazer, não só que está vazio. Esta frase tem o tamanho de uma frase real."
+              acao={{ titulo: 'Fazer a primeira coisa', onPress: () => undefined }}
+            />
+          </Card>
+        ))}
+      </Bloco>
+
+      <Bloco nome="Toast">
+        {TONS_DE_TOAST.map((tom) => (
+          <Toast key={tom} texto={`Toast de tom ${tom}.`} tom={tom} />
+        ))}
+        {toastVisivel ? (
+          <Toast
+            texto="Refeição apagada."
+            tom="info"
+            acao={{ titulo: 'Desfazer', onPress: () => setToastVisivel(false) }}
+          />
+        ) : (
+          <Button titulo="Mostrar o toast com ação de novo" onPress={() => setToastVisivel(true)} variante="texto" />
+        )}
+      </Bloco>
+
+      <Bloco nome="LogoMarca">
+        <Fila>
+          <LogoMarca tamanho={28} />
+          <LogoMarca tamanho={44} />
+          <LogoMarca tamanho={64} cor={cores.acento} />
+        </Fila>
+      </Bloco>
+    </View>
+  );
+}
+
+function EstadosDeTela() {
+  const cores = useCores();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ gap: espaco.lg }}>
+      <Moldura titulo="carregando" cores={cores}>
+        <SkeletonCartao linhas={2} />
+        <SkeletonCartao linhas={3} />
+        <SkeletonCartao linhas={2} />
+      </Moldura>
+
+      <Moldura titulo="vazio" cores={cores}>
+        <EmptyState
+          figura="prato"
+          titulo="Nenhuma refeição hoje"
+          texto="Toque em Registrar para anotar a primeira refeição do dia."
+          acao={{ titulo: 'Registrar', onPress: () => undefined }}
+        />
+      </Moldura>
+
+      <Moldura titulo="erro" cores={cores}>
+        <View
+          style={{
+            backgroundColor: cores.alertaFraco,
+            borderRadius: raio.md,
+            padding: espaco.md,
+            gap: espaco.sm,
+          }}
+        >
+          <Txt tipo="corpoForte" cor="alerta">
+            Não conseguimos carregar
+          </Txt>
+          <Txt tipo="legenda" cor="alerta">
+            Confira a sua conexão e tente de novo.
+          </Txt>
+        </View>
+        <Button titulo="Tentar de novo" onPress={() => undefined} variante="secundario" />
+      </Moldura>
+
+      <Moldura titulo="offline (cache a 60%)" cores={cores}>
+        <Fila>
+          <Badge texto="Sem internet" tom="aviso" />
+        </Fila>
+        <View style={{ opacity: 0.6, gap: espaco.md }}>
+          <Card>
+            <Txt tipo="corpoForte">Almoço · 12:30</Txt>
+            <Txt cor="fraco">Arroz, feijão, frango grelhado e salada.</Txt>
+          </Card>
+          <Card>
+            <Txt tipo="corpoForte">Lanche · 16:00</Txt>
+            <Txt cor="fraco">Iogurte natural com fruta.</Txt>
+          </Card>
+        </View>
+      </Moldura>
+
+      <Moldura titulo="sucesso" cores={cores}>
+        <Toast texto="Refeição registrada." tom="ok" />
+        <Card destaque>
+          <Txt tipo="corpoForte">Pronto</Txt>
+          <Txt cor="fraco">O toast vem com `tato.sucesso()` no aparelho.</Txt>
+        </Card>
+      </Moldura>
+    </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export default function Galeria() {
+  const cores = useCores();
+  const movimento = useMovimento();
+  const [geracao, setGeracao] = useState(0);
+
+  return (
+    <Screen>
+      <View style={{ gap: espaco.sm }}>
+        <Fila>
+          <LogoMarca tamanho={28} />
+          <Txt tipo="titulo">Galeria</Txt>
+        </Fila>
+        <Txt cor="fraco">
+          Tema em uso: <Txt tipo="corpoForte">{cores.fundo === coresDoTema('escuro').fundo ? 'escuro' : 'claro'}</Txt>
+          {'  ·  '}
+          Movimento: <Txt tipo="corpoForte">{movimento.reduzido ? 'reduzido' : 'normal'}</Txt>
+        </Txt>
+        <View
+          style={{
+            backgroundColor: cores.avisoFraco,
+            borderRadius: raio.md,
+            padding: espaco.md,
+          }}
+        >
+          <Txt tipo="legenda" cor="aviso">
+            Os seletores de tema e de movimento ainda não existem: `useCores()` e `useMovimento()`
+            leem o sistema direto. Troque no próprio aparelho para comparar claro e escuro. Os
+            provedores estão pedidos ao designer no BOARD §5.
+          </Txt>
+        </View>
+      </View>
+
+      <View key={geracao} style={{ gap: espaco.xl }}>
+        <Secao numero={2} titulo="Cor">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.lg }}>
+            <GradeDeCor nome="claro" paleta={coresDoTema('claro')} />
+            <GradeDeCor nome="escuro" paleta={coresDoTema('escuro')} />
+          </View>
+          <Txt tipo="legenda" cor="apagado">
+            Contraste calculado nesta tela, contra `fundo` e `cartao` da própria paleta. Valor “—”
+            significa cor translúcida, que não tem contraste fixo.
+          </Txt>
+        </Secao>
+
+        <Secao numero={3} titulo="Tipografia">
+          <Tipografia />
+        </Secao>
+
+        <Secao numero={4} titulo="Espaço, raio e alvo de toque">
+          <EspacoERaio />
+        </Secao>
+
+        <Secao numero={5} titulo="Elevação">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.lg }}>
+            <Elevacao nome="claro" paleta={coresDoTema('claro')} />
+            <Elevacao nome="escuro" paleta={coresDoTema('escuro')} />
+          </View>
+        </Secao>
+
+        <Secao numero={6} titulo="Componentes">
+          <Componentes />
+        </Secao>
+
+        <Secao numero={7} titulo="Estados de tela (320×480)">
+          <EstadosDeTela />
+        </Secao>
+      </View>
+
+      <Pressable
+        onPress={() => setGeracao((n) => n + 1)}
+        accessibilityRole="button"
+        accessibilityLabel="Repetir animações"
+        style={{
+          minHeight: toque.confortavel,
+          borderRadius: raio.md,
+          borderWidth: 1,
+          borderColor: cores.principal,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Txt tipo="corpoForte" cor="principal">
+          Repetir animações
+        </Txt>
+      </Pressable>
+    </Screen>
+  );
+}
