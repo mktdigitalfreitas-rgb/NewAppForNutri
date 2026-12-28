@@ -298,3 +298,32 @@ atualizar o app publicado.
 
 **O que o APK não tem:** notificação push (precisa de serviço próprio) e
 atualização automática (cada versão nova é um arquivo novo para instalar).
+
+## 21. O site vive no Netlify, e as armadilhas da interface nova
+
+**Decisão:** hospedar o app web no Netlify, com `_redirects` e `netlify.toml`
+dentro do próprio pacote.
+
+**Por quê:** foi a única hospedagem alcançável sem credencial que nenhuma
+conta conseguiu produzir. A Vercel pedia um token que nunca chegou válido; o
+Supabase recusa servir HTML; o GitHub Pages depende de escrita no repositório.
+
+**Três coisas que custaram tempo e não estão na documentação óbvia:**
+
+- O Netlify passou a criar todo projeto **privado**. Um projeto privado
+  responde 401 com uma tela de login para quem não está na conta — inclusive
+  para um teste automatizado, que não tem como saber que a causa é essa. Abre
+  em Manage → Who can see it → Project visibility.
+- Na interface nova, **arrastar arquivos cria uma versão, não publica**. Os
+  arquivos sobem, o endereço continua servindo o conteúdo antigo, e nada
+  avisa. É preciso clicar em Publish depois.
+- O Netlify **ignora o `vercel.json`**. Sem `_redirects`, recarregar numa rota
+  interna devolve 404, porque o servidor procura um arquivo que não existe:
+  num app de página única quem decide o que mostrar é o próprio app. Sem
+  `netlify.toml`, o manifesto sai como `application/octet-stream` e o
+  navegador não oferece instalar o site como aplicativo.
+
+**Verificado no site publicado**, em navegador emulando um Pixel 7: criar
+conta devolveu 201 e o Código do Profissional, a tela de Pacientes carregou,
+recarregar manteve a sessão, e um link direto para uma rota interna abriu.
+Nenhum erro de console. As contas de teste foram apagadas do banco.

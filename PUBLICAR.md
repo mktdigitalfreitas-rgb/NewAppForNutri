@@ -21,35 +21,34 @@ Há duas variantes:
 | `NutriApp.apk` | 34 MB | qualquer celular dos últimos anos (arm64) |
 | `NutriApp-qualquer-celular.apk` | 97 MB | aparelhos antigos ou emuladores (as quatro arquiteturas) |
 
-## O que falta
+## O app no navegador
 
-**O app web.** Os arquivos estão prontos e apontam para a API, mas precisam de
-uma hospedagem que sirva HTML. O Supabase recusa: tanto o Storage quanto as
-funções devolvem páginas marcadas como texto puro, e aí o navegador mostra o
-código-fonte em vez de abrir o app. Isso foi confirmado pelos dois caminhos.
+    https://splendorous-queijadas-a98b36.netlify.app
 
-O site chegou a ser enviado para o Netlify, mas o Netlify cria projetos
-privados por padrão, e um projeto privado só abre para quem está logado na
-conta. Para liberar: **Project configuration → Access & security → Visitor
-access → Make public**.
+Hospedado no Netlify, público, verificado de ponta a ponta: abrir, criar
+conta, entrar na tela de Pacientes, recarregar numa tela interna e abrir um
+link direto — tudo sem um erro de console.
 
-Depois que o app web tiver endereço, falta liberar o login. Sem isso o app
-abre mas a entrada não passa, porque o navegador bloqueia um site que fala com
-uma API de outro endereço sem permissão declarada. No Supabase, em SQL Editor:
+O projeto nasceu privado, porque o Netlify passou a criar assim; foi aberto em
+Manage → Who can see it → Project visibility. E nessa interface arrastar
+arquivos cria uma versão, que só vai ao ar depois do botão Publish.
 
-```sql
-update app_config
-   set value = 'https://o-endereco-do-app'
- where key = 'cors_origin';
-```
+O pacote do site precisa do `_redirects` e do `netlify.toml` que estão dentro
+dele. Sem o primeiro, recarregar numa tela interna devolve 404; sem o segundo,
+o manifesto é servido com o tipo errado e o site não se oferece para instalar.
+O `vercel.json`, que também vai no pacote, o Netlify ignora.
 
-Sem barra no fim. O APK não precisa disso — a regra vale só para navegador.
+O endereço acima está registrado em `app_config.cors_origin`. Trocar de
+hospedagem exige trocar esse valor, senão o login para de passar no navegador.
 
 ## Entrar
 
-E-mail `profissional@nutriapp.app` e a senha enviada em separado. **Troque a
-senha assim que entrar**, em Perfil → Trocar senha; na mesma tela dá para
-trocar o e-mail.
+Não existe senha pronta: cada nutricionista cria a própria conta no app, em
+"Sou nutricionista e quero criar minha conta", e escolhe a senha ali. A senha
+nasce no aparelho de quem usa e não passa por arquivo, mensagem nem por mim.
+
+Os pacientes entram com o Código do Profissional e o PIN, que aparecem na aba
+Perfil de quem já tem conta.
 
 ## Publicar uma mudança da API
 
