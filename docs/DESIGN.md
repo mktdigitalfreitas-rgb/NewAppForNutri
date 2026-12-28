@@ -540,7 +540,27 @@ flag por conta própria, para que não exista um esquecido. Com a opção ligada
 - `ProgressRing` e `MacroBars` desenham já preenchidos;
 - `Skeleton` fica estático (a pulsação é o caso mais incômodo para sensibilidade
   vestibular, e é justo o único laço infinito do sistema);
-- a celebração de fim de dia não acontece — o cartão só muda de estado.
+- a celebração de fim de dia **aparece pronta**, sem halo e sem mola. Decisão
+  revista na Rodada 2: a versão anterior deste documento dizia que ela "não
+  acontece". Está errado — quem pede menos movimento não pede menos
+  informação. O que sai é o movimento, não a notícia de que o dia fechou.
+
+**A prova, não a promessa (Rodada 2).** Dizer que o código respeita a
+preferência não é prova. `<DemoDeMovimento/>`
+(`app/src/ui/demo-movimento.tsx`, na galeria) roda a **mesma** barra, com a
+**mesma** linha `withSpring(1, movimento.mola())`, sob dois
+`<ProvedorDeMovimento/>` lado a lado: à esquerda ela desliza, à direita já
+está no lugar, e cada coluna imprime o `movimento.ms(220)` que recebeu —
+`220` e `0`. Não há um `if` sequer no componente da barra: a diferença inteira
+vem de `useMovimento()`, o ponto único por onde toda animação do app passa. A
+mesma tela mostra, em texto, o que o APARELHO pediu, que é o que vale quando
+não há provedor nenhum.
+
+Por que uma demonstração e não um teste automatizado: `app/` não tem executor
+de teste, e trazer um (`jest-expo` ou `vitest` + `@testing-library/react-native`)
+é uma dependência de peso que eu não instalo por conta própria. Ficou como
+pedido de baixa prioridade no BOARD §6; até lá, a prova é visual e
+reproduzível em dois segundos.
 
 ### Feedback tátil
 
@@ -667,13 +687,124 @@ tela piscar.
 | offline | `Badge` de aviso no topo + conteúdo em cache a 60% de opacidade |
 | sucesso | `Toast` + `tato.sucesso()` |
 
-### Ainda não entregues (Rodada 2 em diante)
+### Entregues na Rodada 2
+
+| componente | arquivo | propósito (uma frase) |
+| --- | --- | --- |
+| `MealCard` | `cartao-refeicao.tsx` | refeição na lista do diário, com a ORIGEM de cada número à vista |
+| `PhotoReview` | `revisao-foto.tsx` | revisar a análise da foto antes de salvar, dizendo que é estimativa |
+| `Celebracao` | `celebracao.tsx` | fecho discreto de fim de dia, ~1,1 s, sem confete |
+| `DemoDeMovimento` | `demo-movimento.tsx` | prova em tela de que "reduzir movimento" é respeitado (só galeria) |
+
+#### `MealCard` — a origem do número é informação, não rodapé
+
+Um valor da **Tabela TACO** e um valor **estimado por foto** não valem a mesma
+coisa, e o PRD §5 exige que a pessoa distinga os dois sem abrir nada. Três
+regras saíram daqui:
+
+- **The Estimate Always Says So Rule.** Todo número estimado leva `≈` e a
+  palavra "Estimativa". Vale no item, no total da refeição e no `PhotoReview`.
+  Um único `≈` esquecido transforma uma estimativa em afirmação.
+- **Origem única no topo, origens misturadas por item.** Se a refeição tem um
+  item de tabela e outro estimado, o cartão **não** carimba "TACO" no total —
+  desce a etiqueta para cada linha. Rotular um total meio estimado como
+  verificado é o tipo de pequena mentira que derruba a confiança no app inteiro
+  quando a pessoa descobre.
+- **Nada anima no cartão** (`The Flat List Rule`): é item de lista, e contagem
+  de número por cartão é o caminho mais rápido para perder fps na rolagem do
+  Android intermediário. O movimento fica no toque.
+
+Vocabulário de origem, num lugar só (`origemDoItem`): `TACO` → "Valor da Tabela
+TACO"; `Estimativa` → "Estimativa da análise de foto"; `Você informou` →
+"Valor informado por você". Dizer o nome da fonte vale mais do que dizer
+"verificado", porque a pessoa pode conferir.
+
+Cor: TACO usa a cor da marca; estimativa e manual ficam em neutro. **Âmbar e
+vermelho continuam reservados para orientação sobre a meta** — a procedência de
+um número nunca é um alerta.
+
+#### `PhotoReview` — a tela onde o app admite que chutou
+
+Ordem deliberada: a foto, **o aviso**, a lista, o total, as ações. O aviso vem
+antes da lista e não num rodapé em cinza; quem lê só o topo já sabe o que está
+olhando.
+
+| onde | texto | por quê |
+| --- | --- | --- |
+| aviso | "Confira antes de salvar" | diz a ação, não o estado ("Atenção") |
+| aviso | "Estes valores são uma estimativa a partir da foto. Porções e ingredientes escondidos costumam sair errados. O que você ajustar aqui é o que vai para o diário." | admite o limite e explica o que o ajuste muda |
+| confiança | "Reconhecido com clareza" / "Confira a porção" / "Pode estar errado" | três níveis em palavras. "87% de confiança" soaria a medida exata, e não é |
+| sem itens | "Não reconheci os alimentos" | o sujeito do erro é o APP. Nunca "foto ruim" |
+| erro | "Não consegui analisar agora" + "A foto continua aqui" | diz que nada se perdeu antes de pedir para tentar de novo |
+| ação | "Salvar no diário" | o botão diz o que vai acontecer; "Confirmar" não diz nada |
+| total | "Total estimado ≈ 620 kcal" | o rótulo muda de "Total" para "Total estimado" quando há qualquer item da IA |
+
+Acessibilidade: a confiança **nunca** é só cor (1.4.1) — o texto diz o mesmo;
+cada linha é um alvo de 44 px com rótulo em frase inteira; "Analisando a foto"
+é região viva (`accessibilityLiveRegion`), senão quem usa leitor de tela fica
+diante de um silêncio de alguns segundos.
+
+#### `Celebracao` — o fecho do dia
+
+A pergunta que desenhou o componente: o que esta pessoa ganha ao fechar o dia?
+Não ganha ponto nem medalha. Ganha a confirmação de que o dia está registrado e
+de que amanhã começa limpo. A celebração diz isso, e só isso.
+
+- Dois halos que se abrem **uma vez** e um sinal de confirmado. Sem confete,
+  sem mascote, sem som. Sequência inteira: ~1,1 s, e termina parada
+  (`The Nothing Loops Rule`).
+- **Não pontua a pessoa.** O texto padrão fala do dia registrado, não de "meta
+  batida": quem não bateu a meta também fechou o dia e merece o mesmo fecho. É
+  a regra "cor de orientação, não de punição" aplicada ao elogio.
+- **Nunca bloqueia.** Some sozinha em 3,6 s e qualquer toque fecha antes. Se
+  houver botão, ela **não** some sozinha — um botão que foge é inútil.
+- Custo: três `transform`/`opacity` em três views. Sem sombra, blur ou leiaute
+  animados.
+- `The Diminishing Feedback Rule` continua valendo: quem dispara é a tela, uma
+  vez por dia fechado. O componente não sabe que dia é hoje — isso é regra de
+  negócio, e `ui/` não tem nenhuma.
+
+### Ainda não entregues (Rodada 3 em diante)
 
 `IconButton`, `LineChart`/`BarChart` (hoje `grafico.tsx` cobre o essencial),
-`Calendário de aderência`, `Sheet` com gesto, `TabBar com botão +`, `MealCard`,
-`PhotoReview`, `Avatar`, e a **celebração de fim de dia**. O botão "+" central e
-a `TabBar` dependem de `app/app/(paciente)/_layout.tsx`, do agente funcional:
-são passada de design, não Rodada 1.
+`Calendário de aderência`, `Sheet` com gesto, `TabBar com botão +` e `Avatar`.
+O botão "+" central e a `TabBar` dependem de
+`app/app/(paciente)/_layout.tsx`, do agente funcional: são passada de design,
+agendada pelo orquestrador.
+
+---
+
+## Tema e movimento em tempo de execução (Rodada 2)
+
+Os dois temas existiam desde a Rodada 1; faltava **a máquina que troca**. Ela é
+`app/src/tema/provedor.tsx`, e tem três peças:
+
+| peça | o que faz |
+| --- | --- |
+| `app/src/tema/contexto.ts` | dois contextos sem dependência nenhuma, para que `cores.ts` possa LÊ-LOS e `provedor.tsx` ESCREVÊ-LOS sem ciclo de import |
+| `ProvedorDeTema` | preferência `sistema` (padrão) / `claro` / `escuro`, controlada ou interna |
+| `ProvedorDeMovimento` | o mesmo para `sistema` / `normal` / `reduzido` |
+
+Quatro decisões que valem registro:
+
+1. **Sem provedor, nada muda.** `useCores()` e `useMovimento()` caem no
+   aparelho quando o contexto está vazio. É o que permitiu ligar isto sem
+   tocar numa linha das 31 telas existentes.
+2. **`'sistema'` publica `null`, não o tema resolvido.** Assim cada consumidor
+   continua lendo `useColorScheme()` direto e a tela acompanha o aparelho em
+   tempo real, sem depender de o provedor se re-renderizar primeiro.
+3. **Dá para ter dois temas na MESMA tela.** Provedores aninhados — é
+   exatamente o que a galeria precisa para mostrar claro e escuro lado a lado,
+   e era impossível enquanto o tema saía de um hook global.
+4. **Persistência não mora aqui.** Guardar a escolha é I/O, e `tema/`/`ui/`
+   não fazem I/O (BOARD §1). O provedor aceita `preferenciaInicial` e avisa por
+   `aoMudar`; quem guarda é o agente funcional, na raiz do app. Pedido no
+   BOARD §5.
+
+A preferência do sistema **ganha por padrão** nos dois casos. O override de
+movimento existe para dois usos legítimos: demonstrar o efeito na galeria, e
+deixar a pessoa desligar animação mesmo com o sistema permitindo. Nunca o
+contrário por conta do app.
 
 ---
 
@@ -691,6 +822,46 @@ são passada de design, não Rodada 1.
 Significados fixos: excluir → `trash-outline` · atenção → `alert-circle` ·
 informação → `information-circle` · confirmado → `checkmark-circle` ·
 câmera → `camera` · água → `water-outline` · peso → `scale-outline`.
+
+### Ícone do app, splash e loja (Rodada 2)
+
+O logo do app é **desenhado** (`LogoMarca`, SVG). O launcher, a loja e o
+favicon, porém, exigem bitmap, e um PNG não importa TypeScript. Em vez de
+manter cor e nome à mão em dois lugares, os bitmaps são **gerados a partir de
+`marca.ts`**:
+
+```
+python3 app/assets/marca/gerar_icones.py
+```
+
+O script lê `nome`, `corPrincipal`, `corPrincipalEscuro` e `descricao` de
+`app/src/tema/marca.ts` e redesenha as mesmas curvas de Bézier do
+`logo-marca.tsx`. Trocar a marca do nutricionista continua sendo editar **um**
+arquivo, mais um comando.
+
+| arquivo | tamanho | o quê |
+| --- | --- | --- |
+| `assets/icon.png` | 1024 | fundo em degradê da marca, folha branca com vinco |
+| `assets/favicon.png` | 48 | o mesmo, com a folha maior (48 px perdoa pouco) |
+| `assets/android-icon-foreground.png` | 1024 | folha branca em 520 px, dentro da zona segura de 66% do ícone adaptativo |
+| `assets/android-icon-monochrome.png` | 1024 | silhueta sem vinco, para o tema dinâmico do Android |
+| `assets/splash-icon.png` | 512 | folha na cor da marca, fundo transparente |
+| `assets/splash-icon-escuro.png` | 512 | a mesma no verde clareado, para o splash do tema escuro |
+| `assets/loja/grafico-destaque.png` | 1024×500 | gráfico de destaque da loja |
+
+**Licença e origem.** Tudo original, desenhado para este projeto: nenhum traço
+veio de marca, logo, ícone ou ilustração de terceiros. A única fonte externa é
+a **Inter** (SIL Open Font License 1.1, livre para uso comercial), usada
+**somente** no gráfico da loja, que é imagem — nenhum arquivo de fonte entra no
+app. Pillow é ferramenta de autor, roda fora do bundle e por isso não é pedido
+de dependência.
+
+No vinco da folha há uma diferença deliberada entre SVG e bitmap: no SVG a
+nervura é da cor da folha e escapa pela ponta; no ícone ela fica **dentro** da
+folha, na cor do fundo. Em 48 px a versão que escapa vira um risco solto.
+
+**`app.json` precisa acompanhar** — é do agente funcional, e os valores exatos
+estão no BOARD §5.
 
 ---
 
@@ -822,28 +993,68 @@ galeria existir):
    `dist/`.
 5. Registrar os números aqui, com aparelho e data.
 
-### O que já foi medido (28/12/2026)
+### O que já foi medido
 
-| item | orçamento | medido | como |
+#### Rodada 1 (28/12/2026) — e a correção da Rodada 2
+
+A Rodada 1 registrou **+6,6 kB gz** para `src/ui/**`. O número estava certo e a
+medição estava errada de método: ela usou um `import * from '@/ui'` temporário,
+removido em seguida, e o DESIGN.md dizia isso por escrito. O fiscal (R3) tirou
+a conclusão correta: naquele bundle **nenhuma tela importava `@/ui`**, então o
+custo real era **0 kB — porque o design system não entrava**. Treze componentes
+num arquivo não são treze componentes num produto. Fica o registro; o número
+abaixo substitui o de 6,6 kB.
+
+#### Rodada 2 (28/12/2026) — com a galeria no lugar
+
+Agora `/dev/gallery` existe e `app/(paciente)/lembretes.tsx` usa `Chip`: o
+design system é alcançável e **entra no bundle de verdade**.
+
+Método: duas cópias da árvore de trabalho em `/tmp`, uma intacta e outra sem
+`app/dev/**` e sem o único import de `@/ui` numa tela de produção; em cada uma,
+`npx expo export --platform web --clear`; comparação da soma de todos os `.js`
+de `dist/`, concatenados e comprimidos com `gzip -9`. O `--clear` **não é
+opcional**: sem ele as duas cópias compartilham o cache do Metro e produzem
+bytes idênticos — foi o que aconteceu na primeira tentativa, e o resultado
+igual foi o que denunciou o erro.
+
+| item | orçamento | medido | observação |
 | --- | --- | --- | --- |
-| peso acrescido ao bundle web | ≤ 15 kB gz | **6.6 kB gz** | dois `npx expo export --platform web`, um com e um sem `import * from '@/ui'`, comparando a soma dos JS por `gzip -9` |
-| build web continua exportando | obrigatório | **passou** | `npx expo export --platform web` depois de `tema.ts` virar `tema/` |
-| `ui/**` compila e entra no bundle web | obrigatório | **passou** | o mesmo par de exports; os componentes aparecem no chunk comum do segundo e não do primeiro |
-| `npx tsc --noEmit` / `npx eslint .` | obrigatório | **passou, 0 erro e 0 aviso** | na raiz de `app/` |
+| total do JS web, sem o design system | — | **741.282 B gz** | 741,3 kB |
+| total do JS web, com ele | — | **756.604 B gz** | 756,6 kB |
+| **diferença total** | ≤ 15 kB gz | **+15,3 kB gz** | **estoura o orçamento por 0,3 kB** |
+| └ design system no chunk comum | — | **+11,97 kB gz** | 347.372 → 359.341 B |
+| └ rota `/dev/gallery` | — | **+3,93 kB gz** | 13.924 B brutos, só a tela |
+| build web continua exportando | obrigatório | **passou** | `exit=0` nas duas cópias |
+| `npx tsc --noEmit` / `npx eslint .` em `src/tema` e `src/ui` | obrigatório | **passou, 0 erro e 0 aviso** | |
 
-**Os números de fps ainda não existem.** Não houve aparelho Android nesta
-rodada, e escrever "60 fps" sem ter medido seria inventar. Além disso, os
-componentes de `ui/` ainda não são alcançáveis por nenhuma rota — o teste de
-bundle acima foi feito com um import temporário, removido em seguida —, então
-o comportamento deles em tempo de execução na web só poderá ser verificado
-quando a galeria existir. É mais um motivo para o pedido do item 5 no BOARD.
+**Leitura honesta do estouro.** Os 11,97 kB do design system cabem no
+orçamento com folga. Quem estoura é a **galeria**, que é ferramenta de
+desenvolvimento e hoje viaja no bundle de produção: `__DEV__` impede que ela
+**renderize**, não que ela seja **baixada**. A correção é uma linha de
+`metro.config.js` excluindo `app/dev/**` do build de produção — arquivo do
+agente funcional, pedido no BOARD §5. Feito isso, o número que importa volta a
+ser 11,97 kB gz, dentro do teto.
+
+**O que este número ainda NÃO cobre.** A galeria foi escrita antes dos quatro
+componentes da Rodada 2, e importa só os treze da Rodada 1. `MealCard`,
+`PhotoReview`, `Celebracao` e `DemoDeMovimento` **não estão no bundle medido** —
+estão exatamente onde os outros estavam antes: compiláveis e inalcançáveis.
+Pedido no BOARD §5 para incluí-los na galeria; o número será refeito depois
+disso, e deve subir alguns kB.
+
+**Os números de fps continuam não existindo.** Não houve aparelho Android nesta
+rodada tampouco. Escrever "60 fps" sem ter medido seria inventar, e isso não
+mudou entre a Rodada 1 e a Rodada 2. O roteiro acima continua válido e
+executável agora que há uma tela que exercita todos os componentes de uma vez.
 
 ---
 
 ## Especificação da galeria `/dev/gallery`
 
-**Não criada nesta rodada:** fica em `app/app/**`, do agente funcional. Pedido
-aberto no BOARD §5. Esta é a especificação para ele implementar — a galeria é o
+**Criada na Rodada 2 pelo agente funcional**, a partir desta especificação
+(`app/app/dev/gallery.tsx`, 652 linhas). O texto abaixo continua valendo como
+contrato do que a tela deve conter. Esta é a especificação para ele implementar — a galeria é o
 que torna o orçamento mensurável e as duas paletas comparáveis.
 
 **Rota:** `app/app/dev/gallery.tsx` + `app/app/dev/_layout.tsx`.
@@ -885,17 +1096,21 @@ literais no próprio arquivo.
 7. **Os cinco estados de tela**, cada um numa moldura de 320×480.
 8. **Botão "Repetir animações"** no rodapé, que remonta a árvore por `key`.
 
-**Dois overrides que a galeria precisa e que hoje não existem** — são meus, e
-entrego na Rodada 2 assim que o funcional confirmar que vai fazer a tela (não
-adianta criar o provedor antes de saber a forma dela):
+**Os dois overrides que faltavam estão entregues (Rodada 2):** `ProvedorDeTema`
+e `ProvedorDeMovimento`, em `app/src/tema/provedor.tsx`, exportados por
+`@/tema` e também por `@/ui`. A galeria pode agora:
 
-- `ProvedorDeTema` em `app/src/tema/provedor.tsx`, com `useCores()` lendo um
-  contexto que, por padrão, cai no `useColorScheme()`. Hoje `useCores()` lê o
-  sistema direto, então a galeria não consegue mostrar claro e escuro lado a lado.
-- `ProvedorDeMovimento`, mesma ideia para a flag de movimento reduzido.
+- trocar entre Claro / Escuro / Sistema no cabeçalho
+  (`usePreferenciaDeTema()`), e
+- renderizar os dois temas **lado a lado**, aninhando
+  `<ProvedorDeTema preferencia="claro">` e `"escuro"` na mesma tela, e
+- mostrar movimento normal e reduzido lado a lado — pronto, em
+  `<DemoDeMovimento/>`, que é só posicionar.
 
-Até eles existirem, a galeria mostra o tema do sistema e exibe um aviso dizendo
-isso. Melhor uma galeria de um tema só agora do que nenhuma.
+**Falta incluir na galeria** (pedido no BOARD §5): `MealCard`, `PhotoReview`,
+`Celebracao` e `DemoDeMovimento`. Enquanto não entrarem, esses quatro são
+código inalcançável — a mesma dívida R3 que os treze primeiros acabaram de
+sair.
 
 **Critério de pronto:** abre em `npx expo start --web` e em Android, rola do
 começo ao fim sem erro no console, e o Perf Monitor marca UI fps ≥ 55 durante a
@@ -966,6 +1181,26 @@ Nome por estrutura, nunca por conteúdo: `Card`, não `CartaoDeRefeicao`;
   dono: funcional). Não é necessariamente falha: a maioria dos controles tem
   texto visível, que já serve de nome acessível. Precisa de varredura, não de
   conserto cego.
+
+### Acrescentado na Rodada 2
+
+- **Quatro componentes novos ainda não alcançáveis** (regra: componente
+  entregue é componente que alguma rota alcança — real: `MealCard`,
+  `PhotoReview`, `Celebracao` e `DemoDeMovimento` não são importados por
+  nenhuma tela / classificação: corrigir, dono: funcional, pedido no BOARD §5).
+  É a R3 do fiscal, reaberta em escala menor, e registrada aqui de propósito:
+  a lição da Rodada 1 foi que isto precisa estar escrito, não subentendido.
+- **`/dev/gallery` viaja no bundle de produção** (regra: ferramenta de
+  desenvolvimento não pesa no app publicado — real: +3,93 kB gz no `dist/` /
+  classificação: corrigir, dono: funcional). `__DEV__` impede a renderização,
+  não o download. Uma linha em `metro.config.js` resolve.
+- **`app.json` fora de sincronia com `marca.ts`** (regra: white-label num
+  arquivo só — real: falta a configuração de `splash`, e `backgroundColor` é
+  `#FFFFFF` em vez do `fundo` do tema / classificação: corrigir, dono:
+  funcional, valores exatos no BOARD §5).
+- **Sem executor de teste em `app/`** (regra: comportamento acessível se prova,
+  não se promete — real: a prova de movimento reduzido é visual, na galeria /
+  classificação: aceito por ora, pedido de baixa prioridade no BOARD §6).
 
 **O que a auditoria encontrou em boa forma, e vale preservar:** **zero** cor
 literal (hex, `rgb`, `hsl`) fora de `tema.ts` em 35 arquivos, e **zero**

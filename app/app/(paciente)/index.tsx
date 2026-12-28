@@ -16,6 +16,7 @@ import {
   Txt,
 } from '@/componentes/base';
 import { BarraDaMeta, ListaDeItens } from '@/componentes/nutrientes';
+import { CartaoDeAgua } from '@/funcionalidades/agua/cartao-agua';
 import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
@@ -315,11 +316,21 @@ export default function Hoje() {
           </View>
         ) : null}
 
-        {/* Rotina */}
+        {/* Rotina. A água vem antes, em cartão próprio (spec 03). */}
         {dados.routine.length > 0 ? (
           <View style={{ gap: espaco.md }}>
             <Txt tipo="secao">{t('hoje.rotina')}</Txt>
-            {dados.routine.map((tarefa) => (
+            {dados.routine
+              .filter((tarefa) => tarefa.kind === 'water')
+              .map((tarefa) => (
+                <CartaoDeAgua
+                  key={tarefa.id}
+                  tarefa={tarefa}
+                  data={data}
+                  aoRegistrar={recarregar}
+                />
+              ))}
+            {dados.routine.filter((tarefa) => tarefa.kind !== 'water').map((tarefa) => (
               <Cartao key={tarefa.id} onPress={() => void marcarTarefa(tarefa)}>
                 <Linha style={{ justifyContent: 'space-between' }}>
                   <View style={{ flex: 1, gap: 2 }}>
