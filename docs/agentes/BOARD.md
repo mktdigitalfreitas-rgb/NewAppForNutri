@@ -180,13 +180,20 @@ Mapeamento feito pelo orquestrador; cada agente foi avisado do seu conjunto.
 | `design-dev-bridge:write-design-system-doc` | designer | extrair o sistema das 31 telas que já existem |
 | `design-skills:ux-strategy` | pesquisador | JTBD e mapa de oportunidade na priorização |
 | `design-skills:journey-mapping` | pesquisador | jornada dos 7 primeiros dias do paciente |
-| `Vulnify` (`decide_action`) | orquestrador | antes de cada publicação em produção, na Rodada 4 |
+| `Vulnify` (`decide_action`) | orquestrador | registra cada publicação da Rodada 4; ver a ressalva abaixo |
 | `Supabase` (MCP) | orquestrador | banco e função de borda; já em uso |
 
 **Usados com ressalva.** `superdesign` e `animatedwebs:*` (fundo em vídeo,
 gradiente WebGL, componente animado) são feitos para web. O alvo principal
 aqui é React Native em Android de médio porte, com orçamento de 60 fps. Ficam
 como referência visual apenas; nada de WebGL ou vídeo de fundo dentro do app.
+
+**Ressalva do Vulnify.** A organização está com `policies: []` e nenhum
+recurso registrado (o ensaio foi recusado com `400 unknown resource`). Com
+zero políticas ele não bloqueia nada: grava o evento e aprova. Serve como
+trilha de auditoria datada das publicações, o que já é mais do que havia, mas
+não como portão. Para impedir de fato alguma coisa, o dono do projeto precisa
+escrever ao menos uma política no painel. Está na lista de pendências dele.
 
 **Indisponíveis nesta sessão.** Os servidores de Figma, Intercom, Asana,
 Atlassian, ClickUp, Linear, Monday, Notion e Slack não conectaram: o proxy

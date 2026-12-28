@@ -327,3 +327,29 @@ Supabase recusa servir HTML; o GitHub Pages depende de escrita no repositório.
 conta devolveu 201 e o Código do Profissional, a tela de Pacientes carregou,
 recarregar manteve a sessão, e um link direto para uma rota interna abriu.
 Nenhum erro de console. As contas de teste foram apagadas do banco.
+
+## 22. O Vulnify entra como trilha de auditoria da publicação, não como portão
+
+O dono do projeto pediu que cada publicação em produção da Rodada 4 passasse
+pelo Vulnify. Antes de combinar isso no plano, consultei o que existe
+configurado na organização dele:
+
+- `list_policies` devolveu `{"policies": []}` — nenhuma política cadastrada.
+- O ensaio com `check_action` sobre um recurso de produção foi recusado com
+  `400 unknown resource`: nem o recurso nem o agente estão registrados ainda.
+
+Então a decisão é registrar com honestidade o que isso faz hoje. Com zero
+políticas, o Vulnify **não bloqueia nada**: ele devolve a decisão e grava o
+evento. Isso continua valendo a pena, porque passa a existir um registro
+datado de cada publicação em produção, com agente, recurso e destino — que é
+mais do que havia antes. Mas chamar isso de "portão" seria mentira: um portão
+que aprova tudo é um carimbo.
+
+Não criei um evento de exemplo para registrar o recurso. O servidor sugere
+isso, mas seria uma entrada falsa no histórico de auditoria de uma pessoa real.
+O recurso será registrado na primeira chamada de verdade, na Rodada 4, quando a
+publicação acontecer.
+
+Para o Vulnify realmente impedir alguma coisa, é preciso escrever ao menos uma
+política no painel dele. Fica anotado na lista de pendências do dono do
+projeto, e não como algo que eu possa resolver daqui.
