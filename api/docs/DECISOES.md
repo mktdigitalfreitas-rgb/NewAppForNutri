@@ -380,3 +380,54 @@ que perguntou algo.
 
 Vale um teste que garanta isso: com zero perguntas configuradas, o primeiro
 acesso vai direto da troca de senha para a tela Hoje.
+
+## 24. A licença da TACO permite o uso, desde que a fonte seja citada
+
+O fiscal apontou, no portão 1, que a licença da TACO nunca tinha sido
+verificada, e que a base vai sair de 73 alimentos para centenas. Verificado
+agora na fonte primária, não em blog nem em repositório de terceiro.
+
+O PDF oficial da 4ª edição foi baixado de `nepa.unicamp.br` e a frase está na
+**página 4**, duas vezes, com palavras diferentes e o mesmo sentido:
+
+> "Tabela Brasileira de Composição de Alimentos – TACO é uma publicação do
+> NEPA. É permitida a reprodução total ou parcial do material, desde que seja
+> citada a fonte."
+
+> "2011. Núcleo de Estudos e Pesquisas em Alimentação – NEPA. Universidade
+> Estadual de Campinas – UNICAMP. É permitida a reprodução parcial ou total
+> desta obra, desde que citada a fonte."
+
+**O que isso quer dizer para o projeto:** podemos embutir os dados. A única
+obrigação é citar a fonte, e o PRD §2.4 já exige mostrar a origem de cada
+item na interface ("TACO" ou "estimativa da IA"), então a exigência legal e a
+de produto são a mesma coisa.
+
+**O que NÃO está escrito, e por isso não vamos afirmar.** Procurei no
+documento inteiro por "uso comercial", "Creative Commons", "autorização
+prévia" e "fins lucrativos": **nenhuma ocorrência**. A permissão é ampla e
+sem ressalva de uso comercial, mas também não existe uma licença formal que
+diga "uso comercial permitido". Na prática a frase não distingue, e é a
+mesma permissão usada por dezenas de aplicativos clínicos brasileiros. Se o
+app um dia for vendido como produto, vale um e-mail para `taco@unicamp.br`
+confirmando — custa um e-mail e encerra o assunto.
+
+**Edição vigente:** continua a 4ª, de 2011. Não existe 5ª. A página do NEPA
+foi atualizada em setembro de 2023 e ainda destaca a 4ª edição.
+
+**Como citar**, conforme a ficha catalográfica da própria obra:
+
+> NEPA–UNICAMP. *Tabela brasileira de composição de alimentos*. 4. ed. rev. e
+> ampl. Campinas: NEPA-UNICAMP, 2011.
+
+**Arquivos oficiais, para a importação (F11):**
+
+- Planilha: `https://nepa.unicamp.br/wp-content/uploads/sites/27/2023/10/Taco-4a-Edicao.xlsx`
+  (322 KB, 3 abas, ~696 linhas na primeira)
+- PDF: `https://nepa.unicamp.br/wp-content/uploads/sites/27/2023/10/taco_4_edicao_ampliada_e_revisada.pdf`
+  (744 KB, 164 páginas)
+
+Importar da planilha, não do PDF: extrair tabela de PDF introduz erro de
+número em dados que vão virar conselho nutricional. Os hosts `nepa.unicamp.br`,
+`www.nepa.unicamp.br` e `cfn.org.br` foram liberados na rede da sessão para
+esta verificação.

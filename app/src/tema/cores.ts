@@ -1,4 +1,6 @@
+import { useContext } from 'react';
 import { useColorScheme } from 'react-native';
+import { ContextoDeTema, type NomeDeTema } from './contexto';
 import { marca } from './marca';
 
 /**
@@ -137,8 +139,21 @@ export type Cores = typeof claro;
 
 export const temas = { claro, escuro } as const;
 
+/**
+ * Nome do tema em vigor.
+ *
+ * Ordem: o que `<ProvedorDeTema/>` impuser; na falta dele, o aparelho. Os dois
+ * hooks são chamados sempre, em toda renderização — a escolha é do VALOR, não
+ * de chamar ou não um hook.
+ */
+export function useNomeDoTema(): NomeDeTema {
+  const imposto = useContext(ContextoDeTema);
+  const sistema = useColorScheme();
+  return imposto ?? (sistema === 'dark' ? 'escuro' : 'claro');
+}
+
 export function useCores(): Cores {
-  return useColorScheme() === 'dark' ? escuro : claro;
+  return temas[useNomeDoTema()];
 }
 
 /** Útil para a galeria e para teste: o tema pelo nome, sem passar pelo sistema. */

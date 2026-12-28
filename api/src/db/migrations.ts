@@ -364,4 +364,63 @@ ALTER TABLE analysis_usage    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE analysis_feedback ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 2,
+    name: 'dona_da_foto',
+    sql: `
+-- A DONA DA FOTO, desde o upload.
+--
+-- Até aqui, de quem era um arquivo de foto só se sabia DEPOIS de o paciente
+-- salvar a refeição que o referencia — e, enquanto isso não acontecia,
+-- \`GET /photos/:arquivo\` entregava a imagem a qualquer paciente logado
+-- (achado A2 de docs/SEGURANCA.md) e qualquer paciente podia reivindicar o
+-- arquivo para si gravando uma refeição com o nome dele (achado B2).
+--
+-- Esta tabela registra o autor no momento do upload. A partir dela a dona
+-- é uma pergunta com resposta única, feita a uma função central
+-- (src/security/fotos.ts), e "sem dona conhecida" passa a significar 404
+-- para todo mundo, em vez de 200 para qualquer um.
+CREATE TABLE IF NOT EXISTS photo_uploads (
+  file       text   PRIMARY KEY,
+  patient_id bigint NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_photo_uploads_patient ON photo_uploads (patient_id);
+ALTER TABLE photo_uploads ENABLE ROW LEVEL SECURITY;
+
+-- Fotos que já existem: a dona é quem registrou a refeição mais antiga que
+-- aponta para o arquivo. Sem isto, a regra nova trancaria para fora os
+-- pacientes que já têm diário — e a correção não pode custar acesso a dado
+-- legítimo.
+INSERT INTO photo_uploads (file, patient_id, created_at)
+SELECT DISTINCT ON (photo_file) photo_file, patient_id, created_at
+  FROM meal_logs
+ WHERE photo_file IS NOT NULL
+ ORDER BY photo_file, id ASC
+ON CONFLICT (file) DO NOTHING;
+
+-- Um arquivo, uma refeição. É a defesa que NÃO depende de a rota lembrar de
+-- conferir: mesmo que alguém esqueça a checagem de dona, o sequestro do
+-- arquivo falha no banco.
+--
+-- Duplicatas anteriores (se houver) perdem a referência à foto nas linhas
+-- mais novas; a linha mais antiga, que é a da dona, fica intacta. Soltar a
+-- referência é preferível a apagar a refeição de alguém.
+UPDATE meal_logs SET photo_file = NULL
+ WHERE photo_file IS NOT NULL
+   AND id NOT IN (
+     SELECT MIN(id) FROM meal_logs WHERE photo_file IS NOT NULL GROUP BY photo_file
+   );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_meal_logs_photo_file
+    ON meal_logs (photo_file) WHERE photo_file IS NOT NULL;
+
+-- REVOGAÇÃO DE SESSÃO (achado M4).
+--
+-- Não havia gesto nenhum capaz de derrubar um token: trocar a senha deixava
+-- a sessão copiada valendo por até 30 dias. Esta coluna é o corte: todo
+-- token emitido ANTES dela deixa de valer. A troca de senha a empurra para
+-- agora, que é o que a pessoa espera quando troca a senha por medo.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sessions_valid_from timestamptz;
+`,
+  },
 ];

@@ -1,5 +1,7 @@
+import { useContext } from 'react';
 import { Easing, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import type { WithSpringConfig, WithTimingConfig } from 'react-native-reanimated';
+import { ContextoDeMovimento } from './contexto';
 
 /**
  * Movimento.
@@ -63,7 +65,12 @@ export type Movimento = {
  * inconsistentes entre plataformas.
  */
 export function useMovimento(): Movimento {
-  const reduzido = useReducedMotion();
+  // `<ProvedorDeMovimento/>` tem a última palavra; sem ele, vale o aparelho.
+  // É esse override que permite demonstrar lado a lado, na galeria, que o
+  // movimento reduzido realmente desliga a animação.
+  const imposto = useContext(ContextoDeMovimento);
+  const doSistema = useReducedMotion();
+  const reduzido = imposto ?? doSistema;
 
   if (reduzido) {
     return {

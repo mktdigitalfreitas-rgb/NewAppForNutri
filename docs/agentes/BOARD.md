@@ -81,7 +81,7 @@ Levantada pelo orquestrador na Rodada 0; o fiscal confirma ou desmente.
 | F8 | `docs/DESIGN.md` | designer | [M] |
 | F9 | Backlog e specs de referências | pesquisador | [M] |
 | F10 | `RELATORIO_FISCAL.md` | fiscal | [M] |
-| F11 | Base TACO completa (hoje são 73 alimentos) | funcional | [M] |
+| F11 | Base TACO completa (hoje 73; a planilha oficial tem ~696 linhas). **Licença verificada na fonte: pode, citando a fonte** — ver DECISOES §24, com os links oficiais | funcional | [M] |
 | F12 | `docs/API.md`, `docs/ROTEIRO_DE_TESTE.md`, Dockerfile, `eas.json` | funcional | [M] (`.env.example` conferido e completado na Rodada 1, nos dois pacotes) |
 | F13 | Marca num único arquivo (white-label) | designer | [M] |
 | F14 | Modo escuro | designer | [M] |
@@ -111,6 +111,12 @@ Não entra agora: `api/` responde em português em algumas mensagens de erro. O
 app mostra o que a API manda, então um dia essas mensagens precisam virar código
 mais texto, não texto pronto. Fica para quando houver segundo idioma; registrar
 aqui para não se perder.
+
+### Resolvido pelo orquestrador depois do portão 1
+- **Licença da TACO**: verificada no PDF oficial, página 4. Reprodução total
+  ou parcial permitida desde que citada a fonte. Sem menção a uso comercial,
+  Creative Commons ou autorização prévia. 4ª edição de 2011 é a vigente.
+  Planilha oficial localizada para a importação. Detalhes em DECISOES §24.
 
 ### Bloqueado por algo que só o dono do projeto pode dar
 - `ANTHROPIC_API_KEY`: a análise de foto roda em modo simulado. `npm run eval`

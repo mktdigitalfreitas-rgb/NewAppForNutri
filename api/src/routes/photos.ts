@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { findPatientById } from '../data/patients.js';
 import { notFound } from '../lib/errors.js';
 import { contentTypeOf, isValidPhotoName } from '../lib/photos.js';
+import { donaDaFoto } from '../security/fotos.js';
 import { canAccessPatient, requireAuth } from './guards.js';
 
 /**
@@ -11,24 +12,26 @@ import { canAccessPatient, requireAuth } from './guards.js';
  * Só o paciente dono ou o nutricionista responsável conseguem baixar. E o
  * arquivo só é buscado DEPOIS de a autorização passar — assim um pedido não
  * autorizado não gera nem leitura no Storage.
+ *
+ * **O que mudou na Rodada 2 (achados A2 e B2).** A dona do arquivo era
+ * descoberta por `meal_logs`, e enquanto a refeição não fosse salva a rota
+ * entregava a imagem a *qualquer* paciente logado — o fiscal baixou a foto de
+ * uma paciente com o token de outro. Agora a dona vem de `donaDaFoto()`, que
+ * a conhece desde o upload, e **sem dona conhecida é 404 para todo mundo**,
+ * inclusive para pacientes. Errar fechado custa, no pior caso, o dono não ver
+ * a própria foto por alguns segundos; errar aberto custa a foto de um
+ * paciente na tela de outro.
  */
 export async function photoRoutes(app: FastifyInstance): Promise<void> {
   app.get('/photos/:file', { preHandler: requireAuth }, async (request, reply) => {
     const params = z.object({ file: z.string().min(5).max(80) }).parse(request.params);
     if (!isValidPhotoName(params.file)) throw notFound('Foto não encontrada.');
 
-    const owner = await app.db.get<{ patient_id: number }>(
-      'SELECT patient_id FROM meal_logs WHERE photo_file = @file LIMIT 1',
-      { file: params.file },
-    );
+    const donaId = await donaDaFoto(app.db, params.file);
+    if (donaId === null) throw notFound('Foto não encontrada.');
 
-    if (owner) {
-      const patient = await findPatientById(app.db, owner.patient_id);
-      if (!patient || !canAccessPatient(request, patient)) throw notFound('Foto não encontrada.');
-    } else if (request.auth.role !== 'patient') {
-      // Foto recém-enviada, ainda sem refeição salva: só um paciente a vê.
-      throw notFound('Foto não encontrada.');
-    }
+    const patient = await findPatientById(app.db, donaId);
+    if (!patient || !canAccessPatient(request, patient)) throw notFound('Foto não encontrada.');
 
     const body = await app.photos.get(params.file);
     if (!body) throw notFound('Foto não encontrada.');

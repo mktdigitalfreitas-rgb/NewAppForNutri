@@ -34,7 +34,14 @@ import type { MealItem } from '../data/types.js';
 import { config } from '../config.js';
 import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
 import { badRequest, forbidden, notFound, tooManyRequests } from '../lib/errors.js';
-import { deletePhoto, isAcceptedMediaType, readPhotoAsBase64, savePhoto } from '../lib/photos.js';
+import {
+  deletePhoto,
+  isAcceptedMediaType,
+  isValidPhotoName,
+  readPhotoAsBase64,
+  savePhoto,
+} from '../lib/photos.js';
+import { esquecerFoto, pacientePodeUsarFoto, registrarUploadDeFoto } from '../security/fotos.js';
 import { currentPatient, requirePatient } from './guards.js';
 import {
   commentPublic,
@@ -47,6 +54,21 @@ import {
 const isoDate = z
   .string()
   .refine(isIsoDate, 'Informe a data no formato AAAA-MM-DD.');
+
+/**
+ * Nome de foto vindo do cliente.
+ *
+ * Era `z.string().max(80)` — texto livre. O fiscal gravou
+ * `{"photoFile":"../../etc/passwd"}` e o valor cru saiu no `GET /feed` da
+ * nutricionista. O regex que valida isso já existia duas funções adiante, em
+ * `lib/photos.ts`; agora ele é aplicado na ENTRADA, que é onde ele custa
+ * menos e protege mais. Validar o formato não basta sozinho: cada rota
+ * confere também de quem é o arquivo (`pacientePodeUsarFoto`).
+ */
+const nomeDeFoto = z
+  .string()
+  .max(80)
+  .refine(isValidPhotoName, 'Foto inválida.');
 
 const itemSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -272,7 +294,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
           .array(z.object({ foodId: z.coerce.number().int().positive(), grams: z.coerce.number().positive().max(5000) }))
           .max(30)
           .optional(),
-        photoFile: z.string().max(80).nullable().optional(),
+        photoFile: nomeDeFoto.nullable().optional(),
         origin: z.enum(['manual', 'photo_ai', 'text_ai']).default('manual'),
         hungerBefore: z.coerce.number().int().min(1).max(5).nullable().optional(),
         hungerAfter: z.coerce.number().int().min(1).max(5).nullable().optional(),
@@ -283,6 +305,11 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
 
     const patient = await me(request);
     await requireFeature(patient.id, 'diary_enabled', 'O diário está desativado na sua conta.');
+    // A foto tem de ser SUA. Sem isto, gravar uma refeição com o arquivo de
+    // outro paciente transferia a dona do arquivo (achado B2).
+    if (body.photoFile && !(await pacientePodeUsarFoto(app.db, body.photoFile, patient.id))) {
+      throw badRequest('Esta foto não é sua.');
+    }
     const settings = await getSettings(app.db, patient.id);
 
     const items: MealItem[] = [...body.items];
@@ -349,6 +376,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       throw notFound('Refeição não encontrada.');
     }
     await deletePhoto(app.photos, existing.photo_file);
+    await esquecerFoto(app.db, existing.photo_file);
     await deleteMealLog(app.db, params.id);
     return { ok: true };
   });
@@ -426,7 +454,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         imageBase64: z.string().min(1).optional(),
         mediaType: z.string().default('image/jpeg'),
         /** Para reanalisar a foto já enviada, respondendo às perguntas. */
-        photoFile: z.string().max(80).optional(),
+        photoFile: nomeDeFoto.optional(),
         answers: z.string().trim().max(500).optional(),
       })
       .refine((value) => value.imageBase64 || value.photoFile, 'Envie a foto.')
@@ -447,14 +475,27 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     let imageBase64: string;
     let mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
 
+    // Reanálise: o arquivo nomeado pelo cliente só vale se for dele. Sem
+    // esta linha, `{"photoFile":"<arquivo de outro>"}` devolvia a descrição
+    // do prato alheio (achado A2, reproduzido pelo fiscal com 200).
+    if (body.photoFile && !(await pacientePodeUsarFoto(app.db, body.photoFile, patient.id))) {
+      throw badRequest('Não encontramos a foto desta análise. Tire a foto novamente.');
+    }
+
     if (body.imageBase64) {
       if (!isAcceptedMediaType(body.mediaType)) {
         throw badRequest('Formato de imagem não aceito. Envie JPEG, PNG ou WebP.');
       }
       mediaType = body.mediaType;
       // Reaproveita o arquivo quando é uma reanálise da mesma foto.
-      photoFile =
-        body.photoFile ?? (await savePhoto(app.photos, body.imageBase64, body.mediaType)).file;
+      if (body.photoFile) {
+        photoFile = body.photoFile;
+      } else {
+        photoFile = (await savePhoto(app.photos, body.imageBase64, body.mediaType)).file;
+        // A dona passa a ser conhecida AQUI, no upload — não quando (e se) a
+        // refeição for salva.
+        await registrarUploadDeFoto(app.db, photoFile, patient.id);
+      }
       imageBase64 = body.imageBase64;
     } else {
       // Só o nome do arquivo: releia a foto guardada em vez de pedir de novo.
@@ -503,7 +544,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         dietMealId: z.coerce.number().int().positive().nullable().optional(),
         title: z.string().trim().min(1).max(120),
         description: z.string().trim().max(2000).nullable().optional(),
-        photoFile: z.string().max(80).nullable().optional(),
+        photoFile: nomeDeFoto.nullable().optional(),
         estimatedItems: z.array(itemSchema).max(30),
         items: z.array(itemSchema).max(30),
       })
@@ -511,6 +552,9 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
 
     const patient = await me(request);
     await requireFeature(patient.id, 'diary_enabled', 'O diário está desativado na sua conta.');
+    if (body.photoFile && !(await pacientePodeUsarFoto(app.db, body.photoFile, patient.id))) {
+      throw badRequest('Esta foto não é sua.');
+    }
 
     const meal = await createMealLog(app.db, {
       patientId: patient.id,

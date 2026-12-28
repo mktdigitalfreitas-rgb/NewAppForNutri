@@ -16,7 +16,21 @@
  */
 
 // Cor
-export { useCores, coresDoTema, temas, type Cores } from './cores';
+export { useCores, useNomeDoTema, coresDoTema, temas, type Cores } from './cores';
+
+// Aparência: provedores de tema e de movimento (escolha manual + galeria)
+export {
+  ProvedorDeTema,
+  ProvedorDeMovimento,
+  ProvedorDeAparencia,
+  usePreferenciaDeTema,
+  usePreferenciaDeMovimento,
+} from './provedor';
+export type {
+  NomeDeTema,
+  PreferenciaDeTema,
+  PreferenciaDeMovimento,
+} from './contexto';
 
 // Marca (white-label: nome, cor, logo num arquivo só)
 export { marca, type Marca } from './marca';
