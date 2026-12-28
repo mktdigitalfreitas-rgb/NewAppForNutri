@@ -17,6 +17,7 @@ import {
   criarNutricionista,
   criarPaciente,
   criarPlano,
+  hojeISO,
   type Harness,
   type Nutricionista,
   type Paciente,
@@ -42,7 +43,7 @@ beforeAll(async () => {
   const refeicao = await chamar(h.app, 'POST', '/me/meals', {
     token: joao.token,
     body: {
-      date: '2026-12-09',
+      date: hojeISO(),
       title: 'Almoço',
       items: [
         { name: 'Arroz', grams: 150, kcal: 192, protein_g: 3.8, carb_g: 42.2, fat_g: 0.3, source: 'taco' },
@@ -247,7 +248,7 @@ describe('o paciente não alcança o dado de outro paciente', () => {
     expect(apagar.status).toBe(404);
 
     // A refeição do João segue lá, com o título original.
-    const diario = await chamar(h.app, 'GET', '/me/diary?from=2026-12-09&to=2026-12-09', {
+    const diario = await chamar(h.app, 'GET', `/me/diary?from=${hojeISO()}&to=${hojeISO()}`, {
       token: joao.token,
     });
     expect(diario.body.meals[0].title).toBe('Almoço');
@@ -258,7 +259,7 @@ describe('o paciente não alcança o dado de outro paciente', () => {
     const refeicaoDoPlanoDoJoao = plano.body.meals[0].id;
     const resposta = await chamar(h.app, 'POST', '/me/meal-check', {
       token: maria.token,
-      body: { dietMealId: refeicaoDoPlanoDoJoao, date: '2026-12-09', done: true },
+      body: { dietMealId: refeicaoDoPlanoDoJoao, date: hojeISO(), done: true },
     });
     expect(resposta.status).toBe(404);
   });

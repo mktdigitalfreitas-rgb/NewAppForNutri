@@ -13,6 +13,9 @@ import {
   chamar,
   criarApp,
   criarNutricionista,
+  diasAtras,
+  hojeISO,
+  ontemISO,
   type Harness,
   type Nutricionista,
 } from './apoio.js';
@@ -128,7 +131,7 @@ describe('o dia do paciente', () => {
   });
 
   it('a tela "Hoje" traz o plano, a rotina e o resumo numa chamada', async () => {
-    const hoje = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const hoje = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     expect(hoje.status).toBe(200);
     expect(hoje.body.plan).toHaveLength(3);
     expect(hoje.body.routine).toHaveLength(1);
@@ -137,46 +140,46 @@ describe('o dia do paciente', () => {
   });
 
   it('"Fiz ✓" é idempotente: tocar duas vezes não cria dois registros', async () => {
-    const hoje = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const hoje = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     const cafe = hoje.body.plan[0];
 
     await chamar(h.app, 'POST', '/me/meal-check', {
       token: carla.token,
-      body: { dietMealId: cafe.id, date: '2026-12-09', done: true },
+      body: { dietMealId: cafe.id, date: hojeISO(), done: true },
     });
     await chamar(h.app, 'POST', '/me/meal-check', {
       token: carla.token,
-      body: { dietMealId: cafe.id, date: '2026-12-09', done: true },
+      body: { dietMealId: cafe.id, date: hojeISO(), done: true },
     });
 
-    const depois = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const depois = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     expect(depois.body.plan[0].done).toBe(true);
     const marcados = await h.db.all<{ total: number }>(
       'SELECT COUNT(*)::int AS total FROM meal_checks WHERE patient_id = @id AND date = @date',
-      { id: carla.id, date: '2026-12-09' },
+      { id: carla.id, date: hojeISO() },
     );
     expect(marcados[0]!.total).toBe(1);
   });
 
   it('desmarcar desfaz', async () => {
-    const hoje = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const hoje = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     const cafe = hoje.body.plan[0];
     await chamar(h.app, 'POST', '/me/meal-check', {
       token: carla.token,
-      body: { dietMealId: cafe.id, date: '2026-12-09', done: false },
+      body: { dietMealId: cafe.id, date: hojeISO(), done: false },
     });
-    const depois = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const depois = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     expect(depois.body.plan[0].done).toBe(false);
   });
 
   it('registrar a refeição do plano já a marca como cumprida', async () => {
-    const hoje = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const hoje = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     const almoco = hoje.body.plan[1];
 
     await chamar(h.app, 'POST', '/me/meals', {
       token: carla.token,
       body: {
-        date: '2026-12-09',
+        date: hojeISO(),
         title: 'Almoço',
         dietMealId: almoco.id,
         items: [
@@ -186,7 +189,7 @@ describe('o dia do paciente', () => {
       },
     });
 
-    const depois = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const depois = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     // Não precisou tocar em "Fiz ✓": quem registrou cumpriu.
     expect(depois.body.plan[1].done).toBe(true);
     expect(depois.body.totals.kcal).toBe(319);
@@ -196,7 +199,7 @@ describe('o dia do paciente', () => {
     const criada = await chamar(h.app, 'POST', '/me/meals', {
       token: carla.token,
       body: {
-        date: '2026-12-10',
+        date: ontemISO(),
         title: 'Jantar',
         kcal: 10, // o cliente tenta dizer que o jantar teve 10 kcal
         items: [
@@ -210,13 +213,13 @@ describe('o dia do paciente', () => {
   });
 
   it('a tarefa de rotina guarda o valor informado', async () => {
-    const hoje = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const hoje = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     const agua = hoje.body.routine[0];
     await chamar(h.app, 'POST', '/me/routine-check', {
       token: carla.token,
-      body: { taskId: agua.id, date: '2026-12-09', done: true, value: 1500 },
+      body: { taskId: agua.id, date: hojeISO(), done: true, value: 1500 },
     });
-    const depois = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: carla.token });
+    const depois = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: carla.token });
     expect(depois.body.routine[0].done).toBe(true);
     expect(depois.body.routine[0].value).toBe(1500);
   });
@@ -226,27 +229,27 @@ describe('o dia do paciente', () => {
     // porque o servidor está em outro fuso.
     await chamar(h.app, 'POST', '/me/weight', {
       token: carla.token,
-      body: { date: '2026-01-01', weightKg: 70.5 },
+      body: { date: diasAtras(300), weightKg: 70.5 },
     });
-    const progresso = await chamar(h.app, 'GET', '/me/progress?days=365&to=2026-12-09', {
+    const progresso = await chamar(h.app, 'GET', `/me/progress?days=365&to=${hojeISO()}`, {
       token: carla.token,
     });
-    expect(progresso.body.weights.some((w: any) => w.date === '2026-01-01')).toBe(true);
+    expect(progresso.body.weights.some((w: any) => w.date === diasAtras(300))).toBe(true);
   });
 
   it('o peso do mesmo dia é substituído, não duplicado', async () => {
     await chamar(h.app, 'POST', '/me/weight', {
       token: carla.token,
-      body: { date: '2026-12-09', weightKg: 80 },
+      body: { date: hojeISO(), weightKg: 80 },
     });
     await chamar(h.app, 'POST', '/me/weight', {
       token: carla.token,
-      body: { date: '2026-12-09', weightKg: 79.5 },
+      body: { date: hojeISO(), weightKg: 79.5 },
     });
-    const progresso = await chamar(h.app, 'GET', '/me/progress?days=30&to=2026-12-09', {
+    const progresso = await chamar(h.app, 'GET', `/me/progress?days=30&to=${hojeISO()}`, {
       token: carla.token,
     });
-    const doDia = progresso.body.weights.filter((w: any) => w.date === '2026-12-09');
+    const doDia = progresso.body.weights.filter((w: any) => w.date === hojeISO());
     expect(doDia).toHaveLength(1);
     expect(doDia[0].weightKg).toBe(79.5);
   });

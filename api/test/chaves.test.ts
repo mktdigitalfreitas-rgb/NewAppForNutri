@@ -16,6 +16,8 @@ import {
   criarNutricionista,
   criarPaciente,
   criarPlano,
+  hojeISO,
+  ontemISO,
   type Harness,
   type Nutricionista,
   type Paciente,
@@ -40,7 +42,7 @@ beforeAll(async () => {
   await chamar(h.app, 'POST', '/me/meals', {
     token: joao.token,
     body: {
-      date: '2026-12-09',
+      date: hojeISO(),
       title: 'Almoço',
       dietMealId: plano[1]!.id,
       items: [
@@ -50,7 +52,7 @@ beforeAll(async () => {
   });
   await chamar(h.app, 'POST', '/me/weight', {
     token: joao.token,
-    body: { date: '2026-12-09', weightKg: 91.4 },
+    body: { date: hojeISO(), weightKg: 91.4 },
   });
 });
 
@@ -61,7 +63,7 @@ afterAll(async () => {
 describe('showCalories', () => {
   it('ligada, a meta e os totais chegam ao paciente', async () => {
     await chave('showCalories', true);
-    const hoje = await chamar(h.app, 'GET', '/me/today?date=2026-12-09', { token: joao.token });
+    const hoje = await chamar(h.app, 'GET', `/me/today?date=${hojeISO()}`, { token: joao.token });
     expect(hoje.body.goals.kcal).toBe(2100);
     expect(hoje.body.totals.kcal).toBe(192);
     expect(hoje.body.meals[0].kcal).toBe(192);
@@ -72,10 +74,10 @@ describe('showCalories', () => {
 
     for (const url of [
       '/me',
-      '/me/today?date=2026-12-09',
+      `/me/today?date=${hojeISO()}`,
       '/me/plan',
-      '/me/diary?from=2026-12-09&to=2026-12-09',
-      '/me/progress?days=30&to=2026-12-09',
+      `/me/diary?from=${hojeISO()}&to=${hojeISO()}`,
+      `/me/progress?days=30&to=${hojeISO()}`,
     ]) {
       const resposta = await chamar(h.app, 'GET', url, { token: joao.token });
       const texto = JSON.stringify(resposta.body);
@@ -89,7 +91,7 @@ describe('showCalories', () => {
   it('desligada, o item da refeição mantém nome e gramas', async () => {
     // O paciente precisa reconhecer o que ele mesmo registrou. Some o número,
     // não o alimento.
-    const diario = await chamar(h.app, 'GET', '/me/diary?from=2026-12-09&to=2026-12-09', {
+    const diario = await chamar(h.app, 'GET', `/me/diary?from=${hojeISO()}&to=${hojeISO()}`, {
       token: joao.token,
     });
     const item = diario.body.meals[0].items[0];
@@ -111,7 +113,7 @@ describe('showCalories', () => {
 describe('showWeight', () => {
   it('desligada, o peso não sai para o paciente', async () => {
     await chave('showWeight', false);
-    for (const url of ['/me', '/me/today?date=2026-12-09', '/me/progress?days=30&to=2026-12-09']) {
+    for (const url of ['/me', `/me/today?date=${hojeISO()}`, `/me/progress?days=30&to=${hojeISO()}`]) {
       const resposta = await chamar(h.app, 'GET', url, { token: joao.token });
       const texto = JSON.stringify(resposta.body);
       expect(texto, url).not.toContain('91.4');
@@ -132,7 +134,7 @@ describe('as chaves de recurso', () => {
     await chave('diaryEnabled', false);
     const resposta = await chamar(h.app, 'POST', '/me/meals', {
       token: joao.token,
-      body: { date: '2026-12-10', title: 'Jantar', items: [] },
+      body: { date: ontemISO(), title: 'Jantar', items: [] },
     });
     expect(resposta.status).toBe(403);
     expect(resposta.body.message).toContain('desativado');
@@ -155,7 +157,7 @@ describe('as chaves de recurso', () => {
     await chave('measurementsEnabled', false);
     const resposta = await chamar(h.app, 'POST', '/me/measurements', {
       token: joao.token,
-      body: { date: '2026-12-09', waistCm: 95 },
+      body: { date: hojeISO(), waistCm: 95 },
     });
     expect(resposta.status).toBe(403);
     await chave('measurementsEnabled', true);

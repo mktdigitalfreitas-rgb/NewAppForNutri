@@ -16,6 +16,7 @@ import {
   criarApp,
   criarNutricionista,
   criarPaciente,
+  hojeISO,
   PNG_1X1,
   type Harness,
   type Nutricionista,
@@ -186,7 +187,7 @@ describe('a rota de análise', () => {
     });
     const semEstimativa = await chamar(h.app, 'POST', '/me/meals/from-analysis', {
       token: joao.token,
-      body: { date: '2026-12-09', title: 'Almoço', items: analise.body.items },
+      body: { date: hojeISO(), title: 'Almoço', items: analise.body.items },
     });
     expect(semEstimativa.status).toBe(400);
   });
@@ -213,7 +214,7 @@ describe('a rota de análise', () => {
     const criada = await chamar(h.app, 'POST', '/me/meals/from-analysis', {
       token: joao.token,
       body: {
-        date: '2026-12-09',
+        date: hojeISO(),
         title: 'Almoço',
         photoFile: analise.body.photoFile,
         // As duas versões são obrigatórias: é o par estimado/corrigido que

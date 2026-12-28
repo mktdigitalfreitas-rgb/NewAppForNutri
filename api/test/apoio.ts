@@ -14,6 +14,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { upsertFoods } from '../src/data/foods.js';
 import { createPgliteDb, runMigrations, type Db } from '../src/db/index.js';
+import { addDays, todayUtc } from '../src/lib/dates.js';
 
 process.env.JWT_SECRET ??= 'segredo-de-teste-com-tamanho-mais-que-suficiente';
 
@@ -36,6 +37,28 @@ export async function criarApp(): Promise<Harness> {
     },
   };
 }
+
+/**
+ * Datas de teste, SEMPRE relativas ao dia em que a suíte roda.
+ *
+ * As rotas de leitura usam janelas que terminam HOJE: `/patients/:id/diary`
+ * assume `days=14`, `/me/progress` assume `days=30`, a aderência idem. Um
+ * teste que grava numa data fixa passa na semana em que foi escrito e falha
+ * semanas depois, quando aquele dia sai da janela — foi exatamente o que
+ * aconteceu com `2026-12-09`. Por isso nenhum teste escreve data literal:
+ * pede o dia a estas funções, que usam o mesmo calendário UTC de
+ * `src/lib/dates.ts`, o mesmo que o servidor usa quando o app não informa o
+ * dia. Assim a suíte não tem data de validade.
+ */
+export function diasAtras(n: number): string {
+  return addDays(todayUtc(), -n);
+}
+
+/** O dia de hoje, `AAAA-MM-DD`. */
+export const hojeISO = (): string => diasAtras(0);
+
+/** Ontem: quando o teste precisa de um dia que não seja hoje. */
+export const ontemISO = (): string => diasAtras(1);
 
 export interface Resposta<T = any> {
   status: number;
