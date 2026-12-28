@@ -6,6 +6,7 @@ import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import { Aviso, Botao, Campo, Cartao, Linha, Tela, Txt } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
+import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
 
 interface Codigo {
@@ -53,7 +54,7 @@ export default function Ferramentas() {
 
   async function copiar(texto: string, oQue: string) {
     await Clipboard.setStringAsync(texto);
-    setRecado(`${oQue} copiado.`);
+    setRecado(t('ferramentas.copiado', { oQue }));
   }
 
   async function trocarCodigo() {
@@ -63,7 +64,7 @@ export default function Ferramentas() {
       await chamarApi<Codigo>('/invite-code/rotate', { metodo: 'POST', token });
       await codigo.recarregar();
       setConfirmandoTroca(false);
-      setRecado('Código novo gerado. O antigo não funciona mais.');
+      setRecado(t('ferramentas.codigoNovoGerado'));
     } catch (e) {
       setErroDaAcao(mensagemDoErro(e));
     } finally {
@@ -86,7 +87,7 @@ export default function Ferramentas() {
       await chamarApi('/quick-replies', { metodo: 'PUT', token, corpo: { bodies } });
       await respostas.recarregar();
       setEditando(false);
-      setRecado('Respostas prontas salvas.');
+      setRecado(t('ferramentas.respostasSalvas'));
     } catch (e) {
       setErroDaAcao(mensagemDoErro(e));
     } finally {
@@ -103,16 +104,15 @@ export default function Ferramentas() {
           void respostas.recarregar();
         }}
       >
-        <Txt tipo="titulo">Ferramentas</Txt>
+        <Txt tipo="titulo">{t('ferramentas.titulo')}</Txt>
         {codigo.erro ? <Aviso texto={codigo.erro} /> : null}
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
         {recado ? <Aviso texto={recado} tipo="ok" /> : null}
 
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Código do Profissional</Txt>
+          <Txt tipo="secao">{t('ferramentas.codigoDoProfissional')}</Txt>
           <Txt tipo="legenda" cor="fraco">
-            Com este par, o paciente se cadastra sozinho e já cai na sua lista. Divulgue o código
-            à vontade; mande o PIN só para quem você quer atender.
+            {t('ferramentas.explicacaoDoCodigo')}
           </Txt>
 
           <View style={{ gap: espaco.sm }}>
@@ -125,7 +125,7 @@ export default function Ferramentas() {
                 gap: 4,
               }}
             >
-              <Txt tipo="legenda" cor="apagado">código</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('ferramentas.rotuloCodigo')}</Txt>
               <Txt tipo="numero" cor="principal">{codigo.dados?.code ?? '—'}</Txt>
             </View>
             <View
@@ -137,24 +137,24 @@ export default function Ferramentas() {
                 gap: 4,
               }}
             >
-              <Txt tipo="legenda" cor="apagado">PIN</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('ferramentas.rotuloPin')}</Txt>
               <Txt tipo="numero">{codigo.dados?.pin ?? '—'}</Txt>
             </View>
           </View>
 
           <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
             <Botao
-              titulo="Copiar código"
+              titulo={t('ferramentas.copiarCodigo')}
               variante="secundario"
               icone="copy-outline"
-              onPress={() => void copiar(codigo.dados?.code ?? '', 'Código')}
+              onPress={() => void copiar(codigo.dados?.code ?? '', t('ferramentas.codigoDoProfissional'))}
               desabilitado={!codigo.dados}
             />
             <Botao
-              titulo="Copiar PIN"
+              titulo={t('ferramentas.copiarPin')}
               variante="secundario"
               icone="copy-outline"
-              onPress={() => void copiar(codigo.dados?.pin ?? '', 'PIN')}
+              onPress={() => void copiar(codigo.dados?.pin ?? '', t('ferramentas.rotuloPin'))}
               desabilitado={!codigo.dados}
             />
           </Linha>
@@ -162,18 +162,17 @@ export default function Ferramentas() {
           {confirmandoTroca ? (
             <View style={{ gap: espaco.sm }}>
               <Txt tipo="legenda" cor="alerta">
-                O código e o PIN atuais param de funcionar na hora. Quem já é seu paciente
-                continua igual — o código só vale na entrada.
+                {t('ferramentas.avisoDaTroca')}
               </Txt>
               <Linha style={{ gap: espaco.sm }}>
                 <Botao
-                  titulo="Gerar novo"
+                  titulo={t('ferramentas.gerarNovo')}
                   variante="perigo"
                   onPress={trocarCodigo}
                   carregando={trocando}
                 />
                 <Botao
-                  titulo="Cancelar"
+                  titulo={t('ferramentas.cancelar')}
                   variante="texto"
                   onPress={() => setConfirmandoTroca(false)}
                 />
@@ -181,7 +180,7 @@ export default function Ferramentas() {
             </View>
           ) : (
             <Botao
-              titulo="Gerar um código novo"
+              titulo={t('ferramentas.gerarUmCodigoNovo')}
               variante="texto"
               onPress={() => setConfirmandoTroca(true)}
             />
@@ -189,9 +188,9 @@ export default function Ferramentas() {
         </Cartao>
 
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Respostas prontas</Txt>
+          <Txt tipo="secao">{t('ferramentas.respostasProntas')}</Txt>
           <Txt tipo="legenda" cor="fraco">
-            Aparecem como atalho quando você comenta uma refeição ou responde uma mensagem.
+            {t('ferramentas.explicacaoDasRespostas')}
           </Txt>
 
           {editando ? (
@@ -200,7 +199,7 @@ export default function Ferramentas() {
                 <Linha key={indice} style={{ gap: espaco.sm, alignItems: 'flex-end' }}>
                   <View style={{ flex: 1 }}>
                     <Campo
-                      rotulo={`Resposta ${indice + 1}`}
+                      rotulo={t('ferramentas.respostaN', { n: indice + 1 })}
                       valor={texto}
                       onChange={(valor) =>
                         setTextos((atual) =>
@@ -212,22 +211,22 @@ export default function Ferramentas() {
                     />
                   </View>
                   <Botao
-                    titulo="Tirar"
+                    titulo={t('ferramentas.tirar')}
                     variante="texto"
                     onPress={() => setTextos((atual) => atual.filter((_, i) => i !== indice))}
                   />
                 </Linha>
               ))}
               <Botao
-                titulo="Adicionar resposta"
+                titulo={t('ferramentas.adicionarResposta')}
                 variante="secundario"
                 icone="add"
                 onPress={() => setTextos((atual) => [...atual, ''])}
                 desabilitado={textos.length >= 20}
               />
               <Linha style={{ gap: espaco.sm }}>
-                <Botao titulo="Salvar" onPress={salvarRespostas} carregando={salvando} />
-                <Botao titulo="Cancelar" variante="texto" onPress={() => setEditando(false)} />
+                <Botao titulo={t('ferramentas.salvar')} onPress={salvarRespostas} carregando={salvando} />
+                <Botao titulo={t('ferramentas.cancelar')} variante="texto" onPress={() => setEditando(false)} />
               </Linha>
             </>
           ) : (
@@ -245,7 +244,7 @@ export default function Ferramentas() {
                 </View>
               ))}
               <Botao
-                titulo="Editar respostas"
+                titulo={t('ferramentas.editarRespostas')}
                 variante="secundario"
                 icone="create-outline"
                 onPress={abrirEdicaoDasRespostas}

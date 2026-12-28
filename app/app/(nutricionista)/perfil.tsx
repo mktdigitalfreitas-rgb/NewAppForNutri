@@ -8,6 +8,7 @@ import { Aviso, Botao, Campo, Cartao, Etiqueta, Linha, Tela, Txt } from '@/compo
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataCurta } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 interface RespostaDoPerfil {
@@ -55,7 +56,7 @@ export default function PerfilDoProfissional() {
       await recarregarUsuario();
       await recarregar();
       setEditando(false);
-      setRecado('Dados atualizados.');
+      setRecado(t('perfil.dadosAtualizados'));
     } catch (e) {
       setErroDaAcao(mensagemDoErro(e));
     } finally {
@@ -68,7 +69,7 @@ export default function PerfilDoProfissional() {
     try {
       await chamarApi('/auth/consent', { metodo: 'POST', token, corpo: {} });
       await recarregar();
-      setRecado('Termo aceito.');
+      setRecado(t('perfil.termoAceitoRecado'));
     } catch (e) {
       setErroDaAcao(mensagemDoErro(e));
     }
@@ -79,9 +80,9 @@ export default function PerfilDoProfissional() {
       void sair();
       return;
     }
-    Alert.alert('Sair da conta', 'Você vai precisar entrar de novo.', [
-      { text: 'Ficar', style: 'cancel' },
-      { text: 'Sair', style: 'destructive', onPress: () => void sair() },
+    Alert.alert(t('perfil.sair'), t('perfil.confirmarSaida'), [
+      { text: t('perfil.ficar'), style: 'cancel' },
+      { text: t('perfil.sairCurto'), style: 'destructive', onPress: () => void sair() },
     ]);
   }
 
@@ -93,7 +94,7 @@ export default function PerfilDoProfissional() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Txt tipo="titulo">Perfil</Txt>
+        <Txt tipo="titulo">{t('perfil.titulo')}</Txt>
         {erro ? <Aviso texto={erro} /> : null}
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
         {recado ? <Aviso texto={recado} tipo="ok" /> : null}
@@ -101,9 +102,9 @@ export default function PerfilDoProfissional() {
         <Cartao style={{ gap: espaco.md }}>
           {editando ? (
             <>
-              <Campo rotulo="Nome" valor={nome} onChange={setNome} autoComplete="name" />
+              <Campo rotulo={t('perfil.nome')} valor={nome} onChange={setNome} autoComplete="name" />
               <Campo
-                rotulo="E-mail"
+                rotulo={t('perfil.email')}
                 valor={email}
                 onChange={setEmail}
                 keyboardType="email-address"
@@ -111,22 +112,22 @@ export default function PerfilDoProfissional() {
                 autoComplete="email"
               />
               <Linha style={{ gap: espaco.sm }}>
-                <Botao titulo="Salvar" onPress={salvarPerfil} carregando={salvando} />
-                <Botao titulo="Cancelar" variante="texto" onPress={() => setEditando(false)} />
+                <Botao titulo={t('perfil.salvar')} onPress={salvarPerfil} carregando={salvando} />
+                <Botao titulo={t('perfil.cancelar')} variante="texto" onPress={() => setEditando(false)} />
               </Linha>
             </>
           ) : (
             <>
               <View style={{ gap: 2 }}>
-                <Txt tipo="legenda" cor="apagado">Nome</Txt>
+                <Txt tipo="legenda" cor="apagado">{t('perfil.nome')}</Txt>
                 <Txt tipo="secao">{dados?.user.name ?? usuario?.name ?? '—'}</Txt>
               </View>
               <View style={{ gap: 2 }}>
-                <Txt tipo="legenda" cor="apagado">E-mail</Txt>
+                <Txt tipo="legenda" cor="apagado">{t('perfil.email')}</Txt>
                 <Txt>{dados?.user.email ?? usuario?.email ?? '—'}</Txt>
               </View>
               <Botao
-                titulo="Editar dados"
+                titulo={t('perfil.editar')}
                 variante="secundario"
                 icone="create-outline"
                 onPress={() => {
@@ -142,9 +143,9 @@ export default function PerfilDoProfissional() {
         </Cartao>
 
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Senha</Txt>
+          <Txt tipo="secao">{t('perfil.senha')}</Txt>
           <Botao
-            titulo="Trocar senha"
+            titulo={t('perfil.trocarSenha')}
             variante="secundario"
             icone="key-outline"
             onPress={() => router.push('/entrada/trocar-senha')}
@@ -153,36 +154,38 @@ export default function PerfilDoProfissional() {
 
         <Cartao style={{ gap: espaco.md }}>
           <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt tipo="secao">Privacidade</Txt>
+            <Txt tipo="secao">{t('perfil.privacidade')}</Txt>
             <Etiqueta
-              texto={aceitouAtual ? 'termo aceito' : 'aceite pendente'}
+              texto={aceitouAtual ? t('perfil.termoAceito') : t('perfil.aceitePendente')}
               cor={aceitouAtual ? cores.sucesso : cores.aviso}
               fundo={aceitouAtual ? cores.sucessoFraco : cores.avisoFraco}
             />
           </Linha>
           <Txt tipo="legenda" cor="fraco">
-            Você é o controlador dos dados dos seus pacientes. As anotações privadas da ficha
-            nunca saem da sua área — o paciente não as vê em nenhuma tela.
+            {t('perfilDoProfissional.textoPrivacidade')}
           </Txt>
           {ultimoAceite ? (
             <Txt tipo="legenda" cor="apagado">
-              Último aceite: versão {ultimoAceite.version} em {dataCurta(ultimoAceite.acceptedAt)}
+              {t('perfil.ultimoAceite', {
+                versao: ultimoAceite.version,
+                data: dataCurta(ultimoAceite.acceptedAt),
+              })}
             </Txt>
           ) : null}
           {aceitouAtual ? null : (
-            <Botao titulo="Aceitar o termo atual" variante="secundario" onPress={aceitarTermo} />
+            <Botao titulo={t('perfil.aceitarTermo')} variante="secundario" onPress={aceitarTermo} />
           )}
         </Cartao>
 
         <Botao
-          titulo="Sair da conta"
+          titulo={t('perfil.sair')}
           variante="secundario"
           icone="log-out-outline"
           onPress={confirmarSaida}
         />
 
         <Txt tipo="legenda" cor="apagado" style={{ textAlign: 'center' }}>
-          NutriApp · dados hospedados no Brasil
+          {t('perfil.rodape')}
         </Txt>
       </Tela>
     </SafeAreaView>

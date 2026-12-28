@@ -456,6 +456,61 @@ export const ptBR = {
     naoEnviou: 'Não conseguimos enviar agora. Vamos tentar de novo depois.',
   },
 
+  novoPaciente: {
+    titulo: 'Novo paciente',
+    cancelar: 'Cancelar',
+    cadastrado: '{nome} cadastrado',
+    senhaTemporaria: 'Senha temporária',
+    avisoDaSenha:
+      'Passe esta senha para o paciente agora. Ela NÃO aparece de novo — nem para você, nem no servidor. No primeiro acesso ele é obrigado a trocá-la.',
+    copiar: 'Copiar senha',
+    copiado: 'Copiado',
+    comoEleEntra: 'Ele entra com o e-mail {email} e esta senha.',
+    abrirFicha: 'Abrir a ficha',
+    voltarParaLista: 'Voltar para a lista',
+    nome: 'Nome',
+    dicaNome: 'Mariana Alves',
+    email: 'E-mail',
+    dicaEmail: 'mariana@email.com',
+    ajudaEmail: 'É por aqui que ele entra no app.',
+    objetivo: 'Objetivo',
+    dicaObjetivo: 'emagrecimento com manutenção de massa',
+    ajudaObjetivo: 'Opcional. Aparece na lista e na ficha.',
+    cadastrar: 'Cadastrar',
+  },
+
+  perfilDoProfissional: {
+    textoPrivacidade:
+      'Você é o controlador dos dados dos seus pacientes. As anotações privadas da ficha nunca saem da sua área — o paciente não as vê em nenhuma tela.',
+  },
+
+  ferramentas: {
+    titulo: 'Ferramentas',
+    codigoDoProfissional: 'Código do Profissional',
+    explicacaoDoCodigo:
+      'Com este par, o paciente se cadastra sozinho e já cai na sua lista. Divulgue o código à vontade; mande o PIN só para quem você quer atender.',
+    rotuloCodigo: 'código',
+    rotuloPin: 'PIN',
+    copiarCodigo: 'Copiar código',
+    copiarPin: 'Copiar PIN',
+    copiado: '{oQue} copiado.',
+    avisoDaTroca:
+      'O código e o PIN atuais param de funcionar na hora. Quem já é seu paciente continua igual — o código só vale na entrada.',
+    gerarNovo: 'Gerar novo',
+    cancelar: 'Cancelar',
+    gerarUmCodigoNovo: 'Gerar um código novo',
+    codigoNovoGerado: 'Código novo gerado. O antigo não funciona mais.',
+    respostasProntas: 'Respostas prontas',
+    explicacaoDasRespostas:
+      'Aparecem como atalho quando você comenta uma refeição ou responde uma mensagem.',
+    respostaN: 'Resposta {n}',
+    tirar: 'Tirar',
+    adicionarResposta: 'Adicionar resposta',
+    salvar: 'Salvar',
+    respostasSalvas: 'Respostas prontas salvas.',
+    editarRespostas: 'Editar respostas',
+  },
+
   pacientes: {
     titulo: 'Pacientes',
     carregando: 'Carregando os seus pacientes…',

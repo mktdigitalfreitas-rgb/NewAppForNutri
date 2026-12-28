@@ -7,6 +7,7 @@ import { chamarApi, ErroDaApi, mensagemDoErro } from '@/api/cliente';
 import type { FichaCompleta } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Linha, Tela, Txt } from '@/componentes/base';
 import { useToken } from '@/estado/sessao';
+import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
 
 interface RespostaDaCriacao {
@@ -66,13 +67,12 @@ export default function NovoPaciente() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
         <Tela>
-          <Txt tipo="titulo">{criado.patient.name} cadastrado</Txt>
+          <Txt tipo="titulo">{t('novoPaciente.cadastrado', { nome: criado.patient.name })}</Txt>
 
           <Cartao style={{ gap: espaco.md, borderColor: cores.aviso }}>
-            <Txt tipo="secao">Senha temporária</Txt>
+            <Txt tipo="secao">{t('novoPaciente.senhaTemporaria')}</Txt>
             <Txt tipo="legenda" cor="fraco">
-              Passe esta senha para o paciente agora. Ela NÃO aparece de novo — nem para você,
-              nem no servidor. No primeiro acesso ele é obrigado a trocá-la.
+              {t('novoPaciente.avisoDaSenha')}
             </Txt>
             <View
               style={{
@@ -85,7 +85,7 @@ export default function NovoPaciente() {
               <Txt tipo="numero">{criado.temporaryPassword}</Txt>
             </View>
             <Botao
-              titulo={copiado ? 'Copiado' : 'Copiar senha'}
+              titulo={copiado ? t('novoPaciente.copiado') : t('novoPaciente.copiar')}
               variante="secundario"
               icone="copy-outline"
               onPress={async () => {
@@ -94,16 +94,16 @@ export default function NovoPaciente() {
               }}
             />
             <Txt tipo="legenda" cor="apagado">
-              Ele entra com o e-mail {criado.patient.email} e esta senha.
+              {t('novoPaciente.comoEleEntra', { email: criado.patient.email })}
             </Txt>
           </Cartao>
 
           <Botao
-            titulo="Abrir a ficha"
+            titulo={t('novoPaciente.abrirFicha')}
             onPress={() => router.replace(`/paciente/${criado.patient.id}`)}
           />
           <Botao
-            titulo="Voltar para a lista"
+            titulo={t('novoPaciente.voltarParaLista')}
             variante="texto"
             onPress={() => router.replace('/(nutricionista)')}
           />
@@ -116,44 +116,44 @@ export default function NovoPaciente() {
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela>
         <Linha style={{ justifyContent: 'space-between' }}>
-          <Txt tipo="titulo">Novo paciente</Txt>
-          <Botao titulo="Cancelar" variante="texto" onPress={() => router.back()} />
+          <Txt tipo="titulo">{t('novoPaciente.titulo')}</Txt>
+          <Botao titulo={t('novoPaciente.cancelar')} variante="texto" onPress={() => router.back()} />
         </Linha>
 
         {erro ? <Aviso texto={erro} /> : null}
 
         <Cartao style={{ gap: espaco.lg }}>
           <Campo
-            rotulo="Nome"
+            rotulo={t('novoPaciente.nome')}
             valor={nome}
             onChange={setNome}
-            dica="Mariana Alves"
+            dica={t('novoPaciente.dicaNome')}
             autoComplete="name"
             erro={campoComErro === 'name' ? erro : null}
           />
           <Campo
-            rotulo="E-mail"
+            rotulo={t('novoPaciente.email')}
             valor={email}
             onChange={setEmail}
-            dica="mariana@email.com"
+            dica={t('novoPaciente.dicaEmail')}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
-            ajuda="É por aqui que ele entra no app."
+            ajuda={t('novoPaciente.ajudaEmail')}
             erro={campoComErro === 'email' ? erro : null}
           />
           <Campo
-            rotulo="Objetivo"
+            rotulo={t('novoPaciente.objetivo')}
             valor={objetivo}
             onChange={setObjetivo}
-            dica="emagrecimento com manutenção de massa"
-            ajuda="Opcional. Aparece na lista e na ficha."
+            dica={t('novoPaciente.dicaObjetivo')}
+            ajuda={t('novoPaciente.ajudaObjetivo')}
             multiline
           />
         </Cartao>
 
         <Botao
-          titulo="Cadastrar"
+          titulo={t('novoPaciente.cadastrar')}
           onPress={criar}
           carregando={salvando}
           desabilitado={nome.trim().length < 2 || email.trim().length === 0}
