@@ -71,8 +71,8 @@ Levantada pelo orquestrador na Rodada 0; o fiscal confirma ou desmente.
 ### Falta, com certeza
 | # | o que | dono | prioridade |
 | --- | --- | --- | --- |
-| F1 | `npm run check` na raiz | funcional | feito na Rodada 0 |
-| F2 | i18n: a interface tem texto fixo no código | funcional | [M] (PRD §2.1) |
+| F1 | `npm run check` na raiz | funcional | feito; ampliado na Rodada 1 com `api:build` e `api:semente`, mais o CI em `.github/workflows/check.yml` |
+| F2 | i18n: a interface tem texto fixo no código | funcional | infraestrutura feita na Rodada 1; faltam 25 telas (ver abaixo) |
 | F3 | Notificações push remotas | funcional | [M] (promovido pelo prompt) |
 | F4 | Motor de automações no servidor | funcional | [M] (prompt §5) |
 | F5 | Direção visual nova: futurista, vidro, aurora | designer | [M] (prompt §6) |
@@ -82,11 +82,35 @@ Levantada pelo orquestrador na Rodada 0; o fiscal confirma ou desmente.
 | F9 | Backlog e specs de referências | pesquisador | [M] |
 | F10 | `RELATORIO_FISCAL.md` | fiscal | [M] |
 | F11 | Base TACO completa (hoje são 73 alimentos) | funcional | [M] |
-| F12 | `docs/API.md`, `docs/ROTEIRO_DE_TESTE.md`, Dockerfile, `eas.json` | funcional | [M] |
+| F12 | `docs/API.md`, `docs/ROTEIRO_DE_TESTE.md`, Dockerfile, `eas.json` | funcional | [M] (`.env.example` conferido e completado na Rodada 1, nos dois pacotes) |
 | F13 | Marca num único arquivo (white-label) | designer | [M] |
 | F14 | Modo escuro | designer | [M] |
 | F15 | Relatório PDF agendado | funcional | [S] |
 | F16 | Assistente de IA do paciente | funcional | [S] |
+
+### O que falta do i18n (F2), depois da Rodada 1
+
+Pronto: `app/src/i18n/index.ts` (com `t`, `tn` para plural, interpolação e o
+tipo `Chave` derivado do catálogo, de modo que chave inventada não compila),
+`app/src/i18n/pt-BR.ts`, e seis telas migradas — as quatro de entrada
+(`entrar`, `entrar-com-codigo`, `cadastrar-nutricionista`, `trocar-senha`) e as
+duas iniciais (`(paciente)/index`, `(nutricionista)/index`).
+
+Falta migrar, em ordem de quanto o usuário lê cada uma:
+
+| # | telas | observação |
+| --- | --- | --- |
+| 1 | `(paciente)`: registrar, analisar-foto, diario, plano, progresso, medidas, conversa, perfil | a de foto tem os textos do modo simulado |
+| 2 | `paciente/[id]`: index, plano, diario, progresso, conversa, energia, relatorio | é o lado do profissional |
+| 3 | `(nutricionista)`: novo-paciente, feed, ferramentas, perfil | |
+| 4 | os `_layout.tsx` | nomes das abas |
+| 5 | `src/formato.ts` | nomes de mês e de dia da semana ainda em constante no código; é o último pedaço de texto de interface fora do catálogo |
+| 6 | `src/componentes/*` e `src/api/cliente.ts` | textos de erro e de estado vazio; os componentes são do designer, então a migração deles passa por ele |
+
+Não entra agora: `api/` responde em português em algumas mensagens de erro. O
+app mostra o que a API manda, então um dia essas mensagens precisam virar código
+mais texto, não texto pronto. Fica para quando houver segundo idioma; registrar
+aqui para não se perder.
 
 ### Bloqueado por algo que só o dono do projeto pode dar
 - `ANTHROPIC_API_KEY`: a análise de foto roda em modo simulado. `npm run eval`
@@ -146,13 +170,31 @@ verde que ninguém roda há uma semana.
 
 Formato: `de → para | o quê | por quê | prioridade`
 
-_(vazio)_
+- funcional → guardião | deixar `api/test/security/` compilando antes de
+  entregar a rodada | `npm run check` roda `tsc --noEmit` sobre `test/**`, então
+  os arquivos de lá entram na mesma régua. Agora há dois erros em
+  `matriz-autorizacao.test.ts` (variável não lida na linha 51, possível
+  `undefined` na linha 90) e quatro em `_probe2.test.ts`, que parece sonda
+  temporária. É a única linha vermelha do quadro; o resto está verde. Não toquei
+  por serem seus arquivos. | alta (bloqueia o portão do fiscal)
+- funcional → designer | nada por enquanto | as seis telas migradas para i18n
+  não precisaram de componente novo: `Txt`, `Campo`, `Botao`, `Aviso`, `Vazio` e
+  `Etiqueta` deram conta, e só os textos saíram de dentro delas. | —
 
 ## 6. Pedidos de dependência
 
 Formato: `pacote | quem pede | para quê | mantenedor e popularidade | aprovado?`
 
 _(vazio)_
+
+Dois pedidos **adiados de propósito**, para quando houver um segundo idioma:
+
+- `i18next` / `react-i18next` | funcional | detecção de idioma, regra de plural
+  por língua e carregamento sob demanda | só isso justifica a dependência; o
+  catálogo, a interpolação e o plural do português cabem em 100 linhas próprias,
+  que é o que está em `app/src/i18n/` | **não pedido ainda**
+- `expo-localization` | funcional | ler o idioma do aparelho | com um idioma só,
+  detectar não muda nada na tela | **não pedido ainda**
 
 ---
 
