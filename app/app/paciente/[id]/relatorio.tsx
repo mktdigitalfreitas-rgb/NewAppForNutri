@@ -16,6 +16,7 @@ import {
 } from '@/componentes/base';
 import { CalendarioDeAderencia } from '@/componentes/grafico';
 import { useRecurso } from '@/estado/recurso';
+import { t } from '@/i18n';
 import { useToken } from '@/estado/sessao';
 import { dataCurta, inteiro, numero, plural, variacao } from '@/formato';
 import { espaco, raio, useCores } from '@/tema';
@@ -42,21 +43,25 @@ export default function ResumoDeConsulta() {
   );
   const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
 
-  if (carregando) return <Carregando texto="Montando o resumo…" />;
+  if (carregando) return <Carregando texto={t('relatorio.carregando')} />;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Botao titulo="Ficha" variante="texto"
+        <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
         <View style={{ gap: 2 }}>
-          <Txt tipo="titulo">Resumo de consulta</Txt>
+          <Txt tipo="titulo">{t('relatorio.titulo')}</Txt>
           {dados ? (
             <Txt tipo="legenda" cor="apagado">
-              {dados.patient.name} · {dataCurta(dados.period.from)} a {dataCurta(dados.period.to)}
+              {t('relatorio.periodo', {
+                nome: dados.patient.name,
+                de: dataCurta(dados.period.from),
+                ate: dataCurta(dados.period.to),
+              })}
             </Txt>
           ) : null}
         </View>
@@ -80,7 +85,7 @@ export default function ResumoDeConsulta() {
               }}
             >
               <Txt tipo="legenda" cor={dias === opcao ? 'principal' : 'fraco'}>
-                {opcao} dias
+                {t('relatorio.nDias', { n: opcao })}
               </Txt>
             </Pressable>
           ))}
@@ -90,18 +95,18 @@ export default function ResumoDeConsulta() {
           <>
             <Cartao style={{ gap: espaco.md }}>
               <Linha style={{ justifyContent: 'space-between' }}>
-                <Txt tipo="secao">Aderência</Txt>
+                <Txt tipo="secao">{t('relatorio.aderencia')}</Txt>
                 <EtiquetaDeAderencia estado={dados.adherence.state} />
               </Linha>
               <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">no período</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('relatorio.noPeriodo')}</Txt>
                   <Txt tipo="numero">
                     {dados.adherence.rate === null ? '—' : `${dados.adherence.rate}%`}
                   </Txt>
                 </View>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">refeições registradas</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('relatorio.refeicoesRegistradas')}</Txt>
                   <Txt tipo="numero">{dados.mealsLogged}</Txt>
                 </View>
               </Linha>
@@ -109,16 +114,16 @@ export default function ResumoDeConsulta() {
             </Cartao>
 
             <Cartao style={{ gap: espaco.md }}>
-              <Txt tipo="secao">Energia</Txt>
+              <Txt tipo="secao">{t('relatorio.energia')}</Txt>
               <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">média por dia registrado</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('relatorio.mediaPorDia')}</Txt>
                   <Txt tipo="secao">
                     {dados.averageKcal === null ? '—' : `${inteiro(dados.averageKcal)} kcal`}
                   </Txt>
                 </View>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">meta</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('relatorio.meta')}</Txt>
                   <Txt tipo="secao">
                     {dados.kcalGoal === null ? '—' : `${inteiro(dados.kcalGoal)} kcal`}
                   </Txt>
@@ -127,31 +132,44 @@ export default function ResumoDeConsulta() {
               {dados.averageKcal !== null && dados.kcalGoal !== null ? (
                 <Txt tipo="legenda" cor="fraco">
                   {dados.averageKcal > dados.kcalGoal
-                    ? `${inteiro(dados.averageKcal - dados.kcalGoal)} kcal acima da meta, na média.`
-                    : `${inteiro(dados.kcalGoal - dados.averageKcal)} kcal abaixo da meta, na média.`}
-                  {' '}A média conta só os dias com registro — dias em branco não entram como zero.
+                    ? t('relatorio.acimaDaMeta', {
+                        kcal: inteiro(dados.averageKcal - dados.kcalGoal),
+                      })
+                    : t('relatorio.abaixoDaMeta', {
+                        kcal: inteiro(dados.kcalGoal - dados.averageKcal),
+                      })}
+                  {' '}
+                  {t('relatorio.notaDaMedia')}
                 </Txt>
               ) : null}
             </Cartao>
 
             <Cartao style={{ gap: espaco.md }}>
-              <Txt tipo="secao">Peso</Txt>
+              <Txt tipo="secao">{t('relatorio.peso')}</Txt>
               {dados.weight === null ? (
-                <Txt tipo="legenda" cor="apagado">Nenhum peso registrado no período.</Txt>
+                <Txt tipo="legenda" cor="apagado">{t('relatorio.semPeso')}</Txt>
               ) : (
                 <>
                   <Txt tipo="numero">{variacao(dados.weight.deltaKg)}</Txt>
                   <Txt tipo="legenda" cor="fraco">
-                    de {numero(dados.weight.firstKg, 1)} kg em {dataCurta(dados.weight.firstDate)}{' '}
-                    para {numero(dados.weight.lastKg, 1)} kg em {dataCurta(dados.weight.lastDate)}
+                    {t('relatorio.variacaoDoPeso', {
+                      primeiro: numero(dados.weight.firstKg, 1),
+                      dataPrimeiro: dataCurta(dados.weight.firstDate),
+                      ultimo: numero(dados.weight.lastKg, 1),
+                      dataUltimo: dataCurta(dados.weight.lastDate),
+                    })}
                   </Txt>
                 </>
               )}
               {dados.lastMeasurement ? (
                 <Txt tipo="legenda" cor="apagado">
-                  última medida em {dataCurta(dados.lastMeasurement.date)}
+                  {t('relatorio.ultimaMedida', {
+                    data: dataCurta(dados.lastMeasurement.date),
+                  })}
                   {dados.lastMeasurement.waist_cm !== null
-                    ? ` · cintura ${numero(dados.lastMeasurement.waist_cm, 1)} cm`
+                    ? t('relatorio.cintura', {
+                        valor: numero(dados.lastMeasurement.waist_cm, 1),
+                      })
                     : ''}
                 </Txt>
               ) : null}
@@ -159,9 +177,9 @@ export default function ResumoDeConsulta() {
 
             {dados.topFoods.length > 0 ? (
               <Cartao style={{ gap: espaco.sm }}>
-                <Txt tipo="secao">O que ele mais come</Txt>
+                <Txt tipo="secao">{t('relatorio.maisCome')}</Txt>
                 <Txt tipo="legenda" cor="apagado">
-                  Contado por quantas refeições trazem o item, no período.
+                  {t('relatorio.notaDoMaisCome')}
                 </Txt>
                 {dados.topFoods.map((alimento) => (
                   <Linha key={alimento.name} style={{ justifyContent: 'space-between' }}>
@@ -177,19 +195,19 @@ export default function ResumoDeConsulta() {
             ) : null}
 
             <Cartao style={{ gap: espaco.sm }}>
-              <Txt tipo="secao">Para a consulta</Txt>
+              <Txt tipo="secao">{t('relatorio.paraAConsulta')}</Txt>
               <Txt tipo="legenda" cor="fraco">
                 {dados.adherence.rate === null
-                  ? 'Sem dados de aderência: vale perguntar o que travou o registro antes de mudar o plano.'
+                  ? t('relatorio.conselhoSemDados')
                   : dados.adherence.rate >= 80
-                    ? 'Aderência alta. Dá para apertar o plano ou trabalhar variedade.'
+                    ? t('relatorio.conselhoAlta')
                     : dados.adherence.rate >= 40
-                      ? 'Aderência parcial. Vale descobrir QUAL refeição falha — em geral é sempre a mesma.'
-                      : 'Aderência baixa. Antes de cobrar, verifique se o plano cabe na rotina dele.'}
+                      ? t('relatorio.conselhoParcial')
+                      : t('relatorio.conselhoBaixa')}
               </Txt>
               {dados.patient.privateNotes ? (
                 <>
-                  <Txt tipo="legenda" cor="apagado">suas anotações privadas</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('relatorio.anotacoesPrivadas')}</Txt>
                   <Txt tipo="legenda">{dados.patient.privateNotes}</Txt>
                 </>
               ) : null}

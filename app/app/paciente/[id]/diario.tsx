@@ -18,9 +18,11 @@ import {
 } from '@/componentes/base';
 import { ListaDeItens, Nutrientes } from '@/componentes/nutrientes';
 import { useRecurso } from '@/estado/recurso';
+import { EMOJIS_DE_REACAO } from '@/funcionalidades/feed/emojis';
+import { t } from '@/i18n';
 import { useToken } from '@/estado/sessao';
 import { dataLonga, quandoFoi } from '@/formato';
-import { espaco, raio, useCores } from '@/tema';
+import { espaco, raio, toque, useCores } from '@/tema';
 
 interface RespostaDoDiario {
   from: string;
@@ -33,7 +35,6 @@ interface RespostaPronta {
   body: string;
 }
 
-const EMOJIS = ['👏', '👍', '💪', '🎯', '🤔'];
 
 /**
  * O diário do paciente como o profissional o lê.
@@ -89,7 +90,7 @@ export default function DiarioDoPaciente() {
     }
   }
 
-  if (carregando) return <Carregando texto="Carregando o diário…" />;
+  if (carregando) return <Carregando texto={t('fichaDiario.carregando')} />;
 
   // Agrupadas por dia, da mais recente para a mais antiga: é como se lê um
   // diário quando se quer saber o que aconteceu desde a última consulta.
@@ -104,12 +105,12 @@ export default function DiarioDoPaciente() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Botao titulo="Ficha" variante="texto"
+        <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
-        <Txt tipo="titulo">Diário</Txt>
+        <Txt tipo="titulo">{t('fichaDiario.titulo')}</Txt>
 
         {erro ? <Aviso texto={erro} /> : null}
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
@@ -131,7 +132,7 @@ export default function DiarioDoPaciente() {
               }}
             >
               <Txt tipo="legenda" cor={dias === opcao ? 'principal' : 'fraco'}>
-                {opcao} dias
+                {t('fichaDiario.nDias', { n: opcao })}
               </Txt>
             </Pressable>
           ))}
@@ -140,10 +141,10 @@ export default function DiarioDoPaciente() {
         {datas.length === 0 ? (
           <Vazio
             icone="book-outline"
-            titulo="Nada registrado"
-            texto="Este paciente não registrou refeições no período. Talvez valha uma mensagem."
+            titulo={t('fichaDiario.nadaRegistrado')}
+            texto={t('fichaDiario.textoNadaRegistrado')}
             acao={{
-              titulo: 'Abrir a conversa',
+              titulo: t('fichaDiario.abrirConversa'),
               onPress: () => router.push(`/paciente/${id}/conversa`),
             }}
           />
@@ -246,22 +247,22 @@ export default function DiarioDoPaciente() {
                           </View>
                         ) : null}
                         <Campo
-                          rotulo="Comentário"
+                          rotulo={t('fichaDiario.comentario')}
                           valor={texto}
                           onChange={setTexto}
-                          dica="Boa combinação. Só aumente a proteína no almoço."
+                          dica={t('fichaDiario.dicaComentario')}
                           multiline
                           maxLength={2000}
                         />
                         <Linha style={{ gap: espaco.sm }}>
                           <Botao
-                            titulo="Enviar"
+                            titulo={t('fichaDiario.enviar')}
                             onPress={() => void comentar(refeicao.id, { body: texto.trim() })}
                             carregando={enviando}
                             desabilitado={texto.trim().length === 0}
                           />
                           <Botao
-                            titulo="Cancelar"
+                            titulo={t('fichaDiario.cancelar')}
                             variante="texto"
                             onPress={() => {
                               setComentando(null);
@@ -272,16 +273,18 @@ export default function DiarioDoPaciente() {
                       </View>
                     ) : (
                       <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
-                        {EMOJIS.map((emoji) => (
+                        {EMOJIS_DE_REACAO.map(({ emoji, rotulo }) => (
                           <Pressable
                             key={emoji}
                             onPress={() => void comentar(refeicao.id, { emoji })}
                             disabled={enviando}
                             accessibilityRole="button"
-                            accessibilityLabel={`Comentar com ${emoji}`}
+                            accessibilityLabel={t('fichaDiario.comentarCom', { rotulo })}
                             style={{
-                              width: 40,
-                              height: 40,
+                              // 44 é o mínimo do WCAG 2.5.8 e do PRD §4;
+                              // estava 40 (pedido do designer, BOARD §5).
+                              width: toque.minimo,
+                              height: toque.minimo,
                               borderRadius: raio.cheio,
                               backgroundColor: cores.neutroFraco,
                               alignItems: 'center',
@@ -292,7 +295,7 @@ export default function DiarioDoPaciente() {
                           </Pressable>
                         ))}
                         <Botao
-                          titulo={comentarioDele ? 'Comentar de novo' : 'Escrever'}
+                          titulo={comentarioDele ? t('fichaDiario.comentarDeNovo') : t('fichaDiario.escrever')}
                           variante="texto"
                           onPress={() => {
                             setComentando(refeicao.id);

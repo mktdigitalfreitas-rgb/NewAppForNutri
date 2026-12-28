@@ -15,20 +15,21 @@ import {
   Txt,
 } from '@/componentes/base';
 import { useToken } from '@/estado/sessao';
+import { t, type Chave } from '@/i18n';
 import { inteiro, numero } from '@/formato';
 import { espaco, raio, useCores } from '@/tema';
 
-const SEXOS: { valor: Sexo; rotulo: string }[] = [
-  { valor: 'female', rotulo: 'Feminino' },
-  { valor: 'male', rotulo: 'Masculino' },
+const SEXOS: { valor: Sexo; chave: Chave }[] = [
+  { valor: 'female', chave: 'energia.feminino' },
+  { valor: 'male', chave: 'energia.masculino' },
 ];
 
-const ATIVIDADES: { valor: NivelDeAtividade; rotulo: string }[] = [
-  { valor: 'sedentary', rotulo: 'Sedentário' },
-  { valor: 'light', rotulo: 'Leve' },
-  { valor: 'moderate', rotulo: 'Moderado' },
-  { valor: 'active', rotulo: 'Ativo' },
-  { valor: 'very_active', rotulo: 'Muito ativo' },
+const ATIVIDADES: { valor: NivelDeAtividade; chave: Chave }[] = [
+  { valor: 'sedentary', chave: 'energia.sedentario' },
+  { valor: 'light', chave: 'energia.leve' },
+  { valor: 'moderate', chave: 'energia.moderado' },
+  { valor: 'active', chave: 'energia.ativo' },
+  { valor: 'very_active', chave: 'energia.muitoAtivo' },
 ];
 
 function paraNumero(texto: string): number | undefined {
@@ -104,15 +105,14 @@ export default function Energia() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela>
-        <Botao titulo="Ficha" variante="texto"
+        <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
-        <Txt tipo="titulo">Gasto energético</Txt>
+        <Txt tipo="titulo">{t('energia.titulo')}</Txt>
         <Txt tipo="legenda" cor="fraco">
-          Deixe em branco o que já está na ficha. O que você digitar aqui vale só para este
-          cálculo — nada é salvo.
+          {t('energia.aviso')}
         </Txt>
 
         {erro ? <Aviso texto={erro} /> : null}
@@ -120,11 +120,11 @@ export default function Energia() {
         <Cartao style={{ gap: espaco.lg }}>
           <Linha style={{ gap: espaco.sm, alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}>
-              <Campo rotulo="Peso (kg)" valor={peso} onChange={setPeso} keyboardType="decimal-pad" />
+              <Campo rotulo={t('energia.peso')} valor={peso} onChange={setPeso} keyboardType="decimal-pad" />
             </View>
             <View style={{ flex: 1 }}>
               <Campo
-                rotulo="Altura (cm)"
+                rotulo={t('energia.altura')}
                 valor={altura}
                 onChange={setAltura}
                 keyboardType="decimal-pad"
@@ -133,26 +133,26 @@ export default function Energia() {
           </Linha>
           <Linha style={{ gap: espaco.sm, alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}>
-              <Campo rotulo="Idade" valor={idade} onChange={setIdade} keyboardType="number-pad" />
+              <Campo rotulo={t('energia.idade')} valor={idade} onChange={setIdade} keyboardType="number-pad" />
             </View>
             <View style={{ flex: 1 }}>
               <Campo
-                rotulo="Gordura (%)"
+                rotulo={t('energia.gordura')}
                 valor={gordura}
                 onChange={setGordura}
                 keyboardType="decimal-pad"
-                ajuda="Habilita a Cunningham."
+                ajuda={t('energia.ajudaGordura')}
               />
             </View>
           </Linha>
 
           <View style={{ gap: espaco.sm }}>
-            <Txt tipo="corpoForte">Sexo</Txt>
+            <Txt tipo="corpoForte">{t('energia.sexo')}</Txt>
             <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
               {SEXOS.map((opcao) => (
                 <Botao
                   key={opcao.valor}
-                  titulo={opcao.rotulo}
+                  titulo={t(opcao.chave)}
                   variante={sexo === opcao.valor ? 'principal' : 'secundario'}
                   onPress={() => setSexo(sexo === opcao.valor ? null : opcao.valor)}
                 />
@@ -161,15 +161,15 @@ export default function Energia() {
           </View>
 
           <View style={{ gap: espaco.sm }}>
-            <Txt tipo="corpoForte">Nível de atividade</Txt>
+            <Txt tipo="corpoForte">{t('energia.nivelDeAtividade')}</Txt>
             <Txt tipo="legenda" cor="apagado">
-              Sem ele sai só a taxa basal, sem o gasto total.
+              {t('energia.semNivel')}
             </Txt>
             <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
               {ATIVIDADES.map((opcao) => (
                 <Botao
                   key={opcao.valor}
-                  titulo={opcao.rotulo}
+                  titulo={t(opcao.chave)}
                   variante={atividade === opcao.valor ? 'principal' : 'secundario'}
                   onPress={() => setAtividade(atividade === opcao.valor ? null : opcao.valor)}
                 />
@@ -177,34 +177,38 @@ export default function Energia() {
             </Linha>
           </View>
 
-          <Botao titulo="Calcular" icone="flame" onPress={calcular} carregando={calculando} />
+          <Botao titulo={t('energia.calcular')} icone="flame" onPress={calcular} carregando={calculando} />
         </Cartao>
 
         {resultado ? (
           <>
             <Cartao style={{ gap: espaco.sm }}>
-              <Txt tipo="secao">Dados usados</Txt>
+              <Txt tipo="secao">{t('energia.dadosUsados')}</Txt>
               <Txt tipo="legenda" cor="fraco">
                 {numero(resultado.usedInputs.weightKg, 1)} kg
                 {resultado.usedInputs.heightCm !== null
                   ? ` · ${numero(resultado.usedInputs.heightCm, 0)} cm`
                   : ''}
                 {resultado.usedInputs.ageYears !== null
-                  ? ` · ${resultado.usedInputs.ageYears} anos`
+                  ? t('energia.anos', { n: resultado.usedInputs.ageYears })
                   : ''}
                 {resultado.usedInputs.sex !== null
-                  ? ` · ${SEXOS.find((s) => s.valor === resultado.usedInputs.sex)?.rotulo}`
+                  ? ` · ${t(SEXOS.find((s) => s.valor === resultado.usedInputs.sex)?.chave ?? 'energia.sexo')}`
                   : ''}
                 {resultado.usedInputs.activityLabel !== null
                   ? ` · ${resultado.usedInputs.activityLabel}`
                   : ''}
                 {resultado.usedInputs.fatFreeMassKg !== null
-                  ? ` · ${numero(resultado.usedInputs.fatFreeMassKg, 1)} kg de massa magra`
+                  ? t('energia.massaMagra', {
+                      valor: numero(resultado.usedInputs.fatFreeMassKg, 1),
+                    })
                   : ''}
               </Txt>
               {resultado.activityFactor !== null ? (
                 <Txt tipo="legenda" cor="apagado">
-                  fator de atividade {numero(resultado.activityFactor, 2)}
+                  {t('energia.fatorDeAtividade', {
+                    valor: numero(resultado.activityFactor, 2),
+                  })}
                 </Txt>
               ) : null}
               {resultado.invalid.length > 0 ? (
@@ -226,7 +230,7 @@ export default function Energia() {
                     <Txt tipo="corpoForte" style={{ flex: 1 }}>{formula.label}</Txt>
                     {recomendada ? (
                       <Etiqueta
-                        texto="mais indicada aqui"
+                        texto={t('energia.maisIndicada')}
                         cor={cores.principal}
                         fundo={cores.principalFraco}
                       />
@@ -234,11 +238,11 @@ export default function Energia() {
                   </Linha>
                   <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
                     <View style={{ gap: 2 }}>
-                      <Txt tipo="legenda" cor="apagado">taxa basal</Txt>
+                      <Txt tipo="legenda" cor="apagado">{t('energia.taxaBasal')}</Txt>
                       <Txt tipo="secao">{inteiro(formula.bmr)} kcal</Txt>
                     </View>
                     <View style={{ gap: 2 }}>
-                      <Txt tipo="legenda" cor="apagado">gasto total</Txt>
+                      <Txt tipo="legenda" cor="apagado">{t('energia.gastoTotal')}</Txt>
                       <Txt tipo="numero">
                         {formula.tdee === null ? '—' : `${inteiro(formula.tdee)}`}
                       </Txt>
@@ -259,13 +263,13 @@ export default function Energia() {
 
             {indisponiveis.length > 0 ? (
               <Cartao style={{ gap: espaco.sm }}>
-                <Txt tipo="secao">Não deu para calcular</Txt>
+                <Txt tipo="secao">{t('energia.naoDeuParaCalcular')}</Txt>
                 {indisponiveis.map((formula) => (
                   <View key={formula.formula} style={{ gap: 2 }}>
                     <Txt tipo="corpoForte">{formula.label}</Txt>
                     <Txt tipo="legenda" cor="apagado">
                       {formula.unavailable ??
-                        `falta: ${formula.missing.join(', ')}`}
+                        t('energia.falta', { lista: formula.missing.join(', ') })}
                     </Txt>
                   </View>
                 ))}
@@ -275,7 +279,7 @@ export default function Energia() {
             <Cartao style={{ gap: espaco.sm, borderColor: cores.aviso }}>
               <Txt tipo="legenda" cor="fraco">{resultado.note}</Txt>
               <Botao
-                titulo="Definir a meta na ficha"
+                titulo={t('energia.definirMeta')}
                 variante="secundario"
                 onPress={() => router.back()}
               />

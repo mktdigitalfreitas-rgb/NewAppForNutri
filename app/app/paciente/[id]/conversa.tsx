@@ -8,6 +8,7 @@ import { Aviso, Botao, Campo, Carregando, Linha, Tela, Txt, Vazio } from '@/comp
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { horaDe, quandoFoi } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
 
 interface RespostaPronta {
@@ -64,7 +65,7 @@ export default function ConversaComPaciente() {
     }
   }
 
-  if (carregando) return <Carregando texto="Carregando a conversa…" />;
+  if (carregando) return <Carregando texto={t('ficha.carregandoConversa')} />;
 
   const mensagens = [...(dados?.messages ?? [])].reverse();
 
@@ -75,19 +76,19 @@ export default function ConversaComPaciente() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Tela atualizando={atualizando} onAtualizar={recarregar}>
-          <Botao titulo="Ficha" variante="texto"
+          <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
-          <Txt tipo="titulo">Conversa</Txt>
+          <Txt tipo="titulo">{t('ficha.conversa')}</Txt>
           {erro ? <Aviso texto={erro} /> : null}
 
           {mensagens.length === 0 ? (
             <Vazio
               icone="chatbubbles-outline"
-              titulo="Nenhuma mensagem"
-              texto="Escreva abaixo. Mensagens não são atendimento de urgência — isso vale dizer na primeira."
+              titulo={t('ficha.semMensagem')}
+              texto={t('ficha.textoSemMensagem')}
             />
           ) : (
             <View style={{ gap: espaco.md }}>
@@ -112,7 +113,7 @@ export default function ConversaComPaciente() {
                       gap: 4,
                     }}
                   >
-                    {doSistema ? <Txt tipo="legenda" cor="aviso">aviso automático</Txt> : null}
+                    {doSistema ? <Txt tipo="legenda" cor="aviso">{t('ficha.avisoAutomatico')}</Txt> : null}
                     <Txt
                       style={{
                         color: minha ? cores.principalTexto : cores.texto,
@@ -142,7 +143,7 @@ export default function ConversaComPaciente() {
 
           {(respostas.dados?.quickReplies ?? []).length > 0 ? (
             <View style={{ gap: espaco.xs }}>
-              <Txt tipo="legenda" cor="apagado">respostas prontas</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('ficha.respostasProntas')}</Txt>
               <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
                 {(respostas.dados?.quickReplies ?? []).map((resposta) => (
                   <Pressable
@@ -166,17 +167,17 @@ export default function ConversaComPaciente() {
 
           <View style={{ gap: espaco.sm }}>
             <Campo
-              rotulo="Escrever"
+              rotulo={t('ficha.escrever')}
               valor={texto}
               onChange={setTexto}
-              dica="Pode trocar o arroz por batata-doce, mesma quantidade."
+              dica={t('ficha.dicaEscrever')}
               multiline
               maxLength={2000}
             />
             <Linha style={{ justifyContent: 'space-between' }}>
-              <Txt tipo="legenda" cor="apagado">{texto.length} de 2000</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('ficha.contador', { n: texto.length })}</Txt>
               <Botao
-                titulo="Enviar"
+                titulo={t('ficha.enviar')}
                 icone="send"
                 onPress={enviar}
                 carregando={enviando}

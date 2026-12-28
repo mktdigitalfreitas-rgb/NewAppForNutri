@@ -16,6 +16,7 @@ import {
 } from '@/componentes/base';
 import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
 import { useRecurso } from '@/estado/recurso';
+import { t, type Chave } from '@/i18n';
 import { useToken } from '@/estado/sessao';
 import { dataCurta, numero, variacao } from '@/formato';
 import { espaco, raio, useCores } from '@/tema';
@@ -30,12 +31,12 @@ interface RespostaDoProgresso {
   adherence: DiaDeAderencia[];
 }
 
-const MEDIDAS: { campo: keyof Medida; rotulo: string }[] = [
-  { campo: 'waist_cm', rotulo: 'Cintura' },
-  { campo: 'hip_cm', rotulo: 'Quadril' },
-  { campo: 'arm_cm', rotulo: 'Braço' },
-  { campo: 'chest_cm', rotulo: 'Peito' },
-  { campo: 'thigh_cm', rotulo: 'Coxa' },
+const MEDIDAS: { campo: keyof Medida; chave: Chave }[] = [
+  { campo: 'waist_cm', chave: 'fichaProgresso.cintura' },
+  { campo: 'hip_cm', chave: 'fichaProgresso.quadril' },
+  { campo: 'arm_cm', chave: 'fichaProgresso.braco' },
+  { campo: 'chest_cm', chave: 'fichaProgresso.peito' },
+  { campo: 'thigh_cm', chave: 'fichaProgresso.coxa' },
 ];
 
 export default function ProgressoDoPaciente() {
@@ -52,7 +53,7 @@ export default function ProgressoDoPaciente() {
   );
   const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
 
-  if (carregando) return <Carregando texto="Carregando o progresso…" />;
+  if (carregando) return <Carregando texto={t('fichaProgresso.carregando')} />;
 
   const pesos = dados?.weights ?? [];
   const primeiro = pesos[0];
@@ -64,12 +65,12 @@ export default function ProgressoDoPaciente() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Botao titulo="Ficha" variante="texto"
+        <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
-        <Txt tipo="titulo">Progresso</Txt>
+        <Txt tipo="titulo">{t('fichaProgresso.titulo')}</Txt>
 
         {erro ? <Aviso texto={erro} /> : null}
 
@@ -90,46 +91,46 @@ export default function ProgressoDoPaciente() {
               }}
             >
               <Txt tipo="legenda" cor={dias === opcao ? 'principal' : 'fraco'}>
-                {opcao} dias
+                {t('fichaProgresso.nDias', { n: opcao })}
               </Txt>
             </Pressable>
           ))}
         </Linha>
 
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Aderência</Txt>
+          <Txt tipo="secao">{t('fichaProgresso.aderencia')}</Txt>
           {(dados?.adherence ?? []).length === 0 ? (
-            <Txt tipo="legenda" cor="apagado">Sem dias no período.</Txt>
+            <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.semDias')}</Txt>
           ) : (
             <CalendarioDeAderencia dias={dados?.adherence ?? []} />
           )}
         </Cartao>
 
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Peso</Txt>
+          <Txt tipo="secao">{t('fichaProgresso.peso')}</Txt>
           {pesos.length === 0 ? (
-            <Txt tipo="legenda" cor="apagado">Nenhum peso registrado no período.</Txt>
+            <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.semPeso')}</Txt>
           ) : (
             <>
               <GraficoDePeso pesos={pesos} meta={dados?.targetWeightKg} />
               {primeiro && ultimo && pesos.length > 1 ? (
                 <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
                   <View style={{ gap: 2 }}>
-                    <Txt tipo="legenda" cor="apagado">no período</Txt>
+                    <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.noPeriodo')}</Txt>
                     <Txt tipo="corpoForte">
                       {variacao(ultimo.weightKg - primeiro.weightKg)}
                     </Txt>
                   </View>
                   {dados?.startWeightKg != null ? (
                     <View style={{ gap: 2 }}>
-                      <Txt tipo="legenda" cor="apagado">desde o início</Txt>
+                      <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.desdeOInicio')}</Txt>
                       <Txt tipo="corpoForte">
                         {variacao(ultimo.weightKg - dados.startWeightKg)}
                       </Txt>
                     </View>
                   ) : null}
                   <View style={{ gap: 2 }}>
-                    <Txt tipo="legenda" cor="apagado">registros</Txt>
+                    <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.registros')}</Txt>
                     <Txt tipo="corpoForte">{pesos.length}</Txt>
                   </View>
                 </Linha>
@@ -139,14 +140,18 @@ export default function ProgressoDoPaciente() {
         </Cartao>
 
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Medidas</Txt>
+          <Txt tipo="secao">{t('fichaProgresso.medidas')}</Txt>
           {!ultimaMedida ? (
-            <Txt tipo="legenda" cor="apagado">Nenhuma medida registrada.</Txt>
+            <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.semMedidas')}</Txt>
           ) : (
             <>
               <Txt tipo="legenda" cor="apagado">
-                última em {dataCurta(ultimaMedida.date)}
-                {penultimaMedida ? ` · comparado com ${dataCurta(penultimaMedida.date)}` : ''}
+                {t('fichaProgresso.ultimaEm', { data: dataCurta(ultimaMedida.date) })}
+                {penultimaMedida
+                  ? t('fichaProgresso.comparadoCom', {
+                      data: dataCurta(penultimaMedida.date),
+                    })
+                  : ''}
               </Txt>
               {MEDIDAS.map((medida) => {
                 const agora = ultimaMedida[medida.campo];
@@ -154,7 +159,7 @@ export default function ProgressoDoPaciente() {
                 const antes = penultimaMedida?.[medida.campo];
                 return (
                   <Linha key={String(medida.campo)} style={{ justifyContent: 'space-between' }}>
-                    <Txt>{medida.rotulo}</Txt>
+                    <Txt>{t(medida.chave)}</Txt>
                     <Linha style={{ gap: espaco.sm }}>
                       <Txt tipo="corpoForte">{numero(agora, 1)} cm</Txt>
                       {typeof antes === 'number' && antes !== agora ? (
@@ -174,8 +179,8 @@ export default function ProgressoDoPaciente() {
         {pesos.length === 0 && !ultimaMedida && (dados?.adherence ?? []).length === 0 ? (
           <Vazio
             icone="trending-up-outline"
-            titulo="Nada para mostrar ainda"
-            texto="Quando o paciente registrar peso, medidas ou refeições, o acompanhamento aparece aqui."
+            titulo={t('fichaProgresso.nadaAinda')}
+            texto={t('fichaProgresso.textoNadaAinda')}
           />
         ) : null}
       </Tela>
