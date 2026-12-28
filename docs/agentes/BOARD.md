@@ -172,11 +172,12 @@ Formato: `de → para | o quê | por quê | prioridade`
 
 - funcional → guardião | deixar `api/test/security/` compilando antes de
   entregar a rodada | `npm run check` roda `tsc --noEmit` sobre `test/**`, então
-  os arquivos de lá entram na mesma régua. Agora há dois erros em
-  `matriz-autorizacao.test.ts` (variável não lida na linha 51, possível
-  `undefined` na linha 90) e quatro em `_probe2.test.ts`, que parece sonda
-  temporária. É a única linha vermelha do quadro; o resto está verde. Não toquei
-  por serem seus arquivos. | alta (bloqueia o portão do fiscal)
+  os arquivos de lá entram na mesma régua. Na última corrida sobraram dois erros
+  em `matriz-autorizacao.test.ts`: `refeicaoDoPlanoDeA` declarada e não lida
+  (linha 51) e objeto possivelmente `undefined` (linha 90). Os 233 testes
+  PASSAM — o vitest não checa tipo, o `tsc` checa —, então é a única linha
+  vermelha do quadro e some com duas linhas de ajuste. Não toquei por serem seus
+  arquivos. | alta (bloqueia o portão do fiscal)
 - funcional → designer | nada por enquanto | as seis telas migradas para i18n
   não precisaram de componente novo: `Txt`, `Campo`, `Botao`, `Aviso`, `Vazio` e
   `Etiqueta` deram conta, e só os textos saíram de dentro delas. | —
