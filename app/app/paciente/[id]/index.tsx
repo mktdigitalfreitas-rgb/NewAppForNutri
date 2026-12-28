@@ -18,6 +18,7 @@ import {
   Txt,
 } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
+import { t, type Chave } from '@/i18n';
 import { BlocoDaTriagem } from '@/funcionalidades/triagem/bloco-da-ficha';
 import { useToken } from '@/estado/sessao';
 import { dataCurta, dataRelativa, numero } from '@/formato';
@@ -39,44 +40,43 @@ interface RespostaDaFicha {
  * o número, e essa é a diferença entre esconder na tela (que um print
  * revela) e não enviar (que não tem como revelar).
  */
-const CHAVES: { campo: keyof Chaves; rotulo: string; ajuda: string }[] = [
+const CHAVES: { campo: keyof Chaves; rotulo: Chave; ajuda: Chave }[] = [
   {
     campo: 'showCalories',
-    rotulo: 'Mostrar calorias e macros',
-    ajuda:
-      'Desligado, nenhum número de caloria sai do servidor para este paciente — não é só escondido na tela. Para quem tem histórico de transtorno alimentar.',
+    rotulo: 'fichaIndex.chaveCalorias',
+    ajuda: 'fichaIndex.ajudaCalorias',
   },
   {
     campo: 'showWeight',
-    rotulo: 'Mostrar o peso',
-    ajuda: 'Desligado, ele registra o peso mas não vê o valor nem o gráfico. Você continua vendo.',
+    rotulo: 'fichaIndex.chavePeso',
+    ajuda: 'fichaIndex.ajudaPeso',
   },
-  { campo: 'diaryEnabled', rotulo: 'Diário de refeições', ajuda: 'A aba do diário no app dele.' },
-  { campo: 'messagesEnabled', rotulo: 'Mensagens', ajuda: 'A conversa com você.' },
-  { campo: 'measurementsEnabled', rotulo: 'Medidas', ajuda: 'Cintura, quadril, braço.' },
+  { campo: 'diaryEnabled', rotulo: 'fichaIndex.chaveDiario', ajuda: 'fichaIndex.ajudaDiario' },
+  { campo: 'messagesEnabled', rotulo: 'fichaIndex.chaveMensagens', ajuda: 'fichaIndex.ajudaMensagens' },
+  { campo: 'measurementsEnabled', rotulo: 'fichaIndex.chaveMedidas', ajuda: 'fichaIndex.ajudaMedidas' },
   {
     campo: 'hungerMoodEnabled',
-    rotulo: 'Fome e humor',
-    ajuda: 'Pergunta como ele estava antes e depois de comer.',
+    rotulo: 'fichaIndex.chaveFomeHumor',
+    ajuda: 'fichaIndex.ajudaFomeHumor',
   },
   {
     campo: 'shoppingListEnabled',
-    rotulo: 'Lista de compras',
-    ajuda: 'Gera a lista a partir do plano da semana.',
+    rotulo: 'fichaIndex.chaveListaDeCompras',
+    ajuda: 'fichaIndex.ajudaListaDeCompras',
   },
 ];
 
-const SEXOS: { valor: Sexo; rotulo: string }[] = [
-  { valor: 'female', rotulo: 'Feminino' },
-  { valor: 'male', rotulo: 'Masculino' },
+const SEXOS: { valor: Sexo; rotulo: Chave }[] = [
+  { valor: 'female', rotulo: 'fichaIndex.feminino' },
+  { valor: 'male', rotulo: 'fichaIndex.masculino' },
 ];
 
-const ATIVIDADES: { valor: NivelDeAtividade; rotulo: string }[] = [
-  { valor: 'sedentary', rotulo: 'Sedentário' },
-  { valor: 'light', rotulo: 'Leve' },
-  { valor: 'moderate', rotulo: 'Moderado' },
-  { valor: 'active', rotulo: 'Ativo' },
-  { valor: 'very_active', rotulo: 'Muito ativo' },
+const ATIVIDADES: { valor: NivelDeAtividade; rotulo: Chave }[] = [
+  { valor: 'sedentary', rotulo: 'fichaIndex.sedentario' },
+  { valor: 'light', rotulo: 'fichaIndex.leve' },
+  { valor: 'moderate', rotulo: 'fichaIndex.moderado' },
+  { valor: 'active', rotulo: 'fichaIndex.ativo' },
+  { valor: 'very_active', rotulo: 'fichaIndex.muitoAtivo' },
 ];
 
 /** Texto do campo -> número ou nulo, sem transformar vazio em zero. */
@@ -178,7 +178,7 @@ export default function Ficha() {
       });
       await recarregar();
       setEditando(false);
-      setRecado('Ficha salva.');
+      setRecado(t('fichaIndex.fichaSalva'));
     } catch (e) {
       setErroDaAcao(mensagemDoErro(e));
     } finally {
@@ -186,18 +186,18 @@ export default function Ficha() {
     }
   }
 
-  if (carregando) return <Carregando texto="Abrindo a ficha…" />;
+  if (carregando) return <Carregando texto={t('fichaIndex.carregando')} />;
 
   if (!dados) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
         <Tela>
-          <Botao titulo="Voltar" variante="texto"
+          <Botao titulo={t('fichaIndex.voltar')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
-          <Aviso texto={erro ?? 'Paciente não encontrado.'} />
+          <Aviso texto={erro ?? t('fichaIndex.naoEncontrado')} />
         </Tela>
       </SafeAreaView>
     );
@@ -208,27 +208,27 @@ export default function Ficha() {
     setRascunho((atual) => ({ ...atual, [chave]: valor }));
 
   const atalhos: { rotulo: string; icone: keyof typeof Ionicons.glyphMap; destino: string }[] = [
-    { rotulo: 'Plano e rotina', icone: 'restaurant', destino: 'plano' },
-    { rotulo: 'Diário', icone: 'book', destino: 'diario' },
-    { rotulo: 'Progresso', icone: 'trending-up', destino: 'progresso' },
-    { rotulo: 'Resumo de consulta', icone: 'document-text', destino: 'relatorio' },
-    { rotulo: 'Conversa', icone: 'chatbubbles', destino: 'conversa' },
-    { rotulo: 'Gasto energético', icone: 'flame', destino: 'energia' },
+    { rotulo: t('fichaIndex.atalhoPlano'), icone: 'restaurant', destino: 'plano' },
+    { rotulo: t('fichaIndex.atalhoDiario'), icone: 'book', destino: 'diario' },
+    { rotulo: t('fichaIndex.atalhoProgresso'), icone: 'trending-up', destino: 'progresso' },
+    { rotulo: t('fichaIndex.atalhoRelatorio'), icone: 'document-text', destino: 'relatorio' },
+    { rotulo: t('fichaIndex.atalhoConversa'), icone: 'chatbubbles', destino: 'conversa' },
+    { rotulo: t('fichaIndex.atalhoEnergia'), icone: 'flame', destino: 'energia' },
   ];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         <Linha style={{ justifyContent: 'space-between' }}>
-          <Botao titulo="Pacientes" variante="texto"
+          <Botao titulo={t('fichaIndex.voltarParaPacientes')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
           {ficha.status === 'pending' ? (
-            <Etiqueta texto="pediu para entrar" cor={cores.aviso} fundo={cores.avisoFraco} />
+            <Etiqueta texto={t('fichaIndex.pediuParaEntrar')} cor={cores.aviso} fundo={cores.avisoFraco} />
           ) : ficha.status === 'archived' ? (
-            <Etiqueta texto="arquivado" cor={cores.textoFraco} fundo={cores.neutroFraco} />
+            <Etiqueta texto={t('fichaIndex.arquivado')} cor={cores.textoFraco} fundo={cores.neutroFraco} />
           ) : null}
         </Linha>
 
@@ -236,7 +236,7 @@ export default function Ficha() {
           <Txt tipo="titulo">{ficha.name}</Txt>
           <Txt tipo="legenda" cor="apagado">
             {ficha.email}
-            {dados.ageYears !== null ? ` · ${dados.ageYears} anos` : ''}
+            {dados.ageYears !== null ? t('fichaIndex.anos', { n: dados.ageYears }) : ''}
           </Txt>
         </View>
 
@@ -244,7 +244,7 @@ export default function Ficha() {
         {recado ? <Aviso texto={recado} tipo="ok" /> : null}
         {ficha.mustChangePassword ? (
           <Aviso
-            texto="Este paciente ainda não trocou a senha temporária — ele não entrou no app nenhuma vez."
+            texto={t('fichaIndex.senhaNaoTrocada')}
             tipo="atencao"
           />
         ) : null}
@@ -252,26 +252,28 @@ export default function Ficha() {
         <Cartao style={{ gap: espaco.sm }}>
           <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
             <View style={{ gap: 2 }}>
-              <Txt tipo="legenda" cor="apagado">peso atual</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('fichaIndex.pesoAtual')}</Txt>
               <Txt tipo="secao">
                 {dados.lastWeightKg === null ? '—' : `${numero(dados.lastWeightKg, 1)} kg`}
               </Txt>
             </View>
             <View style={{ gap: 2 }}>
-              <Txt tipo="legenda" cor="apagado">meta de peso</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('fichaIndex.metaDePeso')}</Txt>
               <Txt tipo="secao">
                 {ficha.targetWeightKg === null ? '—' : `${numero(ficha.targetWeightKg, 1)} kg`}
               </Txt>
             </View>
             <View style={{ gap: 2 }}>
-              <Txt tipo="legenda" cor="apagado">meta de kcal</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('fichaIndex.metaDeKcal')}</Txt>
               <Txt tipo="secao">{ficha.kcalGoal === null ? '—' : ficha.kcalGoal}</Txt>
             </View>
           </Linha>
           <Txt tipo="legenda" cor="apagado">
             {dados.lastActivityDate === null
-              ? 'nunca registrou nada'
-              : `último registro ${dataRelativa(dados.lastActivityDate)}`}
+              ? t('fichaIndex.nuncaRegistrou')
+              : t('fichaIndex.ultimoRegistro', {
+                  data: dataRelativa(dados.lastActivityDate),
+                })}
           </Txt>
         </Cartao>
 
@@ -302,69 +304,69 @@ export default function Ficha() {
         <BlocoDaTriagem pacienteId={id} aoMudarChaves={recarregar} />
 
         <Cartao style={{ gap: espaco.lg }}>
-          <Txt tipo="secao">O que este paciente vê</Txt>
+          <Txt tipo="secao">{t('fichaIndex.oQueEleVe')}</Txt>
           <Txt tipo="legenda" cor="fraco">
-            Cada chave vale só para ele. Mudar aqui muda o app dele na próxima abertura.
+            {t('fichaIndex.explicacaoDasChaves')}
           </Txt>
           {CHAVES.map((chave) => (
             <View key={chave.campo} style={{ gap: 4 }}>
               <Linha style={{ justifyContent: 'space-between', gap: espaco.md }}>
-                <Txt tipo="corpoForte" style={{ flex: 1 }}>{chave.rotulo}</Txt>
+                <Txt tipo="corpoForte" style={{ flex: 1 }}>{t(chave.rotulo)}</Txt>
                 <Switch
                   value={dados.settings[chave.campo]}
                   onValueChange={(valor) => void trocarChave(chave.campo, valor)}
                   disabled={salvandoChave !== null}
                   trackColor={{ true: cores.principal, false: cores.borda }}
-                  accessibilityLabel={chave.rotulo}
+                  accessibilityLabel={t(chave.rotulo)}
                 />
               </Linha>
-              <Txt tipo="legenda" cor="apagado">{chave.ajuda}</Txt>
+              <Txt tipo="legenda" cor="apagado">{t(chave.ajuda)}</Txt>
             </View>
           ))}
         </Cartao>
 
         <Cartao style={{ gap: espaco.lg }}>
           <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt tipo="secao">Dados e metas</Txt>
+            <Txt tipo="secao">{t('fichaIndex.dadosEMetas')}</Txt>
             {editando ? null : (
-              <Botao titulo="Editar" variante="texto" icone="create-outline" onPress={abrirEdicao} />
+              <Botao titulo={t('fichaIndex.editar')} variante="texto" icone="create-outline" onPress={abrirEdicao} />
             )}
           </Linha>
 
           {editando ? (
             <>
-              <Campo rotulo="Nome" valor={rascunho.name ?? ''} onChange={(v) => campo('name', v)} />
+              <Campo rotulo={t('fichaIndex.nome')} valor={rascunho.name ?? ''} onChange={(v) => campo('name', v)} />
               <Campo
-                rotulo="E-mail"
+                rotulo={t('fichaIndex.email')}
                 valor={rascunho.email ?? ''}
                 onChange={(v) => campo('email', v)}
                 keyboardType="email-address"
                 autoCapitalize="none"
               />
               <Campo
-                rotulo="Nascimento"
+                rotulo={t('fichaIndex.nascimento')}
                 valor={rascunho.birthDate ?? ''}
                 onChange={(v) => campo('birthDate', v)}
                 dica="1990-04-23"
-                ajuda="No formato AAAA-MM-DD."
+                ajuda={t('fichaIndex.ajudaNascimento')}
               />
               <Campo
-                rotulo="Altura (cm)"
+                rotulo={t('fichaIndex.altura')}
                 valor={rascunho.heightCm ?? ''}
                 onChange={(v) => campo('heightCm', v)}
                 keyboardType="decimal-pad"
               />
 
               <View style={{ gap: espaco.sm }}>
-                <Txt tipo="corpoForte">Sexo</Txt>
+                <Txt tipo="corpoForte">{t('fichaIndex.sexo')}</Txt>
                 <Txt tipo="legenda" cor="apagado">
-                  Usado só nas fórmulas de gasto energético, que foram publicadas assim.
+                  {t('fichaIndex.notaDoSexo')}
                 </Txt>
                 <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
                   {SEXOS.map((opcao) => (
                     <Botao
                       key={opcao.valor}
-                      titulo={opcao.rotulo}
+                      titulo={t(opcao.rotulo)}
                       variante={sexo === opcao.valor ? 'principal' : 'secundario'}
                       onPress={() => setSexo(sexo === opcao.valor ? null : opcao.valor)}
                     />
@@ -373,12 +375,12 @@ export default function Ficha() {
               </View>
 
               <View style={{ gap: espaco.sm }}>
-                <Txt tipo="corpoForte">Nível de atividade</Txt>
+                <Txt tipo="corpoForte">{t('fichaIndex.nivelDeAtividade')}</Txt>
                 <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
                   {ATIVIDADES.map((opcao) => (
                     <Botao
                       key={opcao.valor}
-                      titulo={opcao.rotulo}
+                      titulo={t(opcao.rotulo)}
                       variante={atividade === opcao.valor ? 'principal' : 'secundario'}
                       onPress={() => setAtividade(atividade === opcao.valor ? null : opcao.valor)}
                     />
@@ -387,25 +389,25 @@ export default function Ficha() {
               </View>
 
               <Campo
-                rotulo="Peso inicial (kg)"
+                rotulo={t('fichaIndex.pesoInicial')}
                 valor={rascunho.startWeightKg ?? ''}
                 onChange={(v) => campo('startWeightKg', v)}
                 keyboardType="decimal-pad"
               />
               <Campo
-                rotulo="Meta de peso (kg)"
+                rotulo={t('fichaIndex.metaDePesoCampo')}
                 valor={rascunho.targetWeightKg ?? ''}
                 onChange={(v) => campo('targetWeightKg', v)}
                 keyboardType="decimal-pad"
               />
               <Campo
-                rotulo="Objetivo"
+                rotulo={t('fichaIndex.objetivo')}
                 valor={rascunho.goal ?? ''}
                 onChange={(v) => campo('goal', v)}
                 multiline
               />
               <Campo
-                rotulo="Meta de kcal"
+                rotulo={t('fichaIndex.metaDeKcalCampo')}
                 valor={rascunho.kcalGoal ?? ''}
                 onChange={(v) => campo('kcalGoal', v)}
                 keyboardType="number-pad"
@@ -413,7 +415,7 @@ export default function Ficha() {
               <Linha style={{ gap: espaco.sm }}>
                 <View style={{ flex: 1 }}>
                   <Campo
-                    rotulo="Proteína (g)"
+                    rotulo={t('fichaIndex.proteina')}
                     valor={rascunho.proteinGoalG ?? ''}
                     onChange={(v) => campo('proteinGoalG', v)}
                     keyboardType="decimal-pad"
@@ -421,7 +423,7 @@ export default function Ficha() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Campo
-                    rotulo="Carbo (g)"
+                    rotulo={t('fichaIndex.carbo')}
                     valor={rascunho.carbGoalG ?? ''}
                     onChange={(v) => campo('carbGoalG', v)}
                     keyboardType="decimal-pad"
@@ -429,7 +431,7 @@ export default function Ficha() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Campo
-                    rotulo="Gordura (g)"
+                    rotulo={t('fichaIndex.gordura')}
                     valor={rascunho.fatGoalG ?? ''}
                     onChange={(v) => campo('fatGoalG', v)}
                     keyboardType="decimal-pad"
@@ -437,59 +439,70 @@ export default function Ficha() {
                 </View>
               </Linha>
               <Campo
-                rotulo="Anotações privadas"
+                rotulo={t('fichaIndex.anotacoesPrivadas')}
                 valor={rascunho.privateNotes ?? ''}
                 onChange={(v) => campo('privateNotes', v)}
-                ajuda="Só você vê. Não sai em nenhuma tela do paciente."
+                ajuda={t('fichaIndex.ajudaAnotacoes')}
                 multiline
               />
 
               <Linha style={{ gap: espaco.sm }}>
-                <Botao titulo="Salvar ficha" onPress={salvarFicha} carregando={salvando} />
-                <Botao titulo="Cancelar" variante="texto" onPress={() => setEditando(false)} />
+                <Botao titulo={t('fichaIndex.salvarFicha')} onPress={salvarFicha} carregando={salvando} />
+                <Botao titulo={t('fichaIndex.cancelar')} variante="texto" onPress={() => setEditando(false)} />
               </Linha>
             </>
           ) : (
             <>
               <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">nascimento</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('fichaIndex.rotuloNascimento')}</Txt>
                   <Txt>{ficha.birthDate ? dataCurta(ficha.birthDate) : '—'}</Txt>
                 </View>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">altura</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('fichaIndex.rotuloAltura')}</Txt>
                   <Txt>{ficha.heightCm === null ? '—' : `${ficha.heightCm} cm`}</Txt>
                 </View>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">sexo</Txt>
-                  <Txt>{SEXOS.find((s) => s.valor === ficha.sex)?.rotulo ?? '—'}</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('fichaIndex.rotuloSexo')}</Txt>
+                  <Txt>{ficha.sex === null ? '—' : t(SEXOS.find((s) => s.valor === ficha.sex)?.rotulo ?? 'fichaIndex.rotuloSexo')}</Txt>
                 </View>
                 <View style={{ gap: 2 }}>
-                  <Txt tipo="legenda" cor="apagado">atividade</Txt>
+                  <Txt tipo="legenda" cor="apagado">{t('fichaIndex.rotuloAtividade')}</Txt>
                   <Txt>
-                    {ATIVIDADES.find((a) => a.valor === ficha.activityLevel)?.rotulo ?? '—'}
+                    {ficha.activityLevel === null
+                      ? '—'
+                      : t(
+                          ATIVIDADES.find((a) => a.valor === ficha.activityLevel)?.rotulo ??
+                            'fichaIndex.rotuloAtividade',
+                        )}
                   </Txt>
                 </View>
               </Linha>
               <View style={{ gap: 2 }}>
-                <Txt tipo="legenda" cor="apagado">objetivo</Txt>
-                <Txt>{ficha.goal ?? 'nada anotado'}</Txt>
+                <Txt tipo="legenda" cor="apagado">{t('fichaIndex.rotuloObjetivo')}</Txt>
+                <Txt>{ficha.goal ?? t('fichaIndex.nadaAnotado')}</Txt>
               </View>
               <View style={{ gap: 2 }}>
-                <Txt tipo="legenda" cor="apagado">macros da meta</Txt>
+                <Txt tipo="legenda" cor="apagado">{t('fichaIndex.macrosDaMeta')}</Txt>
                 <Txt>
                   {[
-                    ficha.proteinGoalG === null ? null : `${numero(ficha.proteinGoalG, 0)} g de proteína`,
-                    ficha.carbGoalG === null ? null : `${numero(ficha.carbGoalG, 0)} g de carbo`,
-                    ficha.fatGoalG === null ? null : `${numero(ficha.fatGoalG, 0)} g de gordura`,
+                    ficha.proteinGoalG === null
+                      ? null
+                      : t('fichaIndex.gProteina', { n: numero(ficha.proteinGoalG, 0) }),
+                    ficha.carbGoalG === null
+                      ? null
+                      : t('fichaIndex.gCarbo', { n: numero(ficha.carbGoalG, 0) }),
+                    ficha.fatGoalG === null
+                      ? null
+                      : t('fichaIndex.gGordura', { n: numero(ficha.fatGoalG, 0) }),
                   ]
                     .filter((parte) => parte !== null)
-                    .join(' · ') || 'nada definido'}
+                    .join(' · ') || t('fichaIndex.nadaDefinido')}
                 </Txt>
               </View>
               <View style={{ gap: 2 }}>
-                <Txt tipo="legenda" cor="apagado">anotações privadas (só você vê)</Txt>
-                <Txt>{ficha.privateNotes ?? 'nada anotado'}</Txt>
+                <Txt tipo="legenda" cor="apagado">{t('fichaIndex.rotuloAnotacoes')}</Txt>
+                <Txt>{ficha.privateNotes ?? t('fichaIndex.nadaAnotado')}</Txt>
               </View>
             </>
           )}
@@ -497,8 +510,7 @@ export default function Ficha() {
 
         {dados.analysisCorrections > 0 ? (
           <Txt tipo="legenda" cor="apagado" style={{ textAlign: 'center' }}>
-            {dados.analysisCorrections} correção(ões) feitas em cima da análise de foto deste
-            paciente. Elas alimentam a avaliação da IA.
+            {t('fichaIndex.correcoesDaIa', { n: dados.analysisCorrections })}
           </Txt>
         ) : null}
       </Tela>

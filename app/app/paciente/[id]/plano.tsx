@@ -15,6 +15,7 @@ import {
   Txt,
 } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
+import { t, type Chave } from '@/i18n';
 import { useToken } from '@/estado/sessao';
 import { espaco, useCores } from '@/tema';
 
@@ -39,12 +40,12 @@ interface RascunhoDeTarefa {
   unit: string;
 }
 
-const TIPOS: { valor: TarefaDaRotina['kind']; rotulo: string }[] = [
-  { valor: 'water', rotulo: 'Água' },
-  { valor: 'exercise', rotulo: 'Exercício' },
-  { valor: 'sleep', rotulo: 'Sono' },
-  { valor: 'supplement', rotulo: 'Suplemento' },
-  { valor: 'other', rotulo: 'Outro' },
+const TIPOS: { valor: TarefaDaRotina['kind']; chave: Chave }[] = [
+  { valor: 'water', chave: 'fichaPlano.tipoAgua' },
+  { valor: 'exercise', chave: 'fichaPlano.tipoExercicio' },
+  { valor: 'sleep', chave: 'fichaPlano.tipoSono' },
+  { valor: 'supplement', chave: 'fichaPlano.tipoSuplemento' },
+  { valor: 'other', chave: 'fichaPlano.tipoOutro' },
 ];
 
 function paraNumero(texto: string): number | null {
@@ -131,7 +132,7 @@ export default function PlanoDoPaciente() {
       });
       await recarregar();
       setRefeicoes(null);
-      setRecado('Plano salvo. O paciente já vê o novo.');
+      setRecado(t('fichaPlano.planoSalvo'));
     } catch (e) {
       setErroDaAcao(mensagemDoErro(e));
     } finally {
@@ -160,7 +161,7 @@ export default function PlanoDoPaciente() {
       });
       await recarregar();
       setTarefas(null);
-      setRecado('Rotina salva.');
+      setRecado(t('fichaPlano.rotinaSalva'));
     } catch (e) {
       setErroDaAcao(mensagemDoErro(e));
     } finally {
@@ -168,17 +169,17 @@ export default function PlanoDoPaciente() {
     }
   }
 
-  if (carregando) return <Carregando texto="Carregando o plano…" />;
+  if (carregando) return <Carregando texto={t('fichaPlano.carregando')} />;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Botao titulo="Ficha" variante="texto"
+        <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
           style={{ alignSelf: 'flex-start' }}
         />
-        <Txt tipo="titulo">Plano e rotina</Txt>
+        <Txt tipo="titulo">{t('fichaPlano.titulo')}</Txt>
 
         {erro ? <Aviso texto={erro} /> : null}
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
@@ -186,17 +187,16 @@ export default function PlanoDoPaciente() {
 
         <Cartao style={{ gap: espaco.lg }}>
           <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt tipo="secao">Plano alimentar</Txt>
+            <Txt tipo="secao">{t('fichaPlano.planoAlimentar')}</Txt>
             {refeicoes === null ? (
-              <Botao titulo="Editar" variante="texto" icone="create-outline" onPress={abrirPlano} />
+              <Botao titulo={t('fichaPlano.editar')} variante="texto" icone="create-outline" onPress={abrirPlano} />
             ) : null}
           </Linha>
 
           {refeicoes === null ? (
             (dados?.meals ?? []).length === 0 ? (
               <Txt tipo="legenda" cor="apagado">
-                Nenhuma refeição no plano. Enquanto estiver vazio, o paciente registra livre, sem
-                nada marcado para cumprir.
+                {t('fichaPlano.planoVazio')}
               </Txt>
             ) : (
               <View style={{ gap: espaco.md }}>
@@ -204,14 +204,14 @@ export default function PlanoDoPaciente() {
                   <View key={refeicao.id} style={{ gap: 2 }}>
                     <Linha style={{ justifyContent: 'space-between' }}>
                       <Txt tipo="corpoForte">{refeicao.name}</Txt>
-                      <Txt tipo="legenda" cor="apagado">{refeicao.time ?? 'sem horário'}</Txt>
+                      <Txt tipo="legenda" cor="apagado">{refeicao.time ?? t('fichaPlano.semHorario')}</Txt>
                     </Linha>
                     {refeicao.description ? (
                       <Txt tipo="legenda" cor="fraco">{refeicao.description}</Txt>
                     ) : null}
                     {refeicao.substitutions ? (
                       <Txt tipo="legenda" cor="apagado">
-                        troca: {refeicao.substitutions}
+                        {t('fichaPlano.troca', { texto: refeicao.substitutions })}
                       </Txt>
                     ) : null}
                   </View>
@@ -223,7 +223,7 @@ export default function PlanoDoPaciente() {
               {refeicoes.map((refeicao, indice) => (
                 <Cartao key={indice} style={{ gap: espaco.md, backgroundColor: cores.fundo }}>
                   <Linha style={{ justifyContent: 'space-between' }}>
-                    <Txt tipo="legenda" cor="apagado">refeição {indice + 1}</Txt>
+                    <Txt tipo="legenda" cor="apagado">{t('fichaPlano.refeicaoN', { n: indice + 1 })}</Txt>
                     <Botao
                       titulo="Tirar"
                       variante="texto"
@@ -236,18 +236,18 @@ export default function PlanoDoPaciente() {
                   </Linha>
                   {(
                     [
-                      ['name', 'Nome', 'Café da manhã'],
-                      ['time', 'Horário', '07:30'],
-                      ['description', 'O que comer', '2 ovos, 1 fatia de pão integral'],
-                      ['kcal', 'kcal (opcional)', '420'],
-                      ['substitutions', 'Trocas possíveis', 'tapioca no lugar do pão'],
+                      ['name', 'fichaPlano.campoNome', 'fichaPlano.dicaNome'],
+                      ['time', 'fichaPlano.campoHorario', 'fichaPlano.dicaHorario'],
+                      ['description', 'fichaPlano.campoDescricao', 'fichaPlano.dicaDescricao'],
+                      ['kcal', 'fichaPlano.campoKcal', 'fichaPlano.dicaKcal'],
+                      ['substitutions', 'fichaPlano.campoTrocas', 'fichaPlano.dicaTrocas'],
                     ] as const
                   ).map(([chave, rotulo, dica]) => (
                     <Campo
                       key={chave}
-                      rotulo={rotulo}
+                      rotulo={t(rotulo)}
                       valor={refeicao[chave]}
-                      dica={dica}
+                      dica={t(dica)}
                       multiline={chave === 'description' || chave === 'substitutions'}
                       keyboardType={chave === 'kcal' ? 'number-pad' : 'default'}
                       onChange={(valor) =>
@@ -262,7 +262,7 @@ export default function PlanoDoPaciente() {
                 </Cartao>
               ))}
               <Botao
-                titulo="Adicionar refeição"
+                titulo={t('fichaPlano.adicionarRefeicao')}
                 variante="secundario"
                 icone="add"
                 desabilitado={refeicoes.length >= 40}
@@ -274,12 +274,11 @@ export default function PlanoDoPaciente() {
                 }
               />
               <Linha style={{ gap: espaco.sm }}>
-                <Botao titulo="Salvar plano" onPress={salvarPlano} carregando={salvando} />
-                <Botao titulo="Cancelar" variante="texto" onPress={() => setRefeicoes(null)} />
+                <Botao titulo={t('fichaPlano.salvarPlano')} onPress={salvarPlano} carregando={salvando} />
+                <Botao titulo={t('fichaPlano.cancelar')} variante="texto" onPress={() => setRefeicoes(null)} />
               </Linha>
               <Txt tipo="legenda" cor="apagado">
-                Salvar substitui o plano inteiro. A kcal da refeição só aparece para o paciente se
-                a chave de calorias dele estiver ligada.
+                {t('fichaPlano.avisoDoSalvar')}
               </Txt>
             </>
           )}
@@ -287,16 +286,16 @@ export default function PlanoDoPaciente() {
 
         <Cartao style={{ gap: espaco.lg }}>
           <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt tipo="secao">Rotina do dia</Txt>
+            <Txt tipo="secao">{t('fichaPlano.rotinaDoDia')}</Txt>
             {tarefas === null ? (
-              <Botao titulo="Editar" variante="texto" icone="create-outline" onPress={abrirRotina} />
+              <Botao titulo={t('fichaPlano.editar')} variante="texto" icone="create-outline" onPress={abrirRotina} />
             ) : null}
           </Linha>
 
           {tarefas === null ? (
             (dados?.routine ?? []).length === 0 ? (
               <Txt tipo="legenda" cor="apagado">
-                Nenhuma tarefa. Água, caminhada e suplemento são as mais usadas.
+                {t('fichaPlano.rotinaVazia')}
               </Txt>
             ) : (
               <View style={{ gap: espaco.sm }}>
@@ -317,7 +316,7 @@ export default function PlanoDoPaciente() {
               {tarefas.map((tarefa, indice) => (
                 <Cartao key={indice} style={{ gap: espaco.md, backgroundColor: cores.fundo }}>
                   <Linha style={{ justifyContent: 'space-between' }}>
-                    <Txt tipo="legenda" cor="apagado">tarefa {indice + 1}</Txt>
+                    <Txt tipo="legenda" cor="apagado">{t('fichaPlano.tarefaN', { n: indice + 1 })}</Txt>
                     <Botao
                       titulo="Tirar"
                       variante="texto"
@@ -330,7 +329,7 @@ export default function PlanoDoPaciente() {
                     {TIPOS.map((tipo) => (
                       <Botao
                         key={tipo.valor}
-                        titulo={tipo.rotulo}
+                        titulo={t(tipo.chave)}
                         variante={tarefa.kind === tipo.valor ? 'principal' : 'secundario'}
                         onPress={() =>
                           setTarefas((atual) =>
@@ -343,9 +342,9 @@ export default function PlanoDoPaciente() {
                     ))}
                   </Linha>
                   <Campo
-                    rotulo="O que fazer"
+                    rotulo={t('fichaPlano.oQueFazer')}
                     valor={tarefa.label}
-                    dica="Beber água"
+                    dica={t('fichaPlano.dicaOQueFazer')}
                     onChange={(valor) =>
                       setTarefas((atual) =>
                         (atual ?? []).map((item, i) =>
@@ -357,7 +356,7 @@ export default function PlanoDoPaciente() {
                   <Linha style={{ gap: espaco.sm }}>
                     <View style={{ flex: 1 }}>
                       <Campo
-                        rotulo="Meta"
+                        rotulo={t('fichaPlano.meta')}
                         valor={tarefa.target}
                         dica="2"
                         keyboardType="decimal-pad"
@@ -372,7 +371,7 @@ export default function PlanoDoPaciente() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Campo
-                        rotulo="Unidade"
+                        rotulo={t('fichaPlano.unidade')}
                         valor={tarefa.unit}
                         dica="litros"
                         onChange={(valor) =>
@@ -388,7 +387,7 @@ export default function PlanoDoPaciente() {
                 </Cartao>
               ))}
               <Botao
-                titulo="Adicionar tarefa"
+                titulo={t('fichaPlano.adicionarTarefa')}
                 variante="secundario"
                 icone="add"
                 desabilitado={tarefas.length >= 20}
@@ -400,8 +399,8 @@ export default function PlanoDoPaciente() {
                 }
               />
               <Linha style={{ gap: espaco.sm }}>
-                <Botao titulo="Salvar rotina" onPress={salvarRotina} carregando={salvando} />
-                <Botao titulo="Cancelar" variante="texto" onPress={() => setTarefas(null)} />
+                <Botao titulo={t('fichaPlano.salvarRotina')} onPress={salvarRotina} carregando={salvando} />
+                <Botao titulo={t('fichaPlano.cancelar')} variante="texto" onPress={() => setTarefas(null)} />
               </Linha>
             </>
           )}
