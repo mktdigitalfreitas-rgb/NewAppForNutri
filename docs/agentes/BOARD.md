@@ -539,3 +539,32 @@ escrever ao menos uma política no painel. Está na lista de pendências dele.
 Atlassian, ClickUp, Linear, Monday, Notion e Slack não conectaram: o proxy
 recusou o host. Não é falta de configuração, é a rede restrita desta sessão.
 Nenhum deles é necessário para o MVP.
+
+---
+
+## 8. Fechamento da Rodada 2 — engenheiro funcional
+
+Sete itens pedidos, sete entregues. O `node scripts/check.mjs` fecha **VERDE**
+(2 avisos conhecidos: `expo-doctor` sem rede para `api.expo.dev`, e `npm audit`
+em dependências transitivas de `react-native-svg`/`expo` que só somem com
+`--force`, isto é, com quebra de versão).
+
+| # | item | onde | prova |
+|---|---|---|---|
+| 1 | galeria `/dev/gallery` (R3 + F6) | `app/app/dev/` | abre no app em dev; portão `__DEV__` |
+| 2 | lembretes locais (spec 01) | `app/src/funcionalidades/lembretes/`, `app/app/(paciente)/lembretes.tsx` | `scripts/verifica-textos-de-lembrete.mjs` no `check` |
+| 3 | plano offline (spec 02) | `app/src/estado/recurso.ts`, `app/app/(paciente)/plano.tsx` | roteiro manual (modo avião) |
+| 4 | água em um toque (spec 03) | `app/src/funcionalidades/agua/` | `api/test/agua.test.ts` (4) |
+| 5 | comentar do feed (R7) | `app/app/(nutricionista)/feed.tsx` | `api/test/comentario-no-feed.test.ts` (7) |
+| 6 | i18n das 25 telas (R6) | `app/src/i18n/pt-BR.ts` | `app:tipos` — chave inventada não compila |
+| 7 | triagem com perguntas vazias (spec 10) | `api/src/intake/`, `app/app/(paciente)/triagem.tsx` | `api/test/triagem.test.ts` (8) |
+
+Pedidos do designer em §5 fechados nesta rodada: a galeria e os **três** alvos
+de toque (os dois primeiros viraram `<Chip/>`; os botões de emoji da ficha
+subiram de 40 para 44 e passaram a ler a mesma lista do feed).
+
+Fica para a próxima rodada, sem bloquear ninguém:
+- `gap: 2` à mão (49 ocorrências) → `espaco.hair`: mecânico, não muda pixel.
+- `app.json` e `app/src/tema/marca.ts` ainda são dois lugares com a mesma marca.
+- Só existe `pt-BR`. O segundo idioma é só um arquivo ao lado — o tipo `Chave`
+  já força a cobertura total das chaves.
