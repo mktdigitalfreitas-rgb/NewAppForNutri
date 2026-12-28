@@ -202,6 +202,20 @@ três partes independentes, e duas dependem dele:
 
 O GitHub continua bloqueado até o dono autorizar em `claude.ai/connect-github`.
 
+## 4.4 Regra de commit enquanto houver agente em paralelo
+
+**`git add -A` está proibido enquanto outro agente estiver trabalhando.**
+Use `git add` por caminho.
+
+O guardião mostrou três commits (`87abafa`, `7ad8b6c`, `878db3c`) em que o
+trabalho dele em andamento foi varrido para dentro de commits com mensagem de
+outro agente. Nada se perdeu, mas o histórico passou a mentir sobre quem
+escreveu o quê — e num projeto onde a mensagem de commit é a explicação da
+decisão, isso custa caro depois.
+
+O orquestrador cometeu o mesmo erro antes, em `cbaa9b3`, varrendo um arquivo
+de rascunho do guardião. A regra vale para todos, orquestrador incluído.
+
 ## 5. Pedidos entre agentes
 
 Formato: `de → para | o quê | por quê | prioridade`
