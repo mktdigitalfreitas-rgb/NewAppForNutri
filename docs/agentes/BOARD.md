@@ -1,0 +1,155 @@
+# Quadro de trabalho
+
+Mantido pelo **orquestrador**. Cada agente lê este arquivo antes de começar e
+só escreve na sua própria seção de pedidos.
+
+---
+
+## 0. Ajuste do plano à realidade do projeto
+
+O prompt de orquestração pressupõe uma pasta vazia e um `api/` inicial. **Não é
+o caso.** Este projeto já está construído e **no ar**:
+
+| peça | estado | onde |
+| --- | --- | --- |
+| API + banco | publicada e respondendo | função Supabase `nutriapp` |
+| App Android | APK 1.0.0 assinado, instalável | `NutriApp.apk` |
+| App web | público e verificado no navegador | `splendorous-queijadas-a98b36.netlify.app` |
+| API: código | 34 arquivos, 117 testes passando | `api/src`, `api/test` |
+| App: código | 41 arquivos, 31 telas | `app/app`, `app/src` |
+
+O `api/` que veio no zip dos agentes tem 4 arquivos e 361 linhas num único
+`app.ts`. O `api/` daqui tem 34 arquivos e 6.636 linhas, com rotas separadas,
+migrações versionadas e camada de dados isolada. **O zip é o ponto de partida
+antigo; foi descartado**, e dele aproveitamos só `.claude/agents/`,
+`docs/PRD.md` e `docs/PROMPT_ORQUESTRADOR.md`.
+
+Por isso as rodadas **não recomeçam do zero**. Elas passam a cobrir a
+diferença entre o que existe e o que o PRD + o prompt de orquestração pedem.
+Reexecutar a Rodada 0 ao pé da letra destruiria código testado e publicado.
+
+## 1. Mapa de propriedade (traduzido para os caminhos reais)
+
+Os agentes foram escritos para uma estrutura plana (`src/app`, `src/ui`). Aqui
+o projeto é dividido em `api/` e `app/`. **Vale esta tabela, não a dos
+arquivos dos agentes.**
+
+| agente | caminho no arquivo do agente | caminho real neste projeto |
+| --- | --- | --- |
+| designer-ux | `src/theme/**` | `app/src/tema.ts` → `app/src/tema/**` |
+| designer-ux | `src/ui/**` | `app/src/ui/**` (novo) e `app/src/componentes/**` |
+| designer-ux | `assets/**` | `app/assets/**` |
+| designer-ux | `docs/DESIGN.md` | igual |
+| engenheiro-funcional | `api/**` | igual (exceto `api/src/security/**`) |
+| engenheiro-funcional | `src/app/**` | `app/app/**` |
+| engenheiro-funcional | `src/features/**` | `app/src/funcionalidades/**` (novo) |
+| engenheiro-funcional | `src/lib/**` | `app/src/api/**`, `app/src/estado/**`, `app/src/formato.ts` |
+| engenheiro-funcional | configs | `package.json` (raiz e os dois), `app/app.json`, `app/eas.json`, `.github/**` |
+| guardiao-seguranca | `api/src/security/**` | igual (novo) |
+| guardiao-seguranca | `api/test/security/**` | igual (novo) |
+| guardiao-seguranca | `docs/SEGURANCA.md` | igual |
+| fiscal-qualidade | `docs/agentes/RELATORIO_FISCAL.md` | igual |
+| fiscal-qualidade | `scripts/verify.*` | `scripts/check.mjs` é do funcional; o fiscal usa e não edita |
+| pesquisador-referencias | `docs/agentes/**` | igual |
+
+**Nomes em português no código**: o projeto já usa `componentes`, `tema`,
+`estado`, `entrada`. Contraria a regra "nomes em inglês" do PRD, mas renomear
+41 arquivos agora não entrega valor nenhum ao nutricionista e arrisca quebrar o
+que está publicado. Fica como está; registrado em `docs/DECISOES.md`.
+
+## 2. Diferença entre o que existe e o que falta
+
+Levantada pelo orquestrador na Rodada 0; o fiscal confirma ou desmente.
+
+### Provavelmente pronto (a confirmar pelo fiscal, item a item, contra o PRD §8)
+- Autenticação, papéis, sessão, troca de senha, consentimento LGPD
+- Pacientes, dieta, rotina, diário, peso, mensagens, comentários, feed
+- Análise de foto em duas etapas, armazenamento de fotos
+- Aderência, interruptores por paciente, calculadora de gasto energético
+- Código do Profissional [S], relatório, autorização cruzada testada
+
+### Falta, com certeza
+| # | o que | dono | prioridade |
+| --- | --- | --- | --- |
+| F1 | `npm run check` na raiz | funcional | feito na Rodada 0 |
+| F2 | i18n: a interface tem texto fixo no código | funcional | [M] (PRD §2.1) |
+| F3 | Notificações push remotas | funcional | [M] (promovido pelo prompt) |
+| F4 | Motor de automações no servidor | funcional | [M] (prompt §5) |
+| F5 | Direção visual nova: futurista, vidro, aurora | designer | [M] (prompt §6) |
+| F6 | Galeria de componentes `/dev/gallery` | designer | [M] |
+| F7 | `docs/SEGURANCA.md` + modelo de ameaças + `api/src/security/**` | guardião | [M] |
+| F8 | `docs/DESIGN.md` | designer | [M] |
+| F9 | Backlog e specs de referências | pesquisador | [M] |
+| F10 | `RELATORIO_FISCAL.md` | fiscal | [M] |
+| F11 | Base TACO completa (hoje são 73 alimentos) | funcional | [M] |
+| F12 | `docs/API.md`, `docs/ROTEIRO_DE_TESTE.md`, Dockerfile, `eas.json` | funcional | [M] |
+| F13 | Marca num único arquivo (white-label) | designer | [M] |
+| F14 | Modo escuro | designer | [M] |
+| F15 | Relatório PDF agendado | funcional | [S] |
+| F16 | Assistente de IA do paciente | funcional | [S] |
+
+### Bloqueado por algo que só o dono do projeto pode dar
+- `ANTHROPIC_API_KEY`: a análise de foto roda em modo simulado. `npm run eval`
+  fica sem fotos de referência com peso conhecido.
+- Conta Expo: sem ela não há envio de push por serviço real nem build EAS.
+- Acesso de escrita ao GitHub: 4 commits presos nesta sessão.
+
+## 3. Rodadas
+
+| rodada | conteúdo | estado |
+| --- | --- | --- |
+| 0 | Inventário, `npm run check`, BOARD, agentes instalados | em andamento |
+| 1 | Pesquisa, design system, segurança, i18n + fundações | a fazer |
+| 2 | Lacunas dos [M] + specs do MVP | a fazer |
+| 3 | Automação, push, passada de design, ataque local | a fazer |
+| 4 | Endurecimento, documentação, entrega | a fazer |
+
+## 4. Tarefas
+
+| # | tarefa | dono | rodada | estado | depende de |
+| --- | --- | --- | --- | --- | --- |
+| T0.1 | Instalar agentes e PRD completo | orquestrador | 0 | feito | — |
+| T0.2 | `npm run check` na raiz | orquestrador | 0 | feito | — |
+| T0.3 | Inventário e BOARD | orquestrador | 0 | feito | — |
+| T0.4 | Linha de base do check | orquestrador | 0 | feito | T0.2 |
+| T0.5 | Achado: 3 testes com data de validade | orquestrador | 0 | diagnosticado, passado ao funcional | T0.4 |
+| T1.1 | Backlog + 10 specs do MVP | pesquisador | 1 | em andamento | — |
+| T1.2 | DESIGN.md, tokens, componentes, marca | designer | 1 | em andamento | — |
+| T1.3 | STRIDE, matriz de autorização, testes de segurança | guardião | 1 | em andamento | — |
+| T1.4 | Consertar os 3 testes, i18n, check, CI | funcional | 1 | em andamento | — |
+
+## 4.1 Linha de base do `npm run check` (Rodada 0, 28/12/2026)
+
+```
+ FALHA  api:testes         5s     ← 3 de 117 falhando
+  ok    api:tipos          1s
+  ok    app:tipos          2s
+  ok    app:lint           2s
+ aviso  app:expo-doctor    3s     ← 2 checagens precisam de rede para exp.host, bloqueado nesta sessão
+  ok    api:auditoria      0s
+ aviso  app:auditoria      0s     ← 5 vulnerabilidades: domutils (alta) e node-forge
+```
+
+**Achado da Rodada 0 — testes com data de validade.** Três testes
+(`chaves.test.ts`, `fluxo.test.ts`) falham hoje e passavam no dia 22. Não é
+regressão do produto: eles criam refeições em `2026-12-09` e depois leem
+`GET /patients/:id/diary` **sem parâmetros**; essa rota usa `days: 14` a
+contar de hoje, e hoje é 2026-12-28. A refeição saiu da janela. São 38
+ocorrências da data fixa. A correção pedida ao funcional é na causa: datas
+relativas a hoje, para a suíte nunca mais expirar sozinha.
+
+Isto é exatamente o tipo de defeito que um relatório de agente esconderia e
+que só aparece rodando. Serve de aviso para o fiscal: desconfie de suíte
+verde que ninguém roda há uma semana.
+
+## 5. Pedidos entre agentes
+
+Formato: `de → para | o quê | por quê | prioridade`
+
+_(vazio)_
+
+## 6. Pedidos de dependência
+
+Formato: `pacote | quem pede | para quê | mantenedor e popularidade | aprovado?`
+
+_(vazio)_

@@ -1,0 +1,14 @@
+{
+  "name": "nutriapp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "App do nutricionista: API em api/ e aplicativo Expo em app/",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "check:api": "cd api && npm test -- --run && npm run typecheck",
+    "check:app": "cd app && npx tsc --noEmit && npx eslint .",
+    "seed": "cd api && npm run seed",
+    "dev:api": "cd api && npm run dev",
+    "dev:app": "cd app && npx expo start"
+  }
+}
