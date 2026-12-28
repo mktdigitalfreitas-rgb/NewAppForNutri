@@ -153,3 +153,42 @@ _(vazio)_
 Formato: `pacote | quem pede | para quê | mantenedor e popularidade | aprovado?`
 
 _(vazio)_
+
+---
+
+## 7. Plugins desta sessão e quem usa cada um
+
+O dono do projeto pediu que os plugins habilitados na conta fossem usados.
+Mapeamento feito pelo orquestrador; cada agente foi avisado do seu conjunto.
+
+| plugin / skill | dono | para quê |
+| --- | --- | --- |
+| `securitymaxxing:security-review-method` | guardião | disciplina de evidência: sem caminho provado não é achado |
+| `securitymaxxing:threat-model` | guardião | o STRIDE de `docs/SEGURANCA.md` |
+| `securitymaxxing:authz` | guardião | IDOR e isolamento: paciente A × paciente B, nutricionista X × Y |
+| `securitymaxxing:authn` | guardião | JWT, sessão, senha, recuperação |
+| `securitymaxxing:api` | guardião | CORS, cabeçalhos, limite de taxa, upload |
+| `securitymaxxing:secrets` | guardião | credencial no código e no histórico do git |
+| `securitymaxxing:llm` | guardião | injeção por imagem na análise de foto |
+| `securitymaxxing:ship-check` | guardião | na entrega: o que bloqueia lançamento × o que espera |
+| `securitymaxxing:secure-coding` | funcional | padrão seguro ao escrever rota nova |
+| `claude-api` | funcional | SDK e modelos de visão, em vez de confiar na memória (PRD §2.4) |
+| `design-skills:design-systems` | designer | esqueleto do `docs/DESIGN.md` |
+| `design-skills:interaction-design` | designer | movimento, mola, microinteração |
+| `design-skills:accessibility-audit` | designer | WCAG 2.2 na paleta, ANTES de fechar os tokens |
+| `design-skills:ux-writing` | designer | microcópia sem culpa (PRD §4) |
+| `design-dev-bridge:write-design-system-doc` | designer | extrair o sistema das 31 telas que já existem |
+| `design-skills:ux-strategy` | pesquisador | JTBD e mapa de oportunidade na priorização |
+| `design-skills:journey-mapping` | pesquisador | jornada dos 7 primeiros dias do paciente |
+| `Vulnify` (`decide_action`) | orquestrador | antes de cada publicação em produção, na Rodada 4 |
+| `Supabase` (MCP) | orquestrador | banco e função de borda; já em uso |
+
+**Usados com ressalva.** `superdesign` e `animatedwebs:*` (fundo em vídeo,
+gradiente WebGL, componente animado) são feitos para web. O alvo principal
+aqui é React Native em Android de médio porte, com orçamento de 60 fps. Ficam
+como referência visual apenas; nada de WebGL ou vídeo de fundo dentro do app.
+
+**Indisponíveis nesta sessão.** Os servidores de Figma, Intercom, Asana,
+Atlassian, ClickUp, Linear, Monday, Notion e Slack não conectaram: o proxy
+recusou o host. Não é falta de configuração, é a rede restrita desta sessão.
+Nenhum deles é necessário para o MVP.
