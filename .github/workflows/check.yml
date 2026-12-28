@@ -1,0 +1,52 @@
+# A régua do projeto, rodando a cada push e a cada pull request.
+#
+# Roda EXATAMENTE o `npm run check` da raiz, e não uma lista paralela de
+# comandos: uma régua na máquina e outra no CI é como se descobre, no pior
+# momento, que as duas divergiram há semanas.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Um push novo cancela a corrida anterior do mesmo ramo: ninguém precisa do
+# resultado de um commit que já foi substituído.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      # Os testes sobem um Postgres embutido (PGlite) e não falam com o
+      # Supabase: o CI não precisa de nenhum segredo, e é bom que não precise.
+      # Um CI que exige credencial de produção para rodar teste é um CI que
+      # vaza credencial de produção.
+      NODE_ENV: test
+      CI: 'true'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            app/package-lock.json
+
+      - name: Instalar as dependências da API
+        working-directory: api
+        run: npm ci
+
+      - name: Instalar as dependências do app
+        working-directory: app
+        run: npm ci
+
+      - name: npm run check
+        run: node scripts/check.mjs

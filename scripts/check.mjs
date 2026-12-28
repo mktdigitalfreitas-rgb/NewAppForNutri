@@ -8,17 +8,43 @@
  * saber que três coisas quebraram vale mais do que descobrir uma por vez.
  */
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOMENTE = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 
+/**
+ * A semente roda num banco DESCARTÁVEL.
+ *
+ * Com DATABASE_URL vazia a API sobe um Postgres embutido (PGlite) em
+ * LOCAL_DB_DIR; apontando essa pasta para um diretório temporário, `npm run
+ * seed` é exercitado de verdade — migrações, inserções, 30 dias de histórico —
+ * sem encostar no `.banco-local` de quem está desenvolvendo e, muito menos, no
+ * Supabase. A pasta é apagada no fim, dê certo ou dê errado.
+ */
+const pastaDaSemente = mkdtempSync(join(tmpdir(), 'nutriapp-semente-'));
+
 /** Uma etapa que não derruba a corrida: `tolerante` só avisa, não reprova. */
 const ETAPAS = [
   { nome: 'api:testes', pasta: 'api', cmd: 'npm', args: ['test', '--', '--run'] },
   { nome: 'api:tipos', pasta: 'api', cmd: 'npm', args: ['run', 'typecheck'] },
+  // A compilação de produção usa outro tsconfig que o typecheck: é o que de
+  // fato vai para a função do Supabase, e já quebrou sem o typecheck acusar.
+  { nome: 'api:build', pasta: 'api', cmd: 'npm', args: ['run', 'build'] },
+  {
+    nome: 'api:semente',
+    pasta: 'api',
+    cmd: 'npm',
+    args: ['run', 'seed'],
+    ambiente: {
+      NODE_ENV: 'development',
+      DATABASE_URL: '',
+      LOCAL_DB_DIR: pastaDaSemente,
+    },
+  },
   { nome: 'app:tipos', pasta: 'app', cmd: 'npx', args: ['tsc', '--noEmit'] },
   { nome: 'app:lint', pasta: 'app', cmd: 'npx', args: ['eslint', '.'] },
   { nome: 'app:expo-doctor', pasta: 'app', cmd: 'npx', args: ['expo-doctor'], tolerante: true },
@@ -34,7 +60,11 @@ function rodar(etapa) {
       return;
     }
     const inicio = Date.now();
-    const filho = spawn(etapa.cmd, etapa.args, { cwd: pasta, shell: true });
+    const filho = spawn(etapa.cmd, etapa.args, {
+      cwd: pasta,
+      shell: true,
+      env: { ...process.env, ...(etapa.ambiente ?? {}) },
+    });
     let saida = '';
     filho.stdout.on('data', (d) => (saida += d));
     filho.stderr.on('data', (d) => (saida += d));
@@ -55,6 +85,8 @@ for (const etapa of alvos) {
   else if (r.codigo === 0) process.stdout.write(`ok (${r.segundos}s)\n`);
   else process.stdout.write(`${r.tolerante ? 'AVISO' : 'FALHOU'} (${r.segundos}s)\n`);
 }
+
+rmSync(pastaDaSemente, { recursive: true, force: true });
 
 console.log('\n' + '='.repeat(62));
 console.log('QUADRO DO npm run check');
