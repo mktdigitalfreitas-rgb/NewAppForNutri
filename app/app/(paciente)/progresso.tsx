@@ -20,6 +20,7 @@ import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { dataRelativa, hoje, numero, plural, variacao } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 interface Resposta {
@@ -59,7 +60,7 @@ export default function Progresso() {
   async function registrarPeso() {
     const valor = Number(peso.replace(',', '.'));
     if (!Number.isFinite(valor) || valor < 20 || valor > 400) {
-      setErroDoPeso('Informe o peso em quilos, por exemplo 72,4.');
+      setErroDoPeso(t('progresso.pesoInvalido'));
       return;
     }
     setSalvandoPeso(true);
@@ -90,14 +91,14 @@ export default function Progresso() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Txt tipo="titulo">Progresso</Txt>
+        <Txt tipo="titulo">{t('progresso.titulo')}</Txt>
         {erro ? <Aviso texto={erro} /> : null}
 
         {/* Aderência do mês */}
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">Últimos 30 dias</Txt>
+          <Txt tipo="secao">{t('progresso.ultimos30')}</Txt>
           <Txt tipo="legenda" cor="fraco">
-            Você registrou algo em {plural(comRegistro, 'dia')} dos últimos 30.
+            {t('progresso.diasComRegistro', { dias: plural(comRegistro, 'dia') })}
           </Txt>
           <CalendarioDeAderencia dias={dados?.adherence ?? []} />
         </Cartao>
@@ -105,13 +106,10 @@ export default function Progresso() {
         {/* Peso — a seção inteira depende da chave */}
         {dados?.weights !== undefined ? (
           <Cartao style={{ gap: espaco.lg }}>
-            <Txt tipo="secao">Peso</Txt>
+            <Txt tipo="secao">{t('progresso.peso')}</Txt>
 
             {pesos.length === 0 ? (
-              <Txt cor="fraco">
-                Você ainda não registrou nenhum peso. Registre abaixo para ver a sua linha do
-                tempo.
-              </Txt>
+              <Txt cor="fraco">{t('progresso.semPeso')}</Txt>
             ) : (
               <>
                 <GraficoDePeso pesos={pesos} meta={dados.targetWeightKg ?? null} />
@@ -119,13 +117,13 @@ export default function Progresso() {
                   <Linha gap={espaco.xl}>
                     <View style={{ gap: 2 }}>
                       <Txt tipo="corpoForte">{numero(ultimo.weightKg, 1)} kg</Txt>
-                      <Txt tipo="legenda" cor="apagado">agora</Txt>
+                      <Txt tipo="legenda" cor="apagado">{t('progresso.agora')}</Txt>
                     </View>
                     <View style={{ gap: 2 }}>
                       <Txt tipo="corpoForte">
                         {variacao(ultimo.weightKg - primeiro.weightKg)}
                       </Txt>
-                      <Txt tipo="legenda" cor="apagado">no período</Txt>
+                      <Txt tipo="legenda" cor="apagado">{t('progresso.noPeriodo')}</Txt>
                     </View>
                   </Linha>
                 ) : null}
@@ -135,15 +133,15 @@ export default function Progresso() {
             <Separador />
             {erroDoPeso ? <Aviso texto={erroDoPeso} /> : null}
             <Campo
-              rotulo="Registrar o peso de hoje"
+              rotulo={t('progresso.registrarPesoDeHoje')}
               valor={peso}
               onChange={setPeso}
               dica="72,4"
               keyboardType="decimal-pad"
-              ajuda="Se você já registrou hoje, o novo valor substitui o anterior."
+              ajuda={t('progresso.ajudaPeso')}
             />
             <Botao
-              titulo="Salvar peso"
+              titulo={t('progresso.salvarPeso')}
               onPress={registrarPeso}
               carregando={salvandoPeso}
               desabilitado={peso.trim().length === 0}
@@ -155,15 +153,15 @@ export default function Progresso() {
         {dados?.measurements !== undefined ? (
           <Cartao style={{ gap: espaco.md }}>
             <Linha style={{ justifyContent: 'space-between' }}>
-              <Txt tipo="secao">Medidas</Txt>
+              <Txt tipo="secao">{t('progresso.medidas')}</Txt>
               <Botao
-                titulo="Registrar"
+                titulo={t('progresso.registrar')}
                 variante="texto"
                 onPress={() => router.push('/(paciente)/medidas')}
               />
             </Linha>
             {dados.measurements.length === 0 ? (
-              <Txt cor="fraco">Nenhuma medida registrada ainda.</Txt>
+              <Txt cor="fraco">{t('progresso.semMedidas')}</Txt>
             ) : (
               [...dados.measurements]
                 .reverse()
@@ -194,8 +192,8 @@ export default function Progresso() {
         {dados?.weights === undefined && dados?.measurements === undefined ? (
           <Vazio
             icone="trending-up-outline"
-            titulo="Acompanhamento pelo registro"
-            texto="O seu acompanhamento aqui é pelos dias registrados. Continue registrando as refeições — é o que o seu nutricionista vê."
+            titulo={t('progresso.semNumerosTitulo')}
+            texto={t('progresso.semNumerosTexto')}
           />
         ) : null}
       </Tela>

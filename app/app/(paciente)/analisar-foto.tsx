@@ -10,6 +10,8 @@ import { Aviso, Botao, Campo, Carregando, Cartao, Etiqueta, Linha, Separador, Te
 import { Nutrientes } from '@/componentes/nutrientes';
 import { useToken } from '@/estado/sessao';
 import { gramas, hoje, inteiro } from '@/formato';
+import { t, tn } from '@/i18n';
+import { Chip } from '@/ui';
 import { espaco, raio, useCores } from '@/tema';
 
 /**
@@ -57,8 +59,8 @@ export default function AnalisarFoto() {
     if (!permissao.granted) {
       setErro(
         origem === 'camera'
-          ? 'Para fotografar a refeição, autorize a câmera nos ajustes do aparelho.'
-          : 'Para escolher uma foto, autorize o acesso às fotos nos ajustes do aparelho.',
+          ? t('foto.permissaoCamera')
+          : t('foto.permissaoGaleria'),
       );
       return;
     }
@@ -79,7 +81,7 @@ export default function AnalisarFoto() {
     if (escolha.canceled) return;
     const ativo = escolha.assets[0];
     if (!ativo?.base64) {
-      setErro('Não conseguimos ler esta foto. Tente outra.');
+      setErro(t('foto.naoLeuAFoto'));
       return;
     }
     setImagem({
@@ -110,7 +112,7 @@ export default function AnalisarFoto() {
       setResultado(resposta);
       setEstimados(resposta.items);
       setItens(resposta.items);
-      if (titulo.trim().length === 0) setTitulo('Refeição');
+      if (titulo.trim().length === 0) setTitulo(t('foto.refeicaoSemNome'));
     } catch (e) {
       setErro(mensagemDoErro(e));
     } finally {
@@ -143,7 +145,7 @@ export default function AnalisarFoto() {
     if (!resultado) return;
     const validos = itens.filter((item) => item.grams > 0);
     if (validos.length === 0) {
-      setErro('Deixe pelo menos um alimento com quantidade.');
+      setErro(t('foto.deixePeloMenosUm'));
       return;
     }
     setSalvando(true);
@@ -154,7 +156,7 @@ export default function AnalisarFoto() {
         token,
         corpo: {
           date: hoje(),
-          title: titulo.trim() || 'Refeição',
+          title: titulo.trim() || t('foto.refeicaoSemNome'),
           dietMealId: refeicaoDoPlano,
           photoFile: resultado.photoFile,
           // As duas versões: é o par estimado/corrigido que permite medir
@@ -177,8 +179,8 @@ export default function AnalisarFoto() {
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
         <Tela>
           <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt tipo="titulo">Foto da refeição</Txt>
-            <Botao titulo="Cancelar" variante="texto" onPress={() => router.back()} />
+            <Txt tipo="titulo">{t('foto.titulo')}</Txt>
+            <Botao titulo={t('foto.cancelar')} variante="texto" onPress={() => router.back()} />
           </Linha>
 
           {erro ? <Aviso texto={erro} /> : null}
@@ -188,9 +190,9 @@ export default function AnalisarFoto() {
               Fotografe o prato de cima, com o prato inteiro visível. A estimativa é melhor
               quando dá para ver o tamanho da porção.
             </Txt>
-            <Botao titulo="Tirar foto" icone="camera" onPress={() => void escolher('camera')} />
+            <Botao titulo={t('foto.tirarFoto')} icone="camera" onPress={() => void escolher('camera')} />
             <Botao
-              titulo="Escolher das minhas fotos"
+              titulo={t('foto.escolherDasFotos')}
               icone="images"
               variante="secundario"
               onPress={() => void escolher('galeria')}
@@ -199,7 +201,7 @@ export default function AnalisarFoto() {
 
           <Aviso
             tipo="atencao"
-            texto="A foto vai para o servidor do seu nutricionista para ser analisada, e fica guardada junto do registro. Só você e ele a veem."
+            texto={t('foto.avisoDePrivacidade')}
           />
         </Tela>
       </SafeAreaView>
@@ -207,7 +209,7 @@ export default function AnalisarFoto() {
   }
 
   if (analisando) {
-    return <Carregando texto="Olhando a sua foto…" />;
+    return <Carregando texto={t('foto.analisando')} />;
   }
 
   // Passo 2 e 3: revisar e confirmar
@@ -215,8 +217,8 @@ export default function AnalisarFoto() {
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela>
         <Linha style={{ justifyContent: 'space-between' }}>
-          <Txt tipo="titulo">Confira</Txt>
-          <Botao titulo="Cancelar" variante="texto" onPress={() => router.back()} />
+          <Txt tipo="titulo">{t('foto.confira')}</Txt>
+          <Botao titulo={t('foto.cancelar')} variante="texto" onPress={() => router.back()} />
         </Linha>
 
         <Image
@@ -230,14 +232,14 @@ export default function AnalisarFoto() {
         {resultado?.simulated ? (
           <Aviso
             tipo="atencao"
-            texto="Este servidor está sem a chave de IA, então esta análise é um exemplo, não a leitura da sua foto. Corrija os itens ou registre pelo texto."
+            texto={t('foto.modoSimulado')}
           />
         ) : null}
 
         {resultado && resultado.unmatchedCount > 0 ? (
           <Aviso
             tipo="atencao"
-            texto={`${resultado.unmatchedCount} ${resultado.unmatchedCount === 1 ? 'item não foi encontrado' : 'itens não foram encontrados'} na tabela oficial. O valor deles é estimativa — confira a quantidade com atenção.`}
+            texto={tn('foto.naoEncontrados', resultado.unmatchedCount)}
           />
         ) : null}
 
@@ -261,14 +263,14 @@ export default function AnalisarFoto() {
                   onPress={() => {
                     setItens((atuais) => atuais.filter((_, i) => i !== indice));
                   }}
-                  accessibilityLabel={`Remover ${item.name}`}
+                  accessibilityLabel={t('foto.remover', { nome: item.name })}
                   hitSlop={12}
                 >
                   <Ionicons name="close-circle" size={22} color={cores.textoApagado} />
                 </Pressable>
               </Linha>
               <Campo
-                rotulo="Quantidade em gramas"
+                rotulo={t('foto.quantidadeEmGramas')}
                 valor={String(item.grams)}
                 onChange={(v) => mudarGramas(indice, v)}
                 keyboardType="decimal-pad"
@@ -281,7 +283,7 @@ export default function AnalisarFoto() {
             </View>
           ))}
           {itens.length === 0 ? (
-            <Txt cor="fraco">Você removeu todos os itens. Tire outra foto ou registre pelo texto.</Txt>
+            <Txt cor="fraco">{t('foto.todosRemovidos')}</Txt>
           ) : null}
           <Separador />
           <Nutrientes totais={somar(itens)} />
@@ -290,7 +292,7 @@ export default function AnalisarFoto() {
         {/* As perguntas da IA: refinar em vez de afirmar */}
         {resultado && resultado.questions.length > 0 ? (
           <Cartao style={{ gap: espaco.md }}>
-            <Txt tipo="corpoForte">Para melhorar a estimativa</Txt>
+            <Txt tipo="corpoForte">{t('foto.paraMelhorar')}</Txt>
             {resultado.questions.map((pergunta) => (
               <Linha key={pergunta} gap={espaco.sm} style={{ alignItems: 'flex-start' }}>
                 <Ionicons
@@ -303,14 +305,14 @@ export default function AnalisarFoto() {
               </Linha>
             ))}
             <Campo
-              rotulo="Sua resposta (opcional)"
+              rotulo={t('foto.suaResposta')}
               valor={respostas}
               onChange={setRespostas}
               dica="o arroz levou um fio de azeite…"
               multiline
             />
             <Botao
-              titulo="Analisar de novo com esta informação"
+              titulo={t('foto.analisarDeNovo')}
               variante="secundario"
               onPress={() =>
                 void analisar(imagem.base64, imagem.tipo, resultado.photoFile, respostas)
@@ -320,37 +322,28 @@ export default function AnalisarFoto() {
           </Cartao>
         ) : null}
 
-        <Campo rotulo="Nome da refeição" valor={titulo} onChange={setTitulo} dica="Almoço" />
+        <Campo
+          rotulo={t('foto.nomeDaRefeicao')}
+          valor={titulo}
+          onChange={setTitulo}
+          dica={t('foto.dicaNomeDaRefeicao')}
+        />
 
         {plano.length > 0 ? (
           <View style={{ gap: espaco.sm }}>
-            <Txt tipo="corpoForte">É qual refeição do plano?</Txt>
+            <Txt tipo="corpoForte">{t('foto.qualRefeicao')}</Txt>
             <Linha gap={espaco.sm} style={{ flexWrap: 'wrap' }}>
               {plano.map((refeicao) => {
                 const ativa = refeicaoDoPlano === refeicao.id;
                 return (
-                  <Pressable
+                  // <Chip/> em vez do Pressable de 40 px: o mínimo do
+                  // WCAG 2.5.8 e do PRD §4 é 44 (pedido do designer, BOARD §5).
+                  <Chip
                     key={refeicao.id}
+                    texto={refeicao.name}
+                    selecionado={ativa}
                     onPress={() => setRefeicaoDoPlano(ativa ? null : refeicao.id)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: ativa }}
-                    style={{
-                      paddingHorizontal: espaco.md,
-                      minHeight: 40,
-                      justifyContent: 'center',
-                      borderRadius: raio.cheio,
-                      backgroundColor: ativa ? cores.principal : cores.cartao,
-                      borderWidth: 1,
-                      borderColor: ativa ? cores.principal : cores.borda,
-                    }}
-                  >
-                    <Txt
-                      tipo="legenda"
-                      style={{ color: ativa ? cores.principalTexto : cores.texto }}
-                    >
-                      {refeicao.name}
-                    </Txt>
-                  </Pressable>
+                  />
                 );
               })}
             </Linha>
@@ -358,13 +351,13 @@ export default function AnalisarFoto() {
         ) : null}
 
         <Botao
-          titulo="Confirmar e salvar"
+          titulo={t('foto.confirmar')}
           onPress={confirmar}
           carregando={salvando}
           desabilitado={itens.length === 0}
         />
         <Botao
-          titulo="Tirar outra foto"
+          titulo={t('foto.tirarOutra')}
           variante="texto"
           onPress={() => {
             setImagem(null);

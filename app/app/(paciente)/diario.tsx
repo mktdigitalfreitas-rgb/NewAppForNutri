@@ -11,6 +11,7 @@ import { ListaDeItens } from '@/componentes/nutrientes';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { dataRelativa, horaDe, inteiro, somarDias, hoje } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
 
 interface Resposta {
@@ -56,9 +57,9 @@ export default function Diario() {
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         <Linha style={{ justifyContent: 'space-between' }}>
-          <Txt tipo="titulo">Diário</Txt>
+          <Txt tipo="titulo">{t('diario.titulo')}</Txt>
           <Botao
-            titulo="Registrar"
+            titulo={t('diario.registrar')}
             icone="add"
             onPress={() => router.push('/(paciente)/registrar')}
           />
@@ -69,9 +70,9 @@ export default function Diario() {
         {porDia.length === 0 ? (
           <Vazio
             icone="book-outline"
-            titulo="Nada registrado ainda"
-            texto="Registre uma refeição por foto ou escrevendo o que você comeu. Seu nutricionista vê e pode comentar."
-            acao={{ titulo: 'Registrar agora', onPress: () => router.push('/(paciente)/registrar') }}
+            titulo={t('diario.nadaRegistrado')}
+            texto={t('diario.textoNadaRegistrado')}
+            acao={{ titulo: t('diario.registrarAgora'), onPress: () => router.push('/(paciente)/registrar') }}
           />
         ) : (
           porDia.map(([data, refeicoes]) => (
@@ -89,7 +90,7 @@ export default function Diario() {
                         {refeicao.origin === 'photo_ai' ? (
                           <Linha gap={2}>
                             <Ionicons name="camera" size={12} color={cores.textoApagado} />
-                            <Txt tipo="legenda" cor="apagado">por foto</Txt>
+                            <Txt tipo="legenda" cor="apagado">{t('diario.porFoto')}</Txt>
                           </Linha>
                         ) : null}
                       </Linha>
@@ -138,8 +139,8 @@ export default function Diario() {
                             ) : null}
                             <Txt tipo="legenda" cor="apagado">
                               {comentario.authorRole === 'nutritionist'
-                                ? 'do seu nutricionista'
-                                : 'você'}
+                                ? t('diario.doSeuNutricionista')
+                                : t('diario.voce')}
                             </Txt>
                           </View>
                         </Linha>

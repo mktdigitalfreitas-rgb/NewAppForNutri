@@ -7,6 +7,7 @@ import { Aviso, Botao, Campo, Carregando, Linha, Tela, Txt, Vazio } from '@/comp
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { horaDe, quandoFoi } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
 
 /**
@@ -58,14 +59,14 @@ export default function Conversa() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Tela atualizando={atualizando} onAtualizar={recarregar}>
-          <Txt tipo="titulo">Conversa</Txt>
+          <Txt tipo="titulo">{t('conversa.titulo')}</Txt>
           {erro ? <Aviso texto={erro} /> : null}
 
           {mensagens.length === 0 ? (
             <Vazio
               icone="chatbubbles-outline"
-              titulo="Nenhuma mensagem"
-              texto="Escreva abaixo para falar com o seu nutricionista. Ele responde quando puder — não é uma conversa ao vivo."
+              titulo={t('conversa.semMensagem')}
+              texto={t('conversa.textoSemMensagem')}
             />
           ) : (
             <View style={{ gap: espaco.md }}>
@@ -91,7 +92,7 @@ export default function Conversa() {
                     }}
                   >
                     {doSistema ? (
-                      <Txt tipo="legenda" cor="aviso">aviso do app</Txt>
+                      <Txt tipo="legenda" cor="aviso">{t('conversa.avisoDoApp')}</Txt>
                     ) : null}
                     <Txt
                       style={{
@@ -122,17 +123,17 @@ export default function Conversa() {
 
           <View style={{ gap: espaco.sm }}>
             <Campo
-              rotulo="Escrever"
+              rotulo={t('conversa.escrever')}
               valor={texto}
               onChange={setTexto}
-              dica="Posso trocar o arroz por batata-doce?"
+              dica={t('conversa.dicaEscrever')}
               multiline
               maxLength={2000}
             />
             <Linha style={{ justifyContent: 'space-between' }}>
-              <Txt tipo="legenda" cor="apagado">{texto.length} de 2000</Txt>
+              <Txt tipo="legenda" cor="apagado">{t('conversa.contador', { n: texto.length })}</Txt>
               <Botao
-                titulo="Enviar"
+                titulo={t('conversa.enviar')}
                 icone="send"
                 onPress={enviar}
                 carregando={enviando}

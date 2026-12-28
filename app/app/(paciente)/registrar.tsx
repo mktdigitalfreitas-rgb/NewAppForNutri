@@ -9,7 +9,9 @@ import { Aviso, Botao, Campo, Cartao, Linha, Separador, Tela, Txt } from '@/comp
 import { Nutrientes } from '@/componentes/nutrientes';
 import { useToken } from '@/estado/sessao';
 import { gramas, hoje, inteiro } from '@/formato';
-import { espaco, raio, useCores } from '@/tema';
+import { t } from '@/i18n';
+import { Chip } from '@/ui';
+import { espaco, useCores } from '@/tema';
 
 /**
  * Registro manual de refeição.
@@ -90,7 +92,7 @@ export default function Registrar() {
     if (!escolhido) return;
     const g = Number(quantidade.replace(',', '.'));
     if (!Number.isFinite(g) || g <= 0) {
-      setErro('Informe a quantidade em gramas.');
+      setErro(t('registrar.informeGramas'));
       return;
     }
     try {
@@ -117,7 +119,7 @@ export default function Registrar() {
     const nome = consulta.trim();
     const g = Number(quantidade.replace(',', '.'));
     if (nome.length < 2 || !Number.isFinite(g) || g <= 0) {
-      setErro('Escreva o nome do alimento e a quantidade em gramas.');
+      setErro(t('registrar.informeNomeEGramas'));
       return;
     }
     setItens((atuais) => [
@@ -144,7 +146,7 @@ export default function Registrar() {
   async function salvar() {
     setErro(null);
     if (itens.length === 0) {
-      setErro('Adicione pelo menos um alimento.');
+      setErro(t('registrar.peloMenosUmAlimento'));
       return;
     }
     setSalvando(true);
@@ -154,7 +156,7 @@ export default function Registrar() {
         token,
         corpo: {
           date: data,
-          title: titulo.trim() || nomeDaRefeicaoDoPlano(plano, refeicaoDoPlano) || 'Refeição',
+          title: titulo.trim() || nomeDaRefeicaoDoPlano(plano, refeicaoDoPlano) || t('registrar.refeicaoSemNome'),
           dietMealId: refeicaoDoPlano,
           items: itens,
         },
@@ -173,8 +175,8 @@ export default function Registrar() {
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela>
         <Linha style={{ justifyContent: 'space-between' }}>
-          <Txt tipo="titulo">Registrar</Txt>
-          <Botao titulo="Cancelar" variante="texto" onPress={() => router.back()} />
+          <Txt tipo="titulo">{t('registrar.titulo')}</Txt>
+          <Botao titulo={t('registrar.cancelar')} variante="texto" onPress={() => router.back()} />
         </Linha>
 
         {erro ? <Aviso texto={erro} /> : null}
@@ -182,64 +184,50 @@ export default function Registrar() {
         {/* Qual refeição do plano */}
         {plano.length > 0 ? (
           <View style={{ gap: espaco.sm }}>
-            <Txt tipo="corpoForte">É qual refeição do plano?</Txt>
+            <Txt tipo="corpoForte">{t('registrar.qualRefeicao')}</Txt>
             <Linha gap={espaco.sm} style={{ flexWrap: 'wrap' }}>
               {plano.map((refeicao) => {
                 const ativa = refeicaoDoPlano === refeicao.id;
                 return (
-                  <Pressable
+                  // <Chip/> em vez do Pressable de 40 px que havia aqui: o
+                  // mínimo do WCAG 2.5.8 e do PRD §4 é 44 (pedido do designer
+                  // no BOARD §5).
+                  <Chip
                     key={refeicao.id}
+                    texto={refeicao.name}
+                    selecionado={ativa}
                     onPress={() => {
                       setRefeicaoDoPlano(ativa ? null : refeicao.id);
                       if (!ativa && titulo.trim().length === 0) setTitulo(refeicao.name);
                     }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: ativa }}
-                    style={{
-                      paddingHorizontal: espaco.md,
-                      minHeight: 40,
-                      justifyContent: 'center',
-                      borderRadius: raio.cheio,
-                      backgroundColor: ativa ? cores.principal : cores.cartao,
-                      borderWidth: 1,
-                      borderColor: ativa ? cores.principal : cores.borda,
-                    }}
-                  >
-                    <Txt
-                      tipo="legenda"
-                      style={{ color: ativa ? cores.principalTexto : cores.texto }}
-                    >
-                      {refeicao.name}
-                    </Txt>
-                  </Pressable>
+                  />
                 );
               })}
             </Linha>
             <Txt tipo="legenda" cor="apagado">
-              Marcar a refeição do plano já conta como cumprida — não precisa tocar em “Fiz ✓”
-              depois.
+              {t('registrar.jaContaComoCumprida')}
             </Txt>
           </View>
         ) : null}
 
         <Campo
-          rotulo="Nome da refeição"
+          rotulo={t('registrar.nomeDaRefeicao')}
           valor={titulo}
           onChange={setTitulo}
-          dica="Almoço, café da tarde…"
+          dica={t('registrar.dicaNomeDaRefeicao')}
         />
 
         {/* Busca de alimento */}
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="corpoForte">Adicionar alimento</Txt>
+          <Txt tipo="corpoForte">{t('registrar.adicionarAlimento')}</Txt>
           <Campo
-            rotulo="Qual alimento?"
+            rotulo={t('registrar.qualAlimento')}
             valor={consulta}
             onChange={(v) => {
               setConsulta(v);
               setEscolhido(null);
             }}
-            dica="arroz, feijão, frango…"
+            dica={t('registrar.dicaAlimento')}
             autoCorrect={false}
           />
 
@@ -258,7 +246,7 @@ export default function Registrar() {
                 >
                   <Txt tipo="corpo" numberOfLines={1}>{alimento.name}</Txt>
                   <Txt tipo="legenda" cor="apagado">
-                    {inteiro(alimento.per100g.kcal)} kcal por 100 g
+                    {t('registrar.kcalPor100g', { kcal: inteiro(alimento.per100g.kcal) })}
                     {alimento.groupName ? ` · ${alimento.groupName}` : ''}
                   </Txt>
                 </Pressable>
@@ -269,7 +257,7 @@ export default function Registrar() {
           {!escolhido && consulta.trim().length >= 2 && !buscando && resultados.length === 0 ? (
             <Aviso
               tipo="atencao"
-              texto="Não encontramos este alimento na tabela. Você pode adicioná-lo à mão: ele fica registrado sem valores, e o seu nutricionista vê o nome e a quantidade."
+              texto={t('registrar.naoEncontrado')}
             />
           ) : null}
 
@@ -278,16 +266,16 @@ export default function Registrar() {
               <Separador />
               <Txt tipo="corpoForte">{escolhido.name}</Txt>
               <Campo
-                rotulo="Quantidade em gramas"
+                rotulo={t('registrar.quantidadeEmGramas')}
                 valor={quantidade}
                 onChange={setQuantidade}
                 keyboardType="decimal-pad"
-                ajuda={`${inteiro(escolhido.per100g.kcal)} kcal por 100 g, segundo a tabela TACO`}
+                ajuda={t('registrar.ajudaTaco', { kcal: inteiro(escolhido.per100g.kcal) })}
               />
               <Linha gap={espaco.sm}>
-                <Botao titulo="Adicionar" onPress={adicionarDaBase} style={{ flex: 1 }} />
+                <Botao titulo={t('registrar.adicionar')} onPress={adicionarDaBase} style={{ flex: 1 }} />
                 <Botao
-                  titulo="Trocar"
+                  titulo={t('registrar.trocar')}
                   variante="secundario"
                   onPress={() => setEscolhido(null)}
                 />
@@ -296,13 +284,13 @@ export default function Registrar() {
           ) : consulta.trim().length >= 2 ? (
             <View style={{ gap: espaco.md }}>
               <Campo
-                rotulo="Quantidade em gramas"
+                rotulo={t('registrar.quantidadeEmGramas')}
                 valor={quantidade}
                 onChange={setQuantidade}
                 keyboardType="decimal-pad"
               />
               <Botao
-                titulo={`Adicionar "${consulta.trim()}" à mão`}
+                titulo={t('registrar.adicionarAMao', { nome: consulta.trim() })}
                 variante="secundario"
                 onPress={adicionarManual}
               />
@@ -313,19 +301,19 @@ export default function Registrar() {
         {/* O que já foi adicionado */}
         {itens.length > 0 ? (
           <Cartao style={{ gap: espaco.md }}>
-            <Txt tipo="corpoForte">Nesta refeição</Txt>
+            <Txt tipo="corpoForte">{t('registrar.nestaRefeicao')}</Txt>
             {itens.map((item, indice) => (
               <Linha key={`${item.name}-${indice}`} style={{ justifyContent: 'space-between' }}>
                 <View style={{ flex: 1 }}>
                   <Txt numberOfLines={1}>{item.name}</Txt>
                   <Txt tipo="legenda" cor="apagado">
                     {gramas(item.grams)}
-                    {item.kcal ? ` · ${inteiro(item.kcal)} kcal` : ' · sem valores'}
+                    {item.kcal ? ` · ${inteiro(item.kcal)} kcal` : ` · ${t('registrar.semValores')}`}
                   </Txt>
                 </View>
                 <Pressable
                   onPress={() => setItens((atuais) => atuais.filter((_, i) => i !== indice))}
-                  accessibilityLabel={`Remover ${item.name}`}
+                  accessibilityLabel={t('registrar.remover', { nome: item.name })}
                   hitSlop={12}
                 >
                   <Ionicons name="close-circle" size={24} color={cores.textoApagado} />
@@ -338,7 +326,7 @@ export default function Registrar() {
         ) : null}
 
         <Botao
-          titulo="Salvar refeição"
+          titulo={t('registrar.salvar')}
           onPress={salvar}
           carregando={salvando}
           desabilitado={itens.length === 0}
