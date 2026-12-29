@@ -8,6 +8,7 @@
     "check:api": "cd api && npm test -- --run && npm run typecheck",
     "check:app": "cd app && npx tsc --noEmit && npx eslint .",
     "seed": "cd api && npm run seed",
+    "eval": "cd api && npm run eval",
     "dev:api": "cd api && npm run dev",
     "dev:app": "cd app && npx expo start"
   }

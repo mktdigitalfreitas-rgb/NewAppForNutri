@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "migrate": "tsx src/scripts/migrate.ts",
     "seed": "tsx src/scripts/seed.ts",
+    "eval": "tsx src/scripts/eval.ts",
     "import:foods": "tsx src/scripts/import-foods.ts"
   },
   "dependencies": {

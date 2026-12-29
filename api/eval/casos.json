@@ -1,0 +1,265 @@
+{
+ "_o_que_e": "Conjunto de avaliação da análise de foto. Rode com `npm run eval`.",
+ "_como_acrescentar_foto": "Pese os alimentos numa balança de cozinha ANTES de comer, fotografe o prato, salve a foto em api/eval/photos/<id>.jpg e preencha \"foto\" no caso. Sem foto, o caso mede só a etapa 2 (casamento com a TACO e aritmética).",
+ "_referencia_kcal": "Soma de kcal calculada dos valores oficiais da TACO 4a ed. para os gramas pesados. Está escrita como literal de propósito: se a importação da base, o casamento ou a aritmética regredirem, o erro aparece aqui.",
+ "_limites": {
+  "erroKcalPct": 5,
+  "erroGramasPct": 25,
+  "acertoDeAlimentoMin": 0.85
+ },
+ "casos": [
+  {
+   "id": "prato-feito-arroz-feijao-frango",
+   "descricao": "Prato feito: arroz, feijão carioca e peito de frango grelhado",
+   "foto": null,
+   "contexto": "almoço em casa, sem óleo visível",
+   "referencia": {
+    "kcal": 459,
+    "itens": [
+     {
+      "nome": "arroz branco",
+      "termos": [
+       "arroz branco cozido",
+       "arroz cozido",
+       "arroz"
+      ],
+      "gramas": 150,
+      "alimentoEsperado": "Arroz, tipo 1, cozido",
+      "kcalEsperado": 192
+     },
+     {
+      "nome": "feijão carioca",
+      "termos": [
+       "feijão carioca cozido",
+       "feijão cozido",
+       "feijão"
+      ],
+      "gramas": 100,
+      "alimentoEsperado": "Feijão, carioca, cozido",
+      "kcalEsperado": 76
+     },
+     {
+      "nome": "peito de frango grelhado",
+      "termos": [
+       "frango peito sem pele grelhado",
+       "frango grelhado",
+       "frango"
+      ],
+      "gramas": 120,
+      "alimentoEsperado": "Frango, peito, sem pele, grelhado",
+      "kcalEsperado": 191
+     }
+    ]
+   }
+  },
+  {
+   "id": "cafe-da-manha-pao-ovo",
+   "descricao": "Café da manhã: pão francês com manteiga, ovo frito e café",
+   "foto": null,
+   "contexto": "café sem açúcar",
+   "referencia": {
+    "kcal": 346,
+    "itens": [
+     {
+      "nome": "pão francês",
+      "termos": [
+       "pão francês",
+       "pão de trigo",
+       "pão"
+      ],
+      "gramas": 50,
+      "alimentoEsperado": "Pão, trigo, francês",
+      "kcalEsperado": 150
+     },
+     {
+      "nome": "manteiga",
+      "termos": [
+       "manteiga com sal",
+       "manteiga"
+      ],
+      "gramas": 8,
+      "alimentoEsperado": "Manteiga, com sal",
+      "kcalEsperado": 58
+     },
+     {
+      "nome": "ovo frito",
+      "termos": [
+       "ovo de galinha inteiro frito",
+       "ovo frito",
+       "ovo"
+      ],
+      "gramas": 50,
+      "alimentoEsperado": "Ovo, de galinha, inteiro, frito",
+      "kcalEsperado": 120
+     },
+     {
+      "nome": "café coado",
+      "termos": [
+       "café infusão",
+       "café"
+      ],
+      "gramas": 200,
+      "alimentoEsperado": "Café, infusão 10%",
+      "kcalEsperado": 18
+     }
+    ]
+   }
+  },
+  {
+   "id": "almoco-salada-carne",
+   "descricao": "Almoço: salada de alface e tomate, arroz e patinho grelhado",
+   "foto": null,
+   "contexto": null,
+   "referencia": {
+    "kcal": 426,
+    "itens": [
+     {
+      "nome": "alface",
+      "termos": [
+       "alface crespa crua",
+       "alface"
+      ],
+      "gramas": 40,
+      "alimentoEsperado": "Alface, crespa, crua",
+      "kcalEsperado": 4
+     },
+     {
+      "nome": "tomate",
+      "termos": [
+       "tomate com semente cru",
+       "tomate"
+      ],
+      "gramas": 60,
+      "alimentoEsperado": "Tomate, com semente, cru",
+      "kcalEsperado": 9
+     },
+     {
+      "nome": "arroz branco",
+      "termos": [
+       "arroz branco cozido",
+       "arroz"
+      ],
+      "gramas": 100,
+      "alimentoEsperado": "Arroz, tipo 1, cozido",
+      "kcalEsperado": 128
+     },
+     {
+      "nome": "carne bovina grelhada",
+      "termos": [
+       "carne bovina patinho grelhado",
+       "patinho grelhado",
+       "carne grelhada"
+      ],
+      "gramas": 130,
+      "alimentoEsperado": "Carne, bovina, patinho, sem gordura, grelhado",
+      "kcalEsperado": 285
+     }
+    ]
+   }
+  },
+  {
+   "id": "lanche-iogurte-banana-aveia",
+   "descricao": "Lanche da tarde: iogurte natural com banana e aveia",
+   "foto": null,
+   "contexto": null,
+   "referencia": {
+    "kcal": 254,
+    "itens": [
+     {
+      "nome": "iogurte natural",
+      "termos": [
+       "iogurte natural",
+       "iogurte"
+      ],
+      "gramas": 170,
+      "alimentoEsperado": "Iogurte, natural",
+      "kcalEsperado": 87
+     },
+     {
+      "nome": "banana prata",
+      "termos": [
+       "banana prata crua",
+       "banana"
+      ],
+      "gramas": 90,
+      "alimentoEsperado": "Banana, prata, crua",
+      "kcalEsperado": 88
+     },
+     {
+      "nome": "aveia em flocos",
+      "termos": [
+       "aveia flocos crua",
+       "aveia"
+      ],
+      "gramas": 20,
+      "alimentoEsperado": "Aveia, flocos, crua",
+      "kcalEsperado": 79
+     }
+    ]
+   }
+  },
+  {
+   "id": "jantar-macarrao-queijo",
+   "descricao": "Jantar: macarrão cozido com queijo minas ralado",
+   "foto": null,
+   "contexto": "sem molho",
+   "referencia": {
+    "kcal": 263,
+    "itens": [
+     {
+      "nome": "macarrão cozido",
+      "termos": [
+       "macarrão cozido",
+       "macarrão",
+       "massa"
+      ],
+      "gramas": 180,
+      "alimentoEsperado": "Macarrão, cozido",
+      "kcalEsperado": 184
+     },
+     {
+      "nome": "queijo minas",
+      "termos": [
+       "queijo minas frescal",
+       "queijo"
+      ],
+      "gramas": 30,
+      "alimentoEsperado": "Queijo, minas, frescal",
+      "kcalEsperado": 79
+     }
+    ]
+   }
+  },
+  {
+   "id": "porcao-batata-frita",
+   "descricao": "Porção de batata frita com frango grelhado",
+   "foto": null,
+   "contexto": null,
+   "referencia": {
+    "kcal": 426,
+    "itens": [
+     {
+      "nome": "batata frita",
+      "termos": [
+       "batata inglesa frita",
+       "batata frita"
+      ],
+      "gramas": 100,
+      "alimentoEsperado": "Batata, inglesa, frita",
+      "kcalEsperado": 267
+     },
+     {
+      "nome": "frango grelhado",
+      "termos": [
+       "frango peito sem pele grelhado",
+       "frango grelhado"
+      ],
+      "gramas": 100,
+      "alimentoEsperado": "Frango, peito, sem pele, grelhado",
+      "kcalEsperado": 159
+     }
+    ]
+   }
+  }
+ ]
+}
