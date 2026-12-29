@@ -93,12 +93,34 @@ Precisa do SDK do Android (plataforma 37, build-tools 37.0.0, NDK
 27.1.12297006, CMake 3.22.1) e de um JDK 17 ao lado do 21 — o Gradle pede o 17
 para compilar os plugins.
 
+O `prebuild` refaz a pasta `android/` do zero e, nisso, **apaga o
+`local.properties`** — o arquivo que diz onde o SDK está. Sem repô-lo o Gradle
+para com `SDK location not found`, que parece defeito do projeto e é só isso.
+Acontece em toda reconstrução.
+
 ```
 cd app
 npx expo prebuild --platform android --no-install
+echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 cd android
 EXPO_PUBLIC_API_URL="https://hnehlfnthprertlyqrek.supabase.co/functions/v1/nutriapp/api"   ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
+
+Se o Maven responder **429 (too many requests)**, não é o projeto: é limite de
+taxa do servidor deles, e este container sai por um endereço compartilhado.
+Espere um minuto e repita — o Gradle guarda o que já baixou, então cada
+tentativa precisa de menos arquivos que a anterior. Aqui custou três
+tentativas.
+
+Para conferir que o APK é o novo, em vez de confiar na data do arquivo:
+
+```
+unzip -p app-release.apk assets/index.android.bundle | grep -c "localhost:3333"   # 0
+apksigner verify --print-certs app-release.apk | grep SHA-1
+```
+
+A impressão digital tem que ser `5e8f1606...f625`, a mesma de sempre: é ela que
+faz o APK novo instalar por cima do antigo em vez de pedir desinstalação.
 
 O endereço da API entra por `EXPO_PUBLIC_API_URL`, não pelo `app.json`: o
 `app.json` segue apontando para `localhost:3333` porque é o que o modo de
