@@ -59,6 +59,10 @@ const ETAPAS = [
     args: ['run', 'eval'],
     ambiente: { NODE_ENV: 'development', DATABASE_URL: '', LOCAL_DB_DIR: pastaDoEval },
   },
+  // Os testes do app cobrem a lógica pura (ver `app/vitest.config.ts`): as
+  // regras de gramas, de troca de senha e de acesso a tela protegida — as
+  // três que o testador derrubou na rodada 3.
+  { nome: 'app:testes', pasta: 'app', cmd: 'npm', args: ['test'] },
   { nome: 'app:tipos', pasta: 'app', cmd: 'npx', args: ['tsc', '--noEmit'] },
   { nome: 'app:lint', pasta: 'app', cmd: 'npx', args: ['eslint', '.'] },
   // Critério de aceite 6 da spec 01: nenhum número e nenhuma cobrança no

@@ -233,6 +233,35 @@ escrever um número ali.
 
 ---
 
+## 12. Os quatro defeitos que impediam de usar (Rodada 5)
+
+Cada um destes tem teste automatizado — isto aqui é a conferência no aparelho.
+
+**12.1 Primeiro acesso do paciente (B1).** Cadastre um paciente, entre com o
+e-mail dele e a senha provisória, escolha uma senha de **10 caracteres ou
+mais** e toque em "Salvar e continuar". *Tem de entrar no app, na tela Hoje.*
+Antes: "Sessão expirada. Entre novamente." Confira também que, com 7
+caracteres, o botão fica apagado e o campo diz "pelo menos 10 caracteres".
+
+**12.2 Sair da conta (B2).** Perfil → "Sair da conta", nos dois papéis. *Tem de
+cair na tela de entrada.* Depois repita com "Excluir a minha conta": o desfecho
+é a mesma tela de entrada, nunca a tela de erro.
+
+**12.3 Salvar o plano (B3).** Como paciente, marque duas refeições com
+"Fiz ✓". Como nutricionista, abra a ficha → Plano e rotina → Editar → Salvar
+plano (pode ser sem mudar nada). Volte à lista: *a adesão tem de continuar a
+mesma*. Depois, no app do paciente, os "Fiz ✓" continuam marcados.
+Experimente também **renomear** uma refeição: o histórico dela acompanha o
+nome novo. E **tirar** uma refeição do plano: ela some das duas telas, e a
+adesão dos dias passados se recalcula sem ela.
+
+**12.4 Gramas na revisão da foto (B4).** Tire a foto, toque em "Ajustar" num
+item, **apague** o campo de gramas e digite o mesmo número de novo. *As
+calorias têm de voltar ao que eram.* Com o campo vazio, "Confirmar e salvar"
+recusa e diz qual item está sem quantidade — nada é salvo com 0 kcal.
+
+---
+
 ## O que este roteiro NÃO cobre
 
 - **Push remoto** (notificação enviada pelo servidor): depende de uma conta
