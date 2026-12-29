@@ -25,7 +25,12 @@
       "output": "single",
       "lang": "pt-BR",
       "description": "Acompanhamento nutricional entre nutricionista e paciente.",
-      "themeColor": "#1F7A4D"
+      "themeColor": "#1F7A4D",
+      "splash": {
+        "image": "./assets/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#F4F7F5"
+      }
     },
     "scheme": "nutriapp",
     "newArchEnabled": true,
@@ -45,11 +50,24 @@
           "color": "#1F7A4D",
           "defaultChannel": "lembretes"
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#F4F7F5",
+          "dark": {
+            "image": "./assets/splash-icon-escuro.png",
+            "backgroundColor": "#0C1210"
+          }
+        }
       ]
     ],
     "extra": {
       "apiUrl": "http://localhost:3333"
     },
-    "backgroundColor": "#FFFFFF"
+    "backgroundColor": "#F4F7F5"
   }
 }

@@ -55,6 +55,10 @@ const ETAPAS = [
     cmd: 'node',
     args: ['scripts/verifica-textos-de-lembrete.mjs'],
   },
+  // O white-label do PRD §5 mora em `app/src/tema/marca.ts`; o `app.json`
+  // repete alguns valores porque JSON não importa TypeScript. Esta etapa
+  // impede que os dois divirjam de novo.
+  { nome: 'app:marca', pasta: '.', cmd: 'node', args: ['scripts/verifica-marca.mjs'] },
   { nome: 'app:expo-doctor', pasta: 'app', cmd: 'npx', args: ['expo-doctor'], tolerante: true },
   { nome: 'api:auditoria', pasta: 'api', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },
   { nome: 'app:auditoria', pasta: 'app', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },
