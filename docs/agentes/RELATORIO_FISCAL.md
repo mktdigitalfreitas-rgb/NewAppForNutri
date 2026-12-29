@@ -5,6 +5,580 @@ copiado: cada linha tem o comando que eu rodei e a saída que eu vi.
 
 ---
 
+# PORTÃO 3 — Rodada 3 (29/12/2026)
+
+## Veredito: **APROVADA COM RESSALVAS**
+
+Rodei tudo de novo, do zero. `node scripts/check.mjs` **VERDE (2 avisos
+conhecidos)**, agora com 12 etapas — entraram `api:eval`, `app:textos` e
+`app:marca`. `npx vitest run`: **320 testes / 21 arquivos / 0 falha**, zero
+`it.fails`, zero `.skip`. As afirmações do funcional e do guardião conferem,
+**uma a uma**, e duas eu reproduzi por `curl` contra a minha própria
+instância. Nenhum item [M] desta rodada está ❌.
+
+Por que não APROVADA limpa: o `eval` existe mas **não mede o que o PRD manda
+medir** (§1); a TACO de 597 **não chega à produção** por nenhum caminho
+automático e o plano de publicação não a menciona (§2); 62% das linhas da
+TACO têm o grupo errado e **isso aparece na tela do paciente** (§3); e a R3
+abre a **terceira** rodada aberta com uma justificativa que eu derrubei (§4).
+
+---
+
+## 1. `npm run eval` — existe, roda, e mede a si mesmo
+
+Rodei: 3 s, 6 casos, `Erro médio de kcal: 0,00%`, `Acerto de alimento:
+100,0%`, `Erro médio de gramas: não medido`. Confirmo o número e **rejeito a
+leitura de que ele fecha a R4**.
+
+Fui ver de onde vem o 459 kcal do primeiro caso:
+
+```
+TACO "Arroz, tipo 1, cozido"              128 kcal/100 g × 150 g = 192
+TACO "Feijão, carioca, cozido"             76 kcal/100 g × 100 g =  76
+TACO "Frango, peito, sem pele, grelhado"  159 kcal/100 g × 120 g = 191
+                                                          soma   = 459
+eval/casos.json  "kcal": 459   e  "kcalEsperado": 192 / 76 / 191
+```
+
+**A referência é a tabela multiplicada pelos gramas, e o código mede a tabela
+multiplicada pelos mesmos gramas.** 0,00% não é precisão: é a aritmética
+batendo com ela mesma. Pior: o script injeta na etapa 2 os `termos` de busca
+**escritos à mão no próprio arquivo de casos** (`visaoDaReferencia`,
+`eval.ts`), não o que o modelo diria. São três camadas de circularidade —
+gramas dados, termos dados, kcal derivado da mesma fonte.
+
+O que ele **de fato** mede, e tem valor: que a busca case o termo com a linha
+certa da TACO e que a conta não regrida. Isso não é nada — pegou o caso
+"carne bovina grelhada" casando com linha digitada à mão (DECISOES §27), que
+é exatamente o tipo de regressão silenciosa que eu temia. É um **teste de
+regressão da etapa 2**, bem feito, honesto no rótulo ("não medido" em vez de
+zero) e com portão de saída 1.
+
+Mas o PRD §8 item 9 pede o erro de kcal e de gramas **sobre fotos com peso
+conhecido**. A etapa 1 — a IA olhando o prato e dizendo "150 g de arroz" — é
+**100% do erro que o paciente vê na tela**, e continua com **zero medição**.
+`casosComFoto: 0`, `eval/photos/` vazio, `modelo: sem chave`.
+
+**Veredito: R4 passa de ❌ para 🟡.** A infraestrutura de medição existe e é
+boa; a medição que importa não foi feita. **Continuo não assinando a
+publicação em loja.** O que eu disse no portão 2 — "publicar estimativa de
+caloria sem medida de precisão é o risco que eu não assino" — vale igual
+hoje, porque o número que mede a estimativa ainda não existe. Mudou o custo
+de produzi-lo: antes faltava o programa, agora faltam **10 a 15 fotos de
+prato pesado numa balança e uma chave de API**. É trabalho de uma tarde do
+dono, não de um agente.
+
+## 2. A TACO de 597 não chega à produção por caminho nenhum
+
+Isto é o achado mais consequente do portão, e não estava na lista de ninguém.
+
+```
+$ rm -rf .banco-local && npm run seed && curl /foods?q=arroz
+   {"total":3,"source":"TACO"}            ← TRÊS alimentos
+$ npm run import:foods
+   597 alimentos gravados.
+$ curl /foods?q=tapioca    {"total":597}
+```
+
+A base de 597 **não está numa migração**: está em `api/data/foods/*.json` e só
+entra no banco quando alguém roda `npm run import:foods` apontando para
+aquele banco. O `seed` agora planta **3** alimentos de exemplo
+(`seed.ts:289`), contra os 73 que plantava no portão 1 — num ambiente novo a
+base **piorou**, não melhorou.
+
+Consequência direta para o que o dono vai fazer esta semana: aplicar as
+migrações 2, 3 e 4 e publicar a função **não traz os 597 alimentos**.
+`PLANO-DE-PUBLICACAO.md` tem 4 passos e **não menciona `import:foods`** em
+nenhum deles. Nada no código importa no boot (conferi `server.ts`, `app.ts`,
+`migrations.ts`). E **ninguém contou quantos alimentos a produção tem hoje** —
+eu não contei, porque não toco no banco real.
+
+**Novo item R15, prioridade alta, dono funcional + dono do projeto:** contar
+`SELECT count(*) FROM foods` na produção e rodar o import contra ela, como
+passo explícito do plano de publicação, **antes** de publicar a função nova.
+Sem isso a Rodada 3 inteira da TACO fica no container.
+
+## 3. 363 dos 590 alimentos têm o grupo errado, e o paciente vê
+
+Contei no JSON gerado pelo conversor:
+
+```
+363 | "Número do"                 ← 62% da tabela
+ 31 | Cereais e derivados
+ 30 | Verduras, hortaliças e derivados
+ ...
+```
+
+`"Número do"` é pedaço de cabeçalho da planilha ("Número do alimento") que o
+`converter-planilha.py` leu como nome de grupo. Não é cosmético de bastidor:
+`app/app/(paciente)/registrar.tsx:250` imprime
+`{alimento.groupName ? ' · ' + alimento.groupName : ''}` na lista de busca.
+Confirmei pela API, com a base importada:
+
+```
+GET /foods?q=tapioca → "Tapioca, com manteiga" | grupo: "Número do"
+GET /foods?q=frango  → "Frango, peito, sem pele, grelhado" | grupo: "Número do"
+```
+
+Ou seja, o paciente que buscar frango lê **"Frango, peito, sem pele,
+grelhado · Número do"**. Os nutrientes estão certos — conferi 3 linhas contra
+o JSON e contra a planilha oficial —, o rótulo é que é lixo. **R16, média,
+funcional.** Conserto no conversor, não no app.
+
+Registro a favor: o import imprime 4 avisos de coerência (aguardente,
+cerveja, chá, fermento em pó) em vez de engolir. É o comportamento certo.
+
+## 4. R3, terceira rodada aberta — e a justificativa não se sustenta
+
+Confirmo o que eles declararam: `MealCard`, `PhotoReview` e `Celebracao`
+aparecem **só** em `app/dev/gallery.tsx`. Nenhuma tela de verdade os importa.
+
+A razão dada foi que a foto exige cabeçalho de autenticação e voltaria 401 em
+branco. **Fui conferir e isso já está resolvido no produto, há rodadas:**
+
+```tsx
+// app/app/(paciente)/diario.tsx:106
+<Image source={{ uri: `${API_URL}/photos/${refeicao.photoFile}`,
+                 headers: { Authorization: `Bearer ${token}` } }} />
+```
+
+O diário já renderiza foto autenticada assim. Adotar o `MealCard` custa uma
+propriedade de origem da imagem. **Não é bloqueio técnico; é trabalho que não
+foi feito.** Eu aceito que não caiba na rodada — não aceito o rótulo de
+impedimento. **R3c continua 🟡, agora com a justificativa derrubada.**
+
+O que **fechou** da R3: `ProvedorDeAparencia` está montado na raiz
+(`app/app/_layout.tsx:129`), com persistência (`useAparenciaGuardada`) e com
+`useCores`/`useNomeDoTema` consumidos pelo roteador. O modo escuro e o
+movimento reduzido do design system agora **chegam às telas**. **R3b ✅.**
+
+## 5. O guardião: confirmei os dois achados dele, por `curl`
+
+**L1 (429) — corrigido, verificado por mim.** Subi a API com
+`RATE_LIMIT_MAX=5` e estourei:
+
+```
+HTTP/1.1 429 Too Many Requests
+x-ratelimit-limit: 5   x-ratelimit-remaining: 0   retry-after: 40
+{"error":"too_many_requests","message":"Muitas requisições em pouco tempo. Tente de novo em instantes."}
+```
+
+Antes era **500** em cima de força bruta — e eu não tinha pego isso em dois
+portões, porque o teto de 300/min nunca era alcançável em teste. Tornar o teto
+configurável foi o que tornou o bug **visível**; é a lição de método da
+rodada.
+
+**L2 (PIN) — continua aberto, e eu concordo com o rebaixamento.** `auth.ts:126`
+aceita PIN de 3 a 8 caracteres e `auth.ts:133` compara sem contador de erro
+por código; o único freio é o balde por IP. 10.000 combinações / 300 por
+minuto = **~33 minutos de um IP só**. O impacto é inscrição indevida no
+consultório e consumo de cota de IA, não leitura de prontuário alheio — por
+isso **BAIXA para teste fechado**. Para a loja é **média e vira obrigação**:
+basta um código de profissional circular numa rede social. **R17.**
+
+**M6 (auditoria) — aceito pela leitura do código, não por execução.** A
+escrita mora dentro de `owned()` (`patients.ts:131`), que é o único caminho
+das rotas de profissional, e há 6 testes. As cinco decisões de §14.1 do
+`SEGURANCA.md` são, na minha opinião, o melhor trabalho de projeto desta
+rodada — em especial não gravar o nome do arquivo da foto e não gravar
+tentativa recusada. **Mas a migração 4 não está na produção**, e
+`RUN_MIGRATIONS` é `true` por padrão (`config.ts:118`): se alguém publicar a
+função com a variável desligada, toda rota de profissional vai tentar
+escrever numa tabela inexistente. Não derruba a requisição (escolha
+consciente e declarada), mas enche o log e **a auditoria fica sem rastro
+justamente no dia 1**. **R18, alta na hora de publicar:** aplicar a migração 4
+antes da função, ou confirmar `RUN_MIGRATIONS=true`.
+
+## 6. O resto das afirmações do funcional
+
+| afirmação | meu veredito |
+| --- | --- |
+| TACO 73 → 597 (590 oficiais + 7 complementos), SHA-256 da planilha | **Confere.** `_fonte`, `_citacao`, `_licenca` e `_planilha` dentro do JSON; 590 na lista; 597 no banco depois do import |
+| fonte citada na interface | **Confere.** `comum.fonteTaco` em `registrar.tsx:276` e `analisar-foto.tsx:291` — as duas telas onde o número aparece |
+| `npm audit fix` sem `--force`; 5 → 4 vulnerabilidades | **Confere.** `4 vulnerabilities (2 moderate, 2 high)`. **R12 fechada.** As 2 altas são as do `domutils`, já julgadas no portão 2 |
+| regra de lint contra `react-native-svg/css` | **Confere.** `app/eslint.config.js:28`, com o porquê escrito acima da regra |
+| `app.json` em sincronia com `marca.ts`, conferido no check | **Confere.** `app:marca ok` em 0 s |
+| `docs/ROTEIRO_DE_TESTE.md` com 8 roteiros | **Confere.** 8 roteiros + preparo + "o que este roteiro NÃO cobre", que é a seção que mais me agrada |
+| o seed se recusa a rodar em produção | **Confere** (`seed.ts:269`). Era o item 4 da minha lista do portão 2. **Fechado** |
+
+## 7. Critérios de aceite do PRD §8 — revisão do portão 3
+
+**Negrito = mudou desde o portão 2.**
+
+| # | critério | p1 | p2 | **p3** | como eu sei agora |
+|---|---|---|---|---|---|
+| 1 | API: testes e typecheck cobrindo autorização, fluxo e erros da IA | ✅ | ✅ | **✅** | **320/320, 21 arquivos**, 0 desligado |
+| 2 | App: tsc e lint limpos; abre no Expo sem crash | 🟡 | 🟡 | 🟡 | tsc/eslint ✅; aparelho ⚪ |
+| 3 | Nutri demo vê 3 pacientes com alertas; detalhe com 30 dias | 🟡 | 🟡 | 🟡 | API ✅; gráficos em tela ⚪ |
+| 4 | Foto → análise → editar gramas → salvar → "Hoje" atualiza | 🟡 | 🟡 | 🟡 | API ✅; câmera ⚪ |
+| 5 | Sem chave roda simulado e avisa; com chave, real | 🟡 | 🟡 | 🟡 | com chave ⚪ (bloqueio do dono) |
+| 6 | Nutri edita dieta/rotina, paciente vê; lembretes reagendados | 🟡 | 🟡 | **🟡+** | testes de `/me/reminders` e do token de push entraram (`d8923ca`); reagendar em aparelho ⚪ |
+| 7 | Paciente A nunca acessa B; nutri X nunca acessa pacientes de Y | 🟡 | ✅ | **✅** | ataque local do guardião em 7 frentes, tudo barrado; eu não reabri nada |
+| 8 | Termo LGPD, troca de senha provisória, exclusão de conta | 🟡 | 🟡+ | **🟡+** | **mais `access_audit` (LGPD art. 37/46)**, mas sem tela e sem estar na produção |
+| 9 | Duas etapas com TACO por item, fallback, perguntas, `npm run eval` | 🟡/❌ | 🟡/❌ | **🟡** | **TACO 597 ✅ no código / ❌ na produção (§2); `eval` existe mas mede a etapa 2 (§1)** |
+| 10 | Interruptores por paciente: nenhum número em tela nenhuma | ✅ API | ✅ API | ✅ API | tela a tela ⚪ (roteiro 3 existe, ninguém executou) |
+| 11 | Aderência em 4 estados; "Fiz ✓" sem foto | ✅/🟡 | ✅/🟡 | ✅/🟡 | sem mudança |
+| 12 | Feed permite comentar com texto ou emoji | 🟡 | ✅ | ✅ | sem mudança |
+| 13 | Plano offline, data no fuso, "Testar notificação", reagendar ao abrir | ❌ | 🟡 | 🟡 | disparo em aparelho ⚪ |
+| 14 | Todos os [M] antes de qualquer [S]; README lista o que ficou de fora | 🟡 | 🟡 | **🟡+** | F11 fecha no código; F3/F4 seguem abertos |
+| 15 | README roda do zero numa máquina nova | ⚪ | ⚪ | ⚪ | não testei em máquina limpa |
+
+**Saldo:** 1 item subiu (9, de ❌ para 🟡), 3 melhoraram dentro da faixa
+(6, 8, 14), nenhum caiu. **Zero ❌ restantes.** É a primeira rodada sem
+nenhum ❌ liso — e ainda assim não é a loja, porque 🟡 em item de saúde não é
+🟢.
+
+## 8. Problemas em aberto depois do portão 3
+
+| # | problema | arquivo:linha | dono | prioridade |
+|---|---|---|---|---|
+| R15 | **A TACO de 597 não chega à produção**: é import, não migração; o plano de publicação não cita `import:foods`; ninguém contou os alimentos do banco real | `PLANO-DE-PUBLICACAO.md`, `api/src/scripts/import-foods.ts` | funcional + dono | **alta** |
+| R18 | Migração 4 (`access_audit`) não aplicada; publicar a função antes dela deixa a auditoria sem rastro no dia 1 | `api/src/db/migrations.ts` | dono (aplicar) | **alta na publicação** |
+| R4 | `eval` sem nenhuma foto: a etapa 1, que é todo o erro visível, segue sem medição | `api/eval/photos/` (vazio) | **dono do projeto** (fotos + chave) | **alta para a loja** |
+| R16 | 363 de 590 alimentos com `groupName = "Número do"`, exibido ao paciente | `scripts/taco/converter-planilha.py`; aparece em `app/app/(paciente)/registrar.tsx:250` | funcional | média |
+| R3c | `MealCard`, `PhotoReview`, `Celebracao` sem consumidor fora da galeria; justificativa do 401 derrubada (§4) | `app/src/ui/` | designer + funcional | média |
+| R17 | PIN de 4 dígitos esgotável em ~33 min de um IP; sem bloqueio por código | `api/src/routes/auth.ts:126,133` | funcional | baixa p/ teste, **média p/ loja** |
+| R11 | CI nunca executou; **46** commits presos (eram 33) | `.github/workflows/check.yml` | **dono do projeto** | **alta** — e agora é risco de perda, não de qualidade |
+| R13 | M5 pela metade: EXIF removido, sem reencode | `api/src/security/imagem.ts` | guardião | baixa |
+| R14 | Reagendamento de lembrete após edição do plano: testes de API entraram, aparelho não | `app/src/funcionalidades/lembretes/` | funcional | média |
+| R19 | Sem tela de auditoria: hoje se lê por SQL. Basta para teste fechado, não para pedido de titular | `api/src/security/auditoria.ts` | funcional | baixa |
+| R20 | APK assinado com a **chave de depuração pública** do Expo. Serve para teste fechado, **não** para a loja | `app/eas.json` | dono do projeto | **alta para a loja** |
+
+**Fechadas neste portão:** R3b, R12, e o "seed em produção" do portão 2.
+**Dependências novas sem pedido:** nenhuma.
+**Arquivo fora da área do dono:** nenhuma ocorrência nova.
+
+## 9. O que continua sem ninguém ter verificado
+
+Aparelho Android real (câmera, push, permissões) · `expo export --platform
+android` · análise com `ANTHROPIC_API_KEY` real · o CI rodando · os 8 roteiros
+de `ROTEIRO_DE_TESTE.md`, nenhum executado em celular · o pacote web antigo
+contra a API nova (teste de compatibilidade que o próprio plano de publicação
+me pediu e eu não tenho como rodar sem publicar) · README em máquina limpa ·
+a contagem de alimentos na produção · fps.
+
+## 10. É seguro publicar?
+
+**Teste fechado: sim, e com mais convicção que no portão 2.** Nada do que eu
+tentei quebrou. A ordem do `PLANO-DE-PUBLICACAO.md` (banco → API → apps) está
+certa, e eu acrescento dois passos: **aplicar a migração 4** (R18) e **rodar
+`import:foods` contra a produção** (R15), nesta ordem, antes da função.
+
+**Loja: continuo não assinando**, e pelo mesmo motivo do portão 2, com a lista
+encurtada de 2 para 1 item de produto:
+
+1. **Medir a estimativa com foto de verdade** (R4). Deixou de ser "falta o
+   programa" e virou "faltam as fotos". É o que separa um app que promete
+   caloria de um app que sabe o que promete.
+2. **Chave de assinatura de verdade** (R20) — bloqueio formal da Play Store,
+   não meu.
+3. **PIN de 6 dígitos com bloqueio por código** (R17).
+4. **O CI rodar uma vez** (R11), e antes disso **o GitHub autorizado**: 46
+   commits de três rodadas inteiras existem num container descartável. Hoje
+   este é o maior risco do projeto, e nenhum agente pode resolvê-lo.
+
+**Nota de prontidão: Teste fechado.** Subiu em qualidade dentro da mesma
+faixa: a base de alimentos, a auditoria de acesso e a régua de regressão da
+análise existem. O que ainda falta para a loja não é código — são fotos, uma
+chave de API, uma chave de assinatura e um `git push`.
+
+---
+
+# PORTÃO 2 — Rodada 2 (28/12/2026)
+
+## Veredito: **APROVADA COM RESSALVAS**
+
+**O ataque do portão 1 está morto.** Reproduzi de novo, do zero, com dois
+pacientes de verdade e `curl` — não com os testes do guardião — e as três
+variantes falharam. Nenhum item [M] desta rodada está ❌. `node scripts/check.mjs`
+VERDE com os 2 avisos conhecidos. **297 testes / 16 arquivos**, zero `it.fails`,
+zero `.skip`, zero `.todo`: os 7 `it.fails` do portão 1 viraram `it` de verdade.
+
+Por que não APROVADA limpa: `npm run eval` continua **não existindo** (PRD §8
+item 9), a TACO continua com **73 alimentos**, o CI **nunca executou** (33
+commits sem subir), e o design system ainda tem uma camada inteira que não
+chega ao produto — os provedores de tema e de movimento **não estão montados
+em `app/_layout.tsx`**.
+
+---
+
+## 1. O ataque, refeito por mim (R1 e R2)
+
+Servidor em `:3999`, `npm run seed` antes, PNG 1x1 real gerado na hora.
+Mariana envia, Rafael tenta:
+
+```
+photoFile da Mariana            = 14174150-9400-455f-9dc0-40d8212bfd48.png
+Rafael  GET  /photos/<arquivo>  → http=404  bytes=55     (no portão 1: 200, 69 bytes)
+Rafael  POST /me/analyze-photo  → http=400               (no portão 1: 200)
+Rafael  POST /me/meals          → http=400 "Esta foto não é sua."
+Mariana GET  /photos/<arquivo>  → http=200  bytes=69     (a dona continua lendo)
+Mariana POST /me/meals          → http=201
+```
+
+**Corrigido na causa, não na borda.** A dona nasce no upload
+(`api/src/security/fotos.ts:registrarUploadDeFoto`), a consulta é
+determinística (`photo_uploads` por igualdade; `meal_logs` com `ORDER BY id
+ASC` só como rede para fotos anteriores à migração), e **sem dona conhecida é
+404 para todo mundo** (`api/src/routes/photos.ts:31`). A regra mora numa
+função só, chamada nas quatro rotas que tocam `photoFile`
+(`me.ts:406, 577, 651` + `photos.ts`). O "errar fechado" está escrito no
+comentário e é o que eu vi acontecer.
+
+Dois detalhes que eu tinha cobrado e que fecharam junto:
+
+- **Rascunho continua privado até da nutricionista** (`fotoEhRascunho`,
+  `photos.ts:38`). A correção de A2 não afrouxou a matriz de caminho — era o
+  meu medo e não aconteceu.
+- **`photoFile` lixo não entra mais**: `{"photoFile":"../../etc/passwd"}` →
+  `400 {"error":"validation_error","message":"Foto inválida.","field":"photoFile"}`.
+  O `z.string().max(80)` virou `nomeDeFoto` (`me.ts:75`), usado nos três
+  schemas. E existe `CREATE UNIQUE INDEX uq_meal_logs_photo_file`
+  (`migrations.ts:414`), então a troca de dono não determinística que eu
+  descrevi em §5 do portão 1 deixou de ser possível.
+
+**R1 ✅ fechada. R2 ✅ fechada.** As duas verificadas por mim, por `curl`, não
+por relatório.
+
+## 2. `npm run eval` — ainda não existe (R4 ❌)
+
+```
+$ python3 -c 'import json;print(json.load(open("api/package.json"))["scripts"])'
+dev, start, build, typecheck, test, test:watch, migrate, seed, import:foods
+```
+
+Nove scripts, nenhum `eval`. Ninguém assumiu na Rodada 2 e ninguém disse que
+não ia fazer. **É o único ❌ liso de item do PRD §8 que sobrou sem dono.**
+Consequência prática: a precisão nutricional da análise por foto nunca foi
+medida — nem uma vez, nem simulada. Para um app de saúde, isso pesa mais do
+que a lista de vulnerabilidades.
+
+## 3. `domutils`: o veredito do guardião confere (R5 ✅ no mérito)
+
+Não aceitei o parecer; exportei e contei no bundle de produção
+(`npx expo export --platform web --clear`):
+
+```
+removeSubsets        0 ocorrências
+domutils             0 arquivos
+css-select/cssSelect 0 ocorrências
+react-native-svg/css 1 ocorrência  ← e é só a MENSAGEM DE ERRO
+```
+
+A única ocorrência é a string `"...Change your import from \`react-native-svg\`
+to \`react-native-svg/css\`."`, ou seja, o aviso que o pacote emite para quem
+tentar usar o subpacote. O módulo `SvgCss` **não entra**. Nenhum dos 5
+arquivos que importam `react-native-svg` importa `/css`. **O guardião está
+certo e eu me convenci sozinho.**
+
+Ressalva que fica: `npm audit` vai continuar gritando "2 high" em toda
+execução do CI e em toda revisão de loja, e **a moderada do `node-forge`
+continua aberta desde a Rodada 0 com `npm audit fix` simples disponível** —
+sem quebra, sem `--force`. Ninguém rodou. É trabalho de um minuto que já
+custou duas rodadas de ruído.
+
+## 4. i18n (R6 ✅)
+
+**27 de 29 telas.** As duas de fora são `app/dev/gallery.tsx` (só existe em
+desenvolvimento) e `app/index.tsx`, que tem uma única string e ela **já vem
+do i18n** pelo `_layout` (`t('comum.abrindo')`). Na prática é 29/29 do que o
+usuário vê.
+
+A chave inventada não compila — **provei quebrando de propósito**:
+
+```
+$ sed -i "71s/perfil.dadosAtualizados/perfil.chaveQueNaoExiste/" "app/(paciente)/perfil.tsx"
+$ npx tsc --noEmit
+app/(paciente)/perfil.tsx(71,19): error TS2345:
+  Argument of type '"perfil.chaveQueNaoExiste"' is not assignable to parameter of type 'Chave'.
+```
+
+Restaurei o arquivo e o typecheck voltou limpo. Isso é garantia de verdade,
+não promessa: é impossível um agente futuro inventar chave sem o CI derrubar.
+
+## 5. Feed (R7 ✅)
+
+`app/(nutricionista)/feed.tsx` ganhou `reagir()` e comentário com texto, com
+`POST`/`DELETE` em `/patients/:id/meals/:refId/comments`, estado otimista e a
+marcação "sem comentário" preservada como informação clínica. Há
+`api/test/comentario-no-feed.test.ts`. PRD §8 item 12 fecha.
+
+## 6. R3 — o design system entrou pela metade
+
+**O que fechou:** `/dev/gallery` existe e **6 arquivos de `app/` importam
+`@/ui`** (feed, triagem, registrar, analisar-foto, lembretes, galeria). O
+design system deixou de ser código morto. A medição de 11,97 kB gz agora tem
+sentido porque há consumidor real, e o método com `--clear` corrige o erro de
+cache do Metro que eu apontei — aceito a remedição.
+
+**E verifiquei o portão de `__DEV__` no bundle de produção, não no fonte.** O
+chunk inteiro do layout de `/dev` tem **257 bytes** e é isto, com o ramo do
+`Stack` eliminado:
+
+```js
+function u(){return(0,n.jsx)(t.Redirect,{href:"/"})}
+```
+
+`/dev/gallery` é genuinamente inalcançável num app publicado. Não era
+afirmação de agente: é o arquivo exportado.
+
+**O que NÃO fechou, e o designer só avisou de parte:**
+
+1. Os 4 componentes novos (`MealCard`/`cartao-refeicao`, `PhotoReview`/
+   `revisao-foto`, `Celebracao`) **não são importados por ninguém** — nem pela
+   galeria, nem por tela. `grep` só os encontra dentro de `src/ui/`. O
+   designer avisou disto.
+2. **O que ele não avisou:** `ProvedorDeTema` e `ProvedorDeMovimento` **não
+   estão montados em `app/_layout.tsx`**. A raiz monta
+   `GestureHandlerRootView > SafeAreaProvider > ProvedorDeSessao >
+   ProvedorDeLembretes > Roteador` e trata modo escuro pelo `cores`/
+   `useColorScheme` antigo (`_layout.tsx:105`). `usePreferenciaDeMovimento` e
+   `useTema` não são chamados por **nenhum** arquivo fora de `src/tema/` e
+   `src/ui/`. O "lado a lado" do movimento reduzido existe em
+   `src/ui/demo-movimento.tsx`, que monta os dois provedores por conta própria
+   só para a demonstração.
+
+Ou seja: a afirmação "as 31 telas não mudam" é literalmente verdadeira — e é
+verdadeira porque **o tema e o movimento do design system não chegam a
+nenhuma delas**. É o mesmo padrão do portão 1, uma camada acima.
+**R3 continua 🟡.**
+
+## 7. R8 — licença sim, importação não
+
+`api/docs/DECISOES.md` §24 verifica a licença na fonte primária (PDF da 4ª
+edição do NEPA/UNICAMP, página 4) e, o que mais me agrada, **separa o que
+está escrito do que não está**: a permissão de reprodução com citação da
+fonte existe; "uso comercial" não aparece em lugar nenhum e o documento diz
+isso em vez de inventar. É o jeito certo de registrar uma licença.
+
+Mas a base segue onde estava: `GET /foods?q=arroz` → `{"total":73,"source":"TACO"}`.
+**A licença deixou de ser risco; a cobertura da tabela continua sendo.** Com
+73 alimentos, a maioria dos itens cai na estimativa da IA, que é justamente o
+número que `npm run eval` (R4) mediria e não mede. **R8 🟡.**
+
+## 8. R9 — M1 a M4, B1, B3, B4
+
+Verifiquei por `curl`, com a API no ar, os dois que dependiam de
+comportamento e não de leitura de código:
+
+```
+M4  POST /auth/change-password   → 200
+    GET /me/today  (token ANTIGO) → 401 {"error":"unauthorized",
+                                        "message":"Sessão expirada. Entre novamente."}
+B1  POST /auth/register {"password":"123456"}      → 400  (no portão 1: 201)
+B1  POST /auth/change-password {"newPassword":"123456"}
+                → 400 "expected string to have >=10 characters"
+```
+
+`session_epoch` está na migração 2 (`migrations.ts:428`) e a revogação
+funciona de ponta a ponta — inclusive me atrapalhou nos testes seguintes, que
+é exatamente o sinal de que está ligada. **R9 ✅** com uma exceção declarada:
+**M5 fechou pela metade** — o EXIF sai (`api/src/security/imagem.ts`), mas não
+há reencode, e o guardião diz isso em vez de arredondar.
+
+## 9. R11 — o CI continua sem nunca ter rodado
+
+```
+$ git status -sb
+## main...origin/main [ahead 33]
+```
+
+33 commits presos, zero execução do `check.yml`. Eram 5 no portão 1. **O YAML
+continua bom e continua sendo ficção.** Não é falha de agente: depende de
+acesso de escrita ao GitHub, que é do dono. Mas enquanto não rodar, a única
+coisa que separa este projeto de uma regressão é eu rodar à mão.
+
+## 10. A divergência 290/15 × 297/16 — a explicação que me deram está errada
+
+Não foi contagem defasada antes do commit do guardião. O último commit do
+guardião (`b9e59c1`) **não toca um único arquivo de teste** — é só
+`docs/SEGURANCA.md`. A diferença é `api/test/triagem.test.ts`, **8 testes, 1
+arquivo**, que veio no commit do **próprio funcional** (`878db3c`). 297 − 8 =
+**289**, não 290. Então o "290" não é um retrato de um momento anterior: é um
+número digitado à mão com 1 de erro. Imaterial para a qualidade, mas registro
+porque a explicação proposta atribuía ao agente errado.
+
+## 11. Critérios de aceite do PRD §8 — revisão do portão 2
+
+Legenda igual à do portão 1. **Negrito = mudou desde o portão 1.**
+
+| # | critério | portão 1 | portão 2 | como eu sei agora |
+|---|---|---|---|---|
+| 1 | API: testes e typecheck cobrindo autorização cruzada, fluxo e erros da IA | ✅ | ✅ | 297/297, 16 arquivos, 0 desligado |
+| 2 | App: tsc e lint limpos; abre no Expo sem crash | 🟡 | 🟡 | tsc/eslint ✅, export web ✅; aparelho ⚪ |
+| 3 | Nutri demo vê 3 pacientes com alertas; detalhe com 30 dias | 🟡 | 🟡 | API ✅; gráficos em tela ⚪ |
+| 4 | Foto → análise → editar gramas → salvar → "Hoje" atualiza | 🟡 | 🟡 | API ✅ ponta a ponta por `curl`; câmera ⚪ |
+| 5 | Sem chave roda simulado e avisa; com chave, real | 🟡 | 🟡 | simulado ✅; **com chave ⚪** |
+| 6 | Nutri edita dieta/rotina, paciente vê; lembretes reagendados | 🟡/❌ | **🟡** | **lembretes locais existem** (`src/funcionalidades/lembretes/`) e disparam; reagendar após edição do plano **não verificado** |
+| 7 | Paciente A nunca acessa B; nutri X nunca acessa pacientes de Y | **🟡 com furo** | **✅** | **o furo fechou — §1 deste portão.** 99 testes de matriz + meu ataque falhando nas 3 variantes |
+| 8 | Termo LGPD, troca de senha provisória, exclusão de conta | 🟡 | **🟡+** | troca de senha ✅ verificada por mim, **e agora derruba as sessões**; `DELETE /auth/me` segue verificado só por teste |
+| 9 | Duas etapas com TACO por item, fallback, perguntas rápidas, `npm run eval` | 🟡/❌ | **🟡/❌** | etapas e perguntas ✅; **TACO 73** ❌; **`npm run eval` ❌** |
+| 10 | Interruptores por paciente: nenhum número em tela nenhuma | ✅ na API | ✅ na API | API confirmada de novo; tela a tela e notificação ⚪ |
+| 11 | Aderência em 4 estados; "Fiz ✓" sem foto | ✅/🟡 | ✅/🟡 | sem mudança |
+| 12 | Feed permite comentar com texto ou emoji | **🟡** | **✅** | **§5** — `reagir()` + comentário com `POST`/`DELETE` reais |
+| 13 | Plano offline, data no fuso, "Testar notificação agora", reagendar ao abrir | **❌** | **🟡** | **plano offline e lembretes locais existem** (specs 01/02, commits `87abafa`/`8f44406`); disparo em aparelho real ⚪ |
+| 14 | Todos os [M] antes de qualquer [S]; README lista o que ficou de fora | 🟡 | 🟡 | F11 e o `eval` seguem abertos |
+| 15 | README roda do zero numa máquina nova | ⚪ | ⚪ | não testei em máquina limpa |
+
+**Saldo do portão 2:** 3 itens subiram (7, 12, 13), 2 melhoraram dentro da
+faixa (6, 8), nenhum caiu. O item 9 é o que não anda.
+
+## 12. Problemas em aberto depois do portão 2
+
+| # | problema | arquivo:linha | dono | prioridade |
+|---|---|---|---|---|
+| R4 | `npm run eval` não existe; a precisão da análise nunca foi medida (PRD §8 item 9) | `api/package.json` | funcional | **alta** (era média; subiu porque é o último ❌ liso) |
+| R3b | `ProvedorDeTema` e `ProvedorDeMovimento` não montados na raiz: modo escuro e movimento reduzido do design system não chegam a nenhuma das 29 telas | `app/_layout.tsx:95-110` | designer + funcional | média |
+| R3c | `MealCard`, `PhotoReview`, `Celebracao` sem nenhum consumidor, nem na galeria | `app/src/ui/` | designer | média |
+| R8b | TACO com 73 alimentos (F11). Licença resolvida (DECISOES §24); cobertura não | `api/src/scripts/import-foods.ts` | funcional | média |
+| R11 | CI nunca executou; **33** commits sem subir | `.github/workflows/check.yml` | **dono do projeto** | média |
+| R12 | `node-forge` (moderada) aberta desde a Rodada 0 com `npm audit fix` simples disponível, sem quebra | `app/package.json` | funcional | baixa |
+| R13 | M5 pela metade: EXIF removido, sem reencode da imagem | `api/src/security/imagem.ts` | guardião | baixa |
+| R14 | Reagendamento de lembrete após a nutricionista editar o plano: não verificado | `app/src/funcionalidades/lembretes/` | funcional | média |
+
+**Fechadas neste portão:** R1, R2, R5 (no mérito), R6, R7, R9, R10.
+**Dependências novas sem pedido:** nenhuma.
+**Arquivo editado fora da área do dono:** nenhuma ocorrência nova.
+
+## 13. O que continua sem ninguém ter verificado
+
+Aparelho Android real (câmera, push, permissões) · `expo export --platform
+android` · análise com `ANTHROPIC_API_KEY` real · o CI rodando · os
+interruptores tela a tela e na notificação · README em máquina limpa ·
+Supabase publicado · fps (agora há onde medir, mas ninguém mediu).
+
+## 14. Na minha opinião, é seguro publicar?
+
+**Para teste fechado, com pacientes que sabem que é teste: sim.** As duas
+falhas de autorização que me fizeram segurar o portão 1 estão fechadas na
+causa e eu não consegui reabrir nenhuma.
+
+**Para a loja, com paciente real pagando: ainda não.** Não por segurança — por
+duas coisas que precisam sair antes:
+
+1. **`npm run eval` (R4).** Publicar um app que estima caloria de comida de
+   gente real sem **nenhuma** medida de precisão é o risco que eu não assino.
+   Não é segurança, é o produto.
+2. **TACO com 73 alimentos (R8b).** Com essa cobertura, quase todo item vira
+   estimativa da IA — e volta no item 1.
+
+E três coisas que precisam acontecer, não necessariamente sair:
+
+3. **O CI rodar pelo menos uma vez** (R11) antes de alguém publicar o que
+   nunca passou por verificação automática. Depende do dono.
+4. **Nenhum usuário da semente em produção.** `demo1234` e
+   `JWT_SECRET=troque-este-valor-em-producao` estão em `api/.env`. A API se
+   recusa a subir em produção com segredo curto — isso está certo e eu li o
+   código — mas `npm run seed` não tem trava equivalente.
+5. **`npm audit fix` simples** (R12), para o quadro de vulnerabilidades parar
+   de ter ruído e voltar a chamar atenção quando importar.
+
+**Nota de prontidão: Teste fechado.** A segurança saiu de "não ponha paciente
+aqui" para "pode pôr paciente de teste"; o que falta para a loja é prova de
+que os números que o app mostra estão certos.
+
+---
+
 # PORTÃO 1 — Rodada 1 (28/12/2026)
 
 ## Veredito: **APROVADA COM RESSALVAS**

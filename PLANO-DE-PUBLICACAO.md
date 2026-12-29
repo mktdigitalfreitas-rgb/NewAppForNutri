@@ -58,6 +58,16 @@ pacote web antigo contra a API nova. Não é para eu afirmar daqui.
 **Passo 1 — banco.** Eu aplico as migrações 2 e 3 pelo Supabase. Um minuto.
 Nada visível muda para você.
 
+**Passo 1b — alimentos (eu tinha esquecido).** O fiscal mostrou que a TACO de
+597 alimentos **não chega à produção** pelos passos acima: ela é importada por
+`npm run import:foods`, não por migração, e nada importa sozinho na subida.
+Publicar a função sem isto deixa o banco com os alimentos antigos. Rodo
+`import:foods` contra a produção, contando antes e depois.
+
+**Passo 1c — migração 4.** Criada depois que escrevi este plano, é o registro
+de auditoria LGPD. Precisa estar aplicada **antes** da função, senão a
+auditoria nasce sem rastro.
+
 **Passo 2 — API.** Eu empacoto e publico a função. Passa antes pelo Vulnify,
 como você pediu, e eu confiro o `/health` depois. Dois minutos. Reversível
 republicando a versão anterior.
