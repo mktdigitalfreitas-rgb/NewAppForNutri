@@ -29,3 +29,9 @@ nutriapp-web.zip
 android-sdk/
 maven-espelho/
 *.apk
+
+# Pacotes gerados para publicar (site e APK). São saída de build: nascem de
+# novo a cada publicação e não têm por que viajar no histórico.
+*.zip
+*.apk
+api-bundle.mjs
