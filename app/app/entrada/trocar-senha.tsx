@@ -3,6 +3,11 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
+import {
+  problemaNaSenha,
+  trocarSenha,
+  TAMANHO_MINIMO_DE_SENHA,
+} from '@/funcionalidades/conta/senha';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
@@ -22,7 +27,7 @@ import { espaco, useCores } from '@/tema';
 export default function TrocarSenha() {
   const cores = useCores();
   const router = useRouter();
-  const { token, usuario, recarregarUsuario, sair } = useSessao();
+  const { token, usuario, trocarToken, sair } = useSessao();
 
   const [atual, setAtual] = useState('');
   const [nova, setNova] = useState('');
@@ -32,18 +37,41 @@ export default function TrocarSenha() {
 
   async function trocar() {
     setErro(null);
-    if (nova !== repetida) {
+    const problema = problemaNaSenha({ nova, repetida });
+    if (problema === 'curta') {
+      setErro(t('comum.senhaCurta'));
+      return;
+    }
+    if (problema === 'naoConferem') {
       setErro(t('trocarSenha.naoConferem'));
       return;
     }
     setEnviando(true);
     try {
-      await chamarApi('/auth/change-password', {
-        metodo: 'POST',
-        token,
-        corpo: { currentPassword: atual, newPassword: nova },
-      });
-      await recarregarUsuario();
+      // O token devolvido pela troca É A SESSÃO daqui para a frente: trocar a
+      // senha derruba todas as sessões abertas, inclusive esta. Ignorá-lo
+      // mandava todo paciente para "Sessão expirada" no primeiro acesso
+      // (achado B1).
+      const seguiu = await trocarSenha(
+        { atual, nova, repetida },
+        {
+          chamar: (corpo) =>
+            chamarApi<{ token?: string }>('/auth/change-password', {
+              metodo: 'POST',
+              token,
+              corpo,
+            }),
+          aplicarTokenNovo: trocarToken,
+        },
+      );
+      if (!seguiu) {
+        // Servidor antigo, que não devolve token: a senha foi trocada e a
+        // sessão caiu junto. Dizer isso e levar para a entrada é melhor do
+        // que deixar a pessoa numa tela que não responde mais.
+        await sair();
+        router.replace('/entrada/entrar');
+        return;
+      }
       router.replace(usuario?.role === 'nutritionist' ? '/(nutricionista)' : '/(paciente)');
     } catch (e) {
       setErro(mensagemDoErro(e));
@@ -52,7 +80,10 @@ export default function TrocarSenha() {
     }
   }
 
-  const completo = atual.length > 0 && nova.length >= 6 && repetida.length >= 6;
+  const completo =
+    atual.length > 0 &&
+    nova.length >= TAMANHO_MINIMO_DE_SENHA &&
+    repetida.length >= TAMANHO_MINIMO_DE_SENHA;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>

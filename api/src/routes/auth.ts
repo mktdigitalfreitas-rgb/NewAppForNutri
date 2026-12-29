@@ -40,6 +40,11 @@ const emailSchema = z
   .max(160)
   .email('Informe um e-mail válido.');
 
+/** A mesma frase de `problemaNaSenha`, para o zod não responder em inglês. */
+const MENSAGEM_DE_TAMANHO =
+  `A senha precisa de pelo menos ${TAMANHO_MINIMO_DE_SENHA} caracteres. ` +
+  'Três palavras que só você junta já servem.';
+
 /**
  * Política mínima de senha. O mínimo era 6 e `123456` era aceito (achado
  * B1); as regras agora moram em `src/security/senhas.ts`, num lugar só, para
@@ -47,8 +52,11 @@ const emailSchema = z
  */
 const passwordSchema = z
   .string()
-  .min(TAMANHO_MINIMO_DE_SENHA)
-  .max(200)
+  // As mensagens vêm escritas: sem elas o zod respondia em inglês cru — a
+  // paciente lia "Too small: expected string to have >=10 characters" na tela
+  // do primeiro acesso (achado A5).
+  .min(TAMANHO_MINIMO_DE_SENHA, MENSAGEM_DE_TAMANHO)
+  .max(200, 'A senha é longa demais. Use até 200 caracteres.')
   .superRefine((valor, ctx) => {
     const problema = problemaNaSenha(valor);
     if (problema) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problema });

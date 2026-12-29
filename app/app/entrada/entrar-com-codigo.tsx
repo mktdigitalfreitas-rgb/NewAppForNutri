@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
+import { TAMANHO_MINIMO_DE_SENHA } from '@/funcionalidades/conta/senha';
 import type { RespostaDeEntrada } from '@/api/tipos';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { useSessao } from '@/estado/sessao';
@@ -58,7 +59,7 @@ export default function EntrarComCodigo() {
   const completo =
     nome.trim().length > 1 &&
     email.trim().length > 4 &&
-    senha.length >= 6 &&
+    senha.length >= TAMANHO_MINIMO_DE_SENHA &&
     codigo.trim().length >= 4 &&
     // Seis dígitos, igual ao servidor (R17). Validar menos aqui só geraria
     // uma ida à rede para receber 400.

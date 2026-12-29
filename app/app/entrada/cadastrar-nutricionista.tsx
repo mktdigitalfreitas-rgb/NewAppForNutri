@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
+import { TAMANHO_MINIMO_DE_SENHA } from '@/funcionalidades/conta/senha';
 import type { RespostaDeEntrada } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Linha, Tela, Txt } from '@/componentes/base';
 import { useSessao } from '@/estado/sessao';
@@ -86,7 +87,8 @@ export default function CadastrarNutricionista() {
     );
   }
 
-  const completo = nome.trim().length > 1 && email.trim().length > 4 && senha.length >= 6;
+  const completo =
+    nome.trim().length > 1 && email.trim().length > 4 && senha.length >= TAMANHO_MINIMO_DE_SENHA;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>

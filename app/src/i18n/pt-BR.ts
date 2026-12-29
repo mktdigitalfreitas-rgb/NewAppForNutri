@@ -112,7 +112,10 @@ export const ptBR = {
     senha: 'Senha',
     dicaEmailGenerico: 'voce@exemplo.com',
     dicaNomeCompleto: 'Nome e sobrenome',
-    dicaSenhaMinima: 'pelo menos 6 caracteres',
+    // 10, e não 6: a API exige 10 (`api/src/security/senhas.ts`). Com 6 aqui, o
+    // botão habilitava e a pessoa levava um 400 em inglês (achado A5).
+    dicaSenhaMinima: 'pelo menos 10 caracteres',
+    senhaCurta: 'A senha precisa de pelo menos 10 caracteres. Três palavras que só você junta já servem.',
     ajudaSenhaUnica: 'Escolha uma senha que você não use em outro lugar.',
     seuNome: 'Seu nome',
     ola: 'Olá',
@@ -487,6 +490,8 @@ export const ptBR = {
     dicaNomeDaRefeicao: 'Almoço',
     refeicaoSemNome: 'Refeição',
     deixePeloMenosUm: 'Deixe pelo menos um alimento com quantidade.',
+    informeGramas: 'Informe a quantidade em gramas.',
+    informeGramasDe: 'Informe a quantidade em gramas de: {nomes}.',
     qualRefeicao: 'É qual refeição do plano?',
     nestaRefeicao: 'Nesta refeição',
     confirmar: 'Confirmar e salvar',
