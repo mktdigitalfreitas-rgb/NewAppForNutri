@@ -782,3 +782,18 @@ peso ou cobrança reprova) e a correção do conversor da TACO.
   entraram nesta rodada.
 - **Dockerfile não construído** e **eas.json não validado**: sem daemon do
   Docker e sem conta Expo nesta sessão. Ambos dizem isso no próprio arquivo.
+
+## 11. Testador: o sexto agente (29/12/2026)
+
+O dono pediu um agente dedicado a **abrir o app e clicar em tudo**, nos dois
+papéis, e relatar o que não funciona — sem consertar nada.
+
+Existe porque o projeto tinha 340 testes verdes enquanto **seis telas estavam
+inalcançáveis** e o Perfil **fechava o app no aparelho do dono**. Os testes
+cobrem a API; ninguém abria o app. O defeito não era falta de teste: era falta
+de alguém usando o produto.
+
+Definição em `.claude/agents/testador-de-tudo.md`. Ele é dono de
+`docs/agentes/RELATORIO_DE_TESTE.md` e de nada mais. O encaminhamento dos
+consertos passa pelo orquestrador: o testador aponta o dono provável de cada
+falha, mas quem distribui é o orquestrador.
