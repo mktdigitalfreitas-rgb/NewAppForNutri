@@ -11,6 +11,7 @@ import { useAparenciaGuardada } from '@/funcionalidades/aparencia';
 import { ProvedorDeLembretes } from '@/funcionalidades/lembretes/contexto';
 import { t } from '@/i18n';
 import { RedeDeProtecao } from '@/componentes/rede-de-protecao';
+import { instalarCapturaDeFalhas } from '@/estado/registro-de-falha';
 import { ProvedorDeAparencia, useCores, useNomeDoTema } from '@/tema';
 
 /**
@@ -108,6 +109,11 @@ function Aplicativo() {
     </GestureHandlerRootView>
   );
 }
+
+// Antes de qualquer tela existir: erro em função assíncrona ou em resposta a
+// um toque não passa por barreira de React, e na versão de release derruba o
+// app sem deixar rastro. Aqui ele fica gravado para a abertura seguinte.
+instalarCapturaDeFalhas();
 
 export default function Raiz() {
   const [fontesProntas, setFontesProntas] = useState(false);
