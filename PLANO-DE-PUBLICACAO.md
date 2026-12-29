@@ -82,6 +82,18 @@ uma versão que fica parada até alguém publicar.
 Os passos 3 e 4 dependem de você porque eu não instalo nada no seu celular
 nem entro na sua conta do Netlify.
 
+## Autorização dada
+
+Em 29/12 o dono autorizou publicar **assim que o fiscal aprovar o portão
+final**, sem perguntar de novo. A autorização cobre o que eu faço sozinho:
+migração 4, importação dos alimentos, e a função de borda — nesta ordem, com
+o Vulnify antes e a conferência do `/health` depois.
+
+Não cobre, porque não depende de mim: instalar o APK no celular dele e
+arrastar o pacote no Netlify. Esses eu entrego prontos e ele conclui.
+
+Se o fiscal **reprovar**, nada é publicado e eu volto a ele com o motivo.
+
 ## O risco maior não é nenhum desses
 
 **Todo este trabalho existe em um único container, que é descartável.** São
