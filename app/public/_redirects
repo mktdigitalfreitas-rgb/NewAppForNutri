@@ -1,0 +1,9 @@
+# O app é uma página só com rotas internas (Expo Router). Sem esta linha, abrir
+# /diario direto ou recarregar a página devolve 404: a Netlify procura um
+# arquivo chamado "diario" e não existe. O 200 no fim é o que importa — manda
+# servir o index.html SEM redirecionar o endereço, então a rota continua na
+# barra e o app a reconhece.
+#
+# A Netlify ignora o vercel.json. Este arquivo é o equivalente dela, e precisa
+# estar na raiz do que for publicado.
+/*    /index.html   200
