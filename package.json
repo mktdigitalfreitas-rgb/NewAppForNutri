@@ -4,11 +4,15 @@
   "version": "1.0.0",
   "description": "App do nutricionista: API em api/ e aplicativo Expo em app/",
   "scripts": {
+    "instalar": "npm --prefix api ci && npm --prefix app ci",
+    "preparar": "npm --prefix api run import:foods && npm --prefix api run seed",
     "check": "node scripts/check.mjs",
     "check:api": "cd api && npm test -- --run && npm run typecheck",
     "check:app": "cd app && npx tsc --noEmit && npx eslint .",
     "seed": "cd api && npm run seed",
+    "importar:alimentos": "cd api && npm run import:foods",
     "eval": "cd api && npm run eval",
+    "docs:api": "node scripts/gerar-api-md.mjs",
     "dev:api": "cd api && npm run dev",
     "dev:app": "cd app && npx expo start"
   }
