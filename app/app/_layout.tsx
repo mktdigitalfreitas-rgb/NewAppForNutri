@@ -10,6 +10,7 @@ import { ProvedorDeSessao, useSessao } from '@/estado/sessao';
 import { useAparenciaGuardada } from '@/funcionalidades/aparencia';
 import { ProvedorDeLembretes } from '@/funcionalidades/lembretes/contexto';
 import { t } from '@/i18n';
+import { RedeDeProtecao } from '@/componentes/rede-de-protecao';
 import { ProvedorDeAparencia, useCores, useNomeDoTema } from '@/tema';
 
 /**
@@ -125,14 +126,18 @@ export default function Raiz() {
   // fechado e aberto de novo.
   if (!fontesProntas || !carregada) return null;
 
+  // A rede fica POR FORA dos provedores de propósito: se o erro nascer no
+  // tema, uma tela de erro montada por dentro dele cairia junto.
   return (
-    <ProvedorDeAparencia
-      tema={aparencia.tema}
-      movimento={aparencia.movimento}
-      aoMudarTema={guardarTema}
-      aoMudarMovimento={guardarMovimento}
-    >
-      <Aplicativo />
-    </ProvedorDeAparencia>
+    <RedeDeProtecao>
+      <ProvedorDeAparencia
+        tema={aparencia.tema}
+        movimento={aparencia.movimento}
+        aoMudarTema={guardarTema}
+        aoMudarMovimento={guardarMovimento}
+      >
+        <Aplicativo />
+      </ProvedorDeAparencia>
+    </RedeDeProtecao>
   );
 }
