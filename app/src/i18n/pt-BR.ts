@@ -508,6 +508,28 @@ export const ptBR = {
       'Você é o controlador dos dados dos seus pacientes. As anotações privadas da ficha nunca saem da sua área — o paciente não as vê em nenhuma tela.',
   },
 
+  /**
+   * As automações do consultório. O NOME e a EXPLICAÇÃO de cada automação
+   * não estão aqui: vêm da API, porque é o servidor que decide o que existe
+   * e é ele que precisa saber o que escreveu quando alguém perguntar. Aqui
+   * fica só a moldura.
+   */
+  automacoes: {
+    titulo: 'Automações',
+    explicacao:
+      'O que o app faz sozinho pelos seus pacientes. Tudo pode ser desligado, e tudo que foi feito fica registrado abaixo.',
+    rodarAgora: 'Rodar agora',
+    rodando: 'Rodando…',
+    nadaAFazer: 'Nada a fazer agora — tudo que era para hoje já foi feito.',
+    feito: {
+      um: '{n} mensagem enviada.',
+      outros: '{n} mensagens enviadas.',
+    },
+    registro: 'O que já foi feito',
+    registroVazio: 'Nada ainda. Quando uma automação agir, ela aparece aqui.',
+    erroAoTrocar: 'Não consegui mudar este ajuste. Tente de novo.',
+  },
+
   ferramentas: {
     titulo: 'Ferramentas',
     codigoDoProfissional: 'Código do Profissional',

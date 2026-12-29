@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import { Aviso, Botao, Campo, Cartao, Linha, Tela, Txt } from '@/componentes/base';
+import { CartaoDeAutomacoes } from '@/funcionalidades/automacoes/cartao-automacoes';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { t } from '@/i18n';
@@ -186,6 +187,8 @@ export default function Ferramentas() {
             />
           )}
         </Cartao>
+
+        <CartaoDeAutomacoes />
 
         <Cartao style={{ gap: espaco.md }}>
           <Txt tipo="secao">{t('ferramentas.respostasProntas')}</Txt>
