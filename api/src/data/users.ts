@@ -95,11 +95,22 @@ export async function hasConsent(db: Db, userId: number, version: string): Promi
   return row !== undefined;
 }
 
+/**
+ * Os aceites de termo de um usuário, prontos para ir ao app.
+ *
+ * O apelido `AS "acceptedAt"` não é estilo: é a fronteira. Todo o resto da API
+ * entrega camelCase ao app (ver `publicUser`), e esta função era a única que
+ * deixava escapar o nome cru da coluna. O app lia `acceptedAt`, recebia
+ * `undefined`, e a tela de Perfil do nutricionista fechava o aplicativo
+ * inteiro ao formatar essa data — só para quem já tinha aceitado o termo,
+ * que é por isso que não aparecia em conta de teste nenhuma.
+ */
 export async function listConsents(
   db: Db,
   userId: number,
-): Promise<Array<{ version: string; accepted_at: string }>> {
-  return db.all('SELECT version, accepted_at FROM consents WHERE user_id = @userId ORDER BY id', {
-    userId,
-  });
+): Promise<Array<{ version: string; acceptedAt: string }>> {
+  return db.all(
+    'SELECT version, accepted_at AS "acceptedAt" FROM consents WHERE user_id = @userId ORDER BY id',
+    { userId },
+  );
 }

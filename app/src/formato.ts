@@ -32,7 +32,21 @@ const DIAS_CURTOS = (): string[] => [
   t('datas.diaCurto4'), t('datas.diaCurto5'), t('datas.diaCurto6'),
 ];
 
-function partes(data: string): { ano: number; mes: number; dia: number } {
+/**
+ * Quebra "2026-12-29" em números.
+ *
+ * Aceita valor ausente de propósito. Um formatador de data não pode ter o
+ * poder de derrubar uma tela: quando a API deixou de mandar um campo de data,
+ * `data.split` estourou aqui e o app FECHOU no aparelho — e a tela que
+ * quebrou não tinha defeito nenhum. Dado faltando vira texto vazio lá na
+ * ponta; tela em branco se explica, app que some não.
+ */
+function partes(data: string | null | undefined): {
+  ano: number;
+  mes: number;
+  dia: number;
+} | null {
+  if (typeof data !== 'string' || data.length === 0) return null;
   const [ano = '0', mes = '1', dia = '1'] = data.split('-');
   return { ano: Number(ano), mes: Number(mes), dia: Number(dia) };
 }
@@ -46,7 +60,9 @@ export function hoje(): string {
 }
 
 export function somarDias(data: string, dias: number): string {
-  const { ano, mes, dia } = partes(data);
+  const p = partes(data);
+  if (!p) return hoje();
+  const { ano, mes, dia } = p;
   // Construído com números, não com texto: aqui o Date é local, e somar dias
   // atravessa fim de mês e ano bissexto sem conta manual.
   const d = new Date(ano, mes - 1, dia + dias);
@@ -56,13 +72,16 @@ export function somarDias(data: string, dias: number): string {
 }
 
 export function diaDaSemana(data: string): number {
-  const { ano, mes, dia } = partes(data);
-  return new Date(ano, mes - 1, dia).getDay();
+  const p = partes(data);
+  if (!p) return new Date().getDay();
+  return new Date(p.ano, p.mes - 1, p.dia).getDay();
 }
 
 /** "9 de dezembro" — e "9 de dezembro de 2025" quando o ano não é o atual. */
 export function dataLonga(data: string): string {
-  const { ano, mes, dia } = partes(data);
+  const p = partes(data);
+  if (!p) return '';
+  const { ano, mes, dia } = p;
   const anoAtual = new Date().getFullYear();
   const base = `${dia} de ${MESES()[mes - 1] ?? ''}`;
   return ano === anoAtual ? base : `${base} de ${ano}`;
@@ -70,8 +89,9 @@ export function dataLonga(data: string): string {
 
 /** "qua, 9 dez" */
 export function dataCurta(data: string): string {
-  const { mes, dia } = partes(data);
-  return `${DIAS_CURTOS()[diaDaSemana(data)] ?? ''}, ${dia} ${MESES_CURTOS()[mes - 1] ?? ''}`;
+  const p = partes(data);
+  if (!p) return '';
+  return `${DIAS_CURTOS()[diaDaSemana(data)] ?? ''}, ${p.dia} ${MESES_CURTOS()[p.mes - 1] ?? ''}`;
 }
 
 /** O nome do dia da semana pelo número (0 = domingo), sem precisar de data. */
