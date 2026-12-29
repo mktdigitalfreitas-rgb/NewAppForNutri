@@ -1,0 +1,176 @@
+# Roteiro de teste no celular
+
+Para você, dono do projeto, conferir com as mãos o que os testes automáticos
+não alcançam: câmera, notificação, modo escuro, offline. Cada roteiro diz
+**o que fazer**, **o que tem de acontecer** e **o que anotar se não
+acontecer**.
+
+Leva cerca de 40 minutos no total. Dá para fazer em pedaços: cada roteiro é
+independente, menos o 0, que prepara tudo.
+
+---
+
+## 0. Preparar (uma vez, 10 minutos)
+
+Na máquina onde está o código:
+
+```bash
+npm run check        # a régua: tem de terminar VERDE
+npm run seed         # cria a nutricionista e os 3 pacientes de demonstração
+npm run dev:api      # deixa rodando, numa aba
+npm run dev:app      # noutra aba; aparece um QR Code
+```
+
+No celular, instale o **Expo Go** e aponte a câmera para o QR Code. Se o
+celular e o computador não estiverem na mesma rede, não funciona — use o
+`NutriApp.apk` em vez disso.
+
+**Contas de demonstração** (a senha é a mesma em todas, `demo1234`):
+
+| papel | e-mail |
+| --- | --- |
+| nutricionista | `nutricionista@exemplo.com` |
+| paciente com tudo ligado | `mariana@exemplo.com` |
+| paciente sem calorias na tela | `rafael@exemplo.com` |
+| paciente recém-criada | `beatriz@exemplo.com` |
+
+> Essas senhas são públicas: estão escritas no código da semente. Nunca rode
+> `npm run seed` contra o banco de produção — o script se recusa, mas não
+> conte com isso.
+
+---
+
+## 1. Foto de uma refeição (o caminho mais importante)
+
+1. Entre como **Mariana**.
+2. Toque em **Registrar por foto** e fotografe um prato de comida de verdade.
+3. Espere a análise.
+
+**Tem de acontecer:**
+
+- Se o servidor estiver **sem `ANTHROPIC_API_KEY`**, aparece um aviso amarelo
+  dizendo que a análise é um exemplo. Isso é o esperado, não é defeito — mas
+  os itens que aparecem são sempre os mesmos (arroz, feijão, frango).
+- Cada item mostra uma etiqueta: **TACO** (veio da tabela oficial) ou
+  **estimativa** (a IA chutou). No rodapé da lista aparece a frase da fonte:
+  "Valores nutricionais: TACO — ... NEPA/UNICAMP, 2011".
+- Dá para **corrigir os gramas** de cada item, e o total muda junto.
+- Dá para remover um item.
+- Ao salvar, a refeição aparece em **Hoje** e no **Diário**, com a foto.
+
+**Anote se:** o total não mudar ao corrigir os gramas; aparecer caloria sem
+dizer de onde veio; a foto sumir depois de salvar.
+
+**Para testar com a IA de verdade** é preciso pôr `ANTHROPIC_API_KEY` no
+`api/.env` e reiniciar a API. Com a chave, a precisão dos números pode ser
+medida: veja o roteiro 8.
+
+## 2. Modo escuro e movimento reduzido
+
+1. Como qualquer paciente, abra **Perfil** e role até **Aparência**.
+2. Toque em **Escuro**.
+
+**Tem de acontecer:** o app inteiro escurece na hora, inclusive a barra de
+status. Feche o app **completamente** e abra de novo: continua escuro.
+
+3. Volte para **Sistema** e troque o tema nas configurações do Android.
+   O app tem de acompanhar sem reiniciar.
+4. Em **Movimento**, escolha **Reduzido**. As animações passam a acontecer sem
+   deslocamento (aparecem, não deslizam).
+
+**Anote se:** alguma tela ficar com texto escuro sobre fundo escuro; a escolha
+se perder ao reabrir.
+
+## 3. Interruptores por paciente (o mais sensível do app)
+
+1. Entre como **nutricionista** e abra a ficha do **Rafael**.
+2. Confirme que **mostrar calorias** está desligado para ele.
+3. Saia e entre como **Rafael**.
+
+**Tem de acontecer:** nenhum número de caloria em tela nenhuma — nem em Hoje,
+nem no plano, nem no diário, nem no resultado de uma foto. A conta não é
+escondida na tela: o servidor não manda o campo.
+
+**Anote qualquer tela em que aparecer um kcal.** Isso é o defeito mais grave
+que este roteiro procura: o interruptor existe para quem tem histórico de
+transtorno alimentar.
+
+## 4. Lembretes (precisa de celular, não funciona no navegador)
+
+1. Como **Mariana**, abra **Perfil → Lembretes** e ligue os lembretes de
+   refeição. Aceite a permissão quando o Android pedir.
+2. Toque em **Testar notificação agora**: tem de chegar uma notificação em
+   segundos.
+3. Olhe o texto na tela de bloqueio: **não pode ter caloria, peso nem
+   cobrança**. Só algo como "Hora do almoço".
+4. Agora, no computador, entre como nutricionista, abra o plano da Mariana e
+   **mude o horário do almoço** (de 12:30 para 13:15, por exemplo). Salve.
+5. No celular, feche o app e abra de novo (ou mande para segundo plano e
+   volte).
+6. Volte em **Perfil → Lembretes** e confira a lista de horários agendados.
+
+**Tem de acontecer:** o horário novo aparece agendado, e o antigo sumiu. A
+metade do servidor disso tem teste automático (`api/test/lembretes.test.ts`);
+a metade do aparelho é este passo.
+
+**Anote se:** o lembrete tocar no horário velho no dia seguinte.
+
+## 5. Offline
+
+1. Como **Mariana**, abra o **Plano** com internet.
+2. Ligue o modo avião.
+3. Feche e abra o app.
+
+**Tem de acontecer:** o plano aparece, com um aviso de que está mostrando a
+última versão baixada e de quando ela é. Registrar uma refeição offline tem de
+avisar que vai enviar depois, e enviar sozinho quando a internet voltar.
+
+**Anote se:** a tela ficar em branco ou girando para sempre.
+
+## 6. Feed e comentários
+
+1. Como **nutricionista**, abra o **Feed**.
+2. Comente numa refeição da Mariana, por texto e por emoji.
+3. Entre como **Mariana** e abra o **Diário**.
+
+**Tem de acontecer:** o comentário aparece identificado como "da sua
+nutricionista".
+
+## 7. Galeria de componentes (só em desenvolvimento)
+
+Com o app rodando pelo Expo Go, abra o endereço `/dev/gallery`.
+
+**Tem de acontecer:** a galeria abre com 8 seções. A 8 mostra os componentes
+novos; a demonstração de movimento mostra lado a lado o normal e o reduzido.
+No **app publicado** essa rota não existe: é redirecionada para a inicial.
+
+## 8. A medição da análise de foto (no computador, não no celular)
+
+```bash
+npm run eval
+```
+
+**Tem de acontecer:** sai um quadro com 6 refeições, o erro médio de kcal e o
+acerto de alimento, e termina em "Dentro dos limites".
+
+Enquanto não houver fotos de referência, isso mede só a segunda metade da
+análise (o casamento com a tabela TACO e a aritmética) e o erro de gramas
+aparece como **não medido** — de propósito.
+
+**Para medir de verdade**, que é o que falta para a loja: pese os alimentos de
+uma refeição numa balança de cozinha, fotografe, salve a foto em
+`api/eval/photos/` e preencha o caso em `api/eval/casos.json`. O passo a passo
+está em `api/eval/README.md`. Bastam 5 ou 6 refeições para o número começar a
+valer.
+
+---
+
+## O que este roteiro NÃO cobre
+
+- **Push remoto** (notificação enviada pelo servidor): depende de uma conta
+  Expo, que o projeto ainda não tem. Os lembretes do roteiro 4 são locais,
+  agendados no próprio aparelho, e funcionam sem isso.
+- **iPhone**: nunca foi testado em um.
+- **Build de loja**: o APK atual é gerado à mão; a configuração de tela de
+  abertura (splash) entrou depois do APK que está instalado e só aparece no
+  próximo.
