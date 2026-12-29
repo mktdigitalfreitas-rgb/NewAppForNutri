@@ -455,6 +455,7 @@ export const ptBR = {
     qualRefeicao: 'É qual refeição do plano?',
     confirmar: 'Confirmar e salvar',
     tirarOutra: 'Tirar outra foto',
+    fechar: 'Pronto',
   },
 
   /**
