@@ -7,17 +7,23 @@ import {
   Badge,
   Button,
   Card,
+  Celebracao,
   Chip,
+  DemoDeMovimento,
   EmptyState,
   GlassCard,
   LogoMarca,
   MacroBars,
+  MealCard,
+  PhotoReview,
   ProgressRing,
   Screen,
   Skeleton,
   SkeletonCartao,
   Toast,
   type Figura,
+  type ItemAnalisado,
+  type ItemDeRefeicao,
   type Macro,
   type TomDeToast,
   type VarianteDeBotao,
@@ -32,6 +38,8 @@ import {
   toque,
   useCores,
   useMovimento,
+  usePreferenciaDeMovimento,
+  usePreferenciaDeTema,
   type Cores,
   type NomeDeFonte,
 } from '@/tema';
@@ -560,6 +568,121 @@ function EstadosDeTela() {
   );
 }
 
+
+const ITENS_DE_REFEICAO: ItemDeRefeicao[] = [
+  { nome: 'Arroz, tipo 1, cozido', medida: '150 g', kcal: 192, origem: 'taco' },
+  { nome: 'Feijão, carioca, cozido', medida: '1 concha', kcal: 76, origem: 'taco' },
+  { nome: 'Frango grelhado', medida: '120 g', kcal: 191, origem: 'taco' },
+  { nome: 'Farofa da vó', medida: '2 colheres', kcal: 130, origem: 'ia' },
+];
+
+const ITENS_ANALISADOS: ItemAnalisado[] = [
+  { id: '1', nome: 'Arroz branco', medida: '150 g', kcal: 192, origem: 'taco', confianca: 'alta' },
+  { id: '2', nome: 'Feijão carioca', medida: '100 g', kcal: 76, origem: 'taco', confianca: 'media' },
+  { id: '3', nome: 'Molho sobre a carne', medida: '30 g', kcal: 60, origem: 'ia', confianca: 'baixa' },
+];
+
+/**
+ * Seletor de tema e de movimento.
+ *
+ * Funciona porque a raiz do app monta `<ProvedorDeAparencia/>`. A escolha vale
+ * para o app inteiro e fica guardada no aparelho — é a mesma preferência que
+ * a tela de Perfil ajusta, e esta galeria é o lugar de conferir o efeito em
+ * todos os componentes de uma vez.
+ */
+function SeletorDeAparencia() {
+  const tema = usePreferenciaDeTema();
+  const movimento = usePreferenciaDeMovimento();
+
+  return (
+    <View style={{ gap: espaco.sm }}>
+      <Rotulo texto="tema" />
+      <Fila>
+        {(['sistema', 'claro', 'escuro'] as const).map((opcao) => (
+          <Chip
+            key={opcao}
+            texto={opcao}
+            selecionado={tema.preferencia === opcao}
+            onPress={() => tema.definirPreferencia(opcao)}
+          />
+        ))}
+      </Fila>
+      <Rotulo texto="movimento" />
+      <Fila>
+        {(['sistema', 'normal', 'reduzido'] as const).map((opcao) => (
+          <Chip
+            key={opcao}
+            texto={opcao}
+            selecionado={movimento.preferencia === opcao}
+            onPress={() => movimento.definirPreferencia(opcao)}
+          />
+        ))}
+      </Fila>
+    </View>
+  );
+}
+
+/** Os quatro componentes entregues na Rodada 2 pelo designer. */
+function ComponentesDaRodada2() {
+  const [celebrando, setCelebrando] = useState(false);
+
+  return (
+    <View style={{ gap: espaco.xl }}>
+      <Bloco nome="MealCard">
+        <MealCard
+          titulo="Almoço"
+          horario="12:40"
+          itens={ITENS_DE_REFEICAO}
+          kcal={589}
+          observacao="Comi fora, o arroz parecia mais que o normal."
+          onPress={() => undefined}
+        />
+        <MealCard titulo="Café da manhã" horario="07:10" itens={[]} />
+        <MealCard titulo="" itens={[]} carregando />
+      </Bloco>
+
+      <Bloco nome="PhotoReview">
+        <PhotoReview
+          itens={ITENS_ANALISADOS}
+          kcalTotal={328}
+          onEditarItem={() => undefined}
+          onRemoverItem={() => undefined}
+          onAdicionarItem={() => undefined}
+          onSalvar={() => undefined}
+          onDescartar={() => undefined}
+        />
+        <Rotulo texto="estado: analisando" />
+        <PhotoReview itens={[]} estado="analisando" />
+        <Rotulo texto="estado: erro" />
+        <PhotoReview
+          itens={[]}
+          estado="erro"
+          mensagemDeErro="Não conseguimos analisar a foto agora. Ela está guardada."
+          onTentarDeNovo={() => undefined}
+          onDescartar={() => undefined}
+        />
+      </Bloco>
+
+      <Bloco nome="Celebracao">
+        <Button
+          titulo="Mostrar a celebração"
+          variante="secundario"
+          onPress={() => setCelebrando(true)}
+        />
+        <Celebracao
+          visivel={celebrando}
+          resumo="1.840 kcal · 6 refeições"
+          onFechar={() => setCelebrando(false)}
+        />
+      </Bloco>
+
+      <Bloco nome="DemoDeMovimento">
+        <DemoDeMovimento />
+      </Bloco>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 export default function Galeria() {
@@ -579,19 +702,7 @@ export default function Galeria() {
           {'  ·  '}
           Movimento: <Txt tipo="corpoForte">{movimento.reduzido ? 'reduzido' : 'normal'}</Txt>
         </Txt>
-        <View
-          style={{
-            backgroundColor: cores.avisoFraco,
-            borderRadius: raio.md,
-            padding: espaco.md,
-          }}
-        >
-          <Txt tipo="legenda" cor="aviso">
-            Os seletores de tema e de movimento ainda não existem: `useCores()` e `useMovimento()`
-            leem o sistema direto. Troque no próprio aparelho para comparar claro e escuro. Os
-            provedores estão pedidos ao designer no BOARD §5.
-          </Txt>
-        </View>
+        <SeletorDeAparencia />
       </View>
 
       <View key={geracao} style={{ gap: espaco.xl }}>
@@ -627,6 +738,10 @@ export default function Galeria() {
 
         <Secao numero={7} titulo="Estados de tela (320×480)">
           <EstadosDeTela />
+        </Secao>
+
+        <Secao numero={8} titulo="Componentes da Rodada 2">
+          <ComponentesDaRodada2 />
         </Secao>
       </View>
 
