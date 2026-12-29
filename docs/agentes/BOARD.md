@@ -709,3 +709,76 @@ por push continua bloqueado pela conta Expo (§2), e o resto não depende dela.
   porque é a sua área: se vale validar o formato `ExponentPushToken[...]` e se
   um paciente pode encher a tabela registrando mil tokens. Nenhuma das duas
   coisas tem consequência hoje, porque ainda não existe envio. | baixa
+
+
+---
+
+## 10. Fechamento da Rodada 4 — engenheiro funcional
+
+`node scripts/check.mjs` **VERDE**, 15 etapas, os 2 avisos conhecidos
+(`expo-doctor` sem rede para `api.expo.dev`; `npm audit` nas transitivas de
+`react-native-svg`, que só somem com `--force`). API: **339 testes, 339
+passando**. Quadro colado da saída real no relatório ao orquestrador.
+
+| # | tarefa | estado | prova |
+|---|---|---|---|
+| 1 | **R16 — grupo lixo da TACO** | feito | `590/590` nos 15 grupos oficiais, **contado**; `scripts/verifica-base-de-alimentos.mjs` no `check` |
+| 2 | **R3c — MealCard e PhotoReview nas telas** | feito | Hoje, diário do paciente, diário do nutricionista e tela de análise |
+| 3 | **R17 / L2 — PIN** | feito | 6 dígitos + bloqueio por código; `api/test/pin-do-codigo.test.ts` (6) |
+| 4 | **Entrega** | feito | README do zero, `docs/API.md` gerado, `api/Dockerfile`, `app/eas.json` |
+| 5 | **Automações** | feito (sem push) | migração 6, `api/src/automations/`, 3 automações, tela em Ferramentas, `api/test/automacoes.test.ts` (13) |
+
+### O que mudou na régua
+
+Quatro etapas novas no `npm run check`: `api:documento` (o `docs/API.md`
+gerado tem de bater com o código), `api:alimentos` (grupo fora dos 15
+oficiais reprova), `api:automacoes` (texto automático com número, caloria,
+peso ou cobrança reprova) e a correção do conversor da TACO.
+
+### Três achados meus, de quebra
+
+1. **São 61 rotas, não 59.** O gerador do `docs/API.md` contou; os dois
+   READMEs diziam 59. Faltavam `POST` e `DELETE
+   /patients/:id/meals/:mealId/comments`. Com as 3 de automação, 64.
+2. **Mensagem automática contava como não lida para a NUTRICIONISTA.**
+   `sender_role = 'system'` entrava no contador dos dois lados. A lista de
+   pacientes dela encheria de pendência falsa pelo que o próprio consultório
+   escreveu. Corrigido em `src/data/messages.ts`.
+3. **O meu próprio verificador de texto neutro era fraco.** A primeira versão
+   lia só aspas simples e deixou passar um `300 kcal` que colei de propósito
+   num template — e os textos que interessam são justamente os que
+   interpolam. Corrigido, com o episódio escrito no comentário do script para
+   ninguém reduzir a regra de novo.
+
+### Pedidos ao designer — Rodada 4
+
+- funcional → designer | **`MealCard` com um jeito de não falar de caloria** |
+  Com `show_calories` desligado para um paciente (PRD §8, critério 10), o
+  `MealCard` ainda imprime a coluna `— kcal`. Enquanto não houver prop para
+  isso, `CartaoDeRefeicaoRegistrada` cai num cartão simples nesse caso, e o
+  app tem dois desenhos para a mesma coisa. Um `mostrarKcal?: boolean` (ou
+  `kcal={null}` significando "não falar disso") apaga a bifurcação.
+  | **alta**
+- funcional → designer | **o prop de foto autenticada continua valendo** |
+  Resolvi por fora: `useFotoAutenticada` baixa a foto com o cabeçalho e
+  devolve um `data:` URI, com cache. Funciona e os componentes estão nas
+  telas. Mas é uma foto inteira na memória para desenhar uma miniatura de
+  64 px — um `fotoFonte?: ImageSourcePropType` ainda é melhor. | média
+- funcional → designer | **`PhotoReview` edita gramas por chamada de volta** |
+  Fiquei com a opção (b): tocar no item abre o campo de gramas logo abaixo da
+  lista. Funciona, mas é um toque a mais na ação mais usada daquela tela. A
+  opção (a) — campo embutido com `onMudarGramas(id, valor)` — segue sendo a
+  melhor. | média
+
+### Fica aberto, e por quê
+
+- **Push remoto**: conta Expo. A tabela `push_tokens` e a rota existem; falta
+  o serviço. Quando entrar, os textos de `api/src/automations/textos.ts` já
+  estão sob a régua de conteúdo neutro.
+- **Agendador de verdade**: `POST /automations/run` é idempotente e espera um
+  cron de fora. Numa função de borda não há processo para acordar sozinho.
+- **`npm run eval` com fotos**: do dono (fotos pesadas na balança + chave).
+- **B4** (`assertProductionConfig()` na borda) e **C1/C2** do guardião: não
+  entraram nesta rodada.
+- **Dockerfile não construído** e **eas.json não validado**: sem daemon do
+  Docker e sem conta Expo nesta sessão. Ambos dizem isso no próprio arquivo.

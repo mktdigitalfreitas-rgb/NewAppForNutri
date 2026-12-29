@@ -163,13 +163,88 @@ uma refeição numa balança de cozinha, fotografe, salve a foto em
 está em `api/eval/README.md`. Bastam 5 ou 6 refeições para o número começar a
 valer.
 
+## 9. O cartão de refeição com a foto (Rodada 4)
+
+Até agora a foto da refeição aparecia só no diário do paciente. O cartão novo
+mostra a miniatura, os itens e **de onde veio cada número**.
+
+1. Registre uma refeição por foto (roteiro 1).
+2. Abra **Hoje**. A refeição aparece num cartão com a miniatura da foto à
+   esquerda e o total à direita.
+3. Toque no cartão: ele leva para o Diário.
+4. Olhe as etiquetas: item que casou com a tabela diz **TACO**; item que a IA
+   estimou diz **Estimativa**, e o total aparece com `≈`.
+5. **Entre com a conta do nutricionista**, abra o paciente → Diário. **Agora a
+   foto da refeição aparece para ele também** — antes não aparecia em lugar
+   nenhum do lado do profissional.
+
+**Tem de acontecer:** a miniatura carrega (ela é baixada com a sua sessão; se
+você sair e entrar de novo, carrega de novo). Se a foto falhar, aparece um
+ícone de prato, nunca um quadrado quebrado.
+
+**Com "mostrar calorias" desligado** para aquele paciente (roteiro 3), o
+cartão dele muda de forma e **não diz a palavra caloria em lugar nenhum** —
+nem "— kcal".
+
+---
+
+## 10. O PIN de 6 dígitos e o bloqueio (Rodada 4)
+
+1. Na conta do nutricionista, aba **Ferramentas**: o PIN agora tem **6
+   dígitos**. Se o seu ainda tiver 4, ele é trocado sozinho na primeira vez
+   que esta tela abre — **o código continua o mesmo**, só o PIN muda.
+2. Saia, escolha "Sou paciente e tenho um código".
+3. Digite o código certo e um PIN errado, **cinco vezes**.
+4. Na sexta tentativa, use o **PIN certo**.
+
+**Tem de acontecer:** a sexta tentativa é recusada com "Muitas tentativas com
+este Código do Profissional. Tente de novo em 15 minuto(s)" — **mesmo com o
+PIN certo**. É isso que prova que o bloqueio é do código, e não do seu
+celular: trocar de rede não adianta.
+
+Depois de 15 minutos o código volta a funcionar. Se não quiser esperar, gere
+um código novo em Ferramentas.
+
+---
+
+## 11. As automações (Rodada 4)
+
+Na conta do nutricionista, aba **Ferramentas**, cartão **Automações**.
+
+1. Veja as três, todas ligadas, cada uma com a explicação do que faz.
+2. Abra um paciente, mude o plano dele e salve.
+3. **Entre com a conta daquele paciente** e abra Mensagens.
+
+**Tem de acontecer:** chegou uma mensagem avisando que o plano mudou, marcada
+como automática — não como se a nutricionista tivesse escrito.
+
+4. Volte ao nutricionista, mude o plano do mesmo paciente **de novo** no mesmo
+   dia. **Não pode** chegar uma segunda mensagem.
+5. Desligue "Avisar quando o plano mudar" e mude o plano de outro paciente.
+   **Não pode** chegar nada.
+6. Aperte **Rodar agora**. Na primeira vez ele diz quantas mensagens enviou;
+   **aperte de novo** e ele tem de dizer "Nada a fazer agora".
+7. Role até **O que já foi feito**: cada linha diz a automação, o detalhe e
+   quando foi.
+
+**O que conferir nas mensagens automáticas:** nenhuma delas fala em caloria,
+em peso ou em número. É regra, não acaso — `npm run check` reprova se alguém
+escrever um número ali.
+
 ---
 
 ## O que este roteiro NÃO cobre
 
 - **Push remoto** (notificação enviada pelo servidor): depende de uma conta
   Expo, que o projeto ainda não tem. Os lembretes do roteiro 4 são locais,
-  agendados no próprio aparelho, e funcionam sem isso.
+  agendados no próprio aparelho, e funcionam sem isso. As automações do
+  roteiro 11 chegam na caixa de mensagens do app, não na tela de bloqueio —
+  é o mesmo motivo.
+- **Agendador de verdade:** as automações rodam quando alguém bate na rota
+  (o botão "Rodar agora", ou um cron de fora). Numa função de borda não há
+  processo vivo para acordar sozinho às segundas.
+- **Contêiner da API:** o `api/Dockerfile` foi escrito e não foi construído
+  — não há Docker na máquina onde ele nasceu.
 - **iPhone**: nunca foi testado em um.
 - **Build de loja**: o APK atual é gerado à mão; a configuração de tela de
   abertura (splash) entrou depois do APK que está instalado e só aparece no
