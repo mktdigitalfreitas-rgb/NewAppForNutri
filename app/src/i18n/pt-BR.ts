@@ -132,7 +132,7 @@ export const ptBR = {
     rotuloCodigo: 'Código do Profissional',
     dicaCodigo: 'ABC123',
     rotuloPin: 'PIN',
-    dicaPin: '0000',
+    dicaPin: '000000',
     termo:
       'Ao criar a conta você aceita o termo de uso e de privacidade. Você pode excluir a sua conta e todo o histórico a qualquer momento, pelo próprio app.',
     criar: 'Criar minha conta',

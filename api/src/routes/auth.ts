@@ -3,10 +3,14 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   createPatient,
+  DIGITOS_DO_PIN,
   ensureInviteCode,
   findInviteCode,
   findPatientByUserId,
   getSettings,
+  limparErrosDePin,
+  registrarErroDePin,
+  segundosDeBloqueio,
 } from '../data/patients.js';
 import { ensureQuickReplies } from '../data/messages.js';
 import {
@@ -19,7 +23,7 @@ import {
   updatePassword,
   updateUserProfile,
 } from '../data/users.js';
-import { badRequest, conflict, notFound, unauthorized } from '../lib/errors.js';
+import { badRequest, conflict, notFound, tooManyRequests, unauthorized } from '../lib/errors.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { problemaNaSenha, TAMANHO_MINIMO_DE_SENHA } from '../security/senhas.js';
 import { epocaDaConta, revogarSessoes } from '../security/sessoes.js';
@@ -123,16 +127,43 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         email: emailSchema,
         password: passwordSchema,
         code: z.string().trim().min(4, 'Informe o Código do Profissional.').max(16),
-        pin: z.string().trim().min(3, 'Informe o PIN.').max(8),
+        // Seis dígitos, nada de letra nem de tamanho variável (achado R17).
+        // Códigos antigos de 4 dígitos são trocados por 6 na primeira vez
+        // que a nutricionista abre o próprio código (`ensureInviteCode`).
+        pin: z
+          .string()
+          .trim()
+          .regex(new RegExp(`^\\d{${DIGITOS_DO_PIN}}$`), `O PIN tem ${DIGITOS_DO_PIN} dígitos.`),
       })
       .parse(request.body);
 
     const invite = await findInviteCode(app.db, body.code);
+
+    /**
+     * Bloqueio por CÓDIGO, não por endereço (achado L2/R17).
+     *
+     * O balde de taxa é por IP e não serve aqui: quem adivinha PIN troca de
+     * IP. O contador fica na linha do código, então a tentativa número seis
+     * é recusada venha de onde vier. A mensagem diz que está bloqueado e por
+     * quanto tempo — esconder isso só faria a nutricionista legítima achar
+     * que o PIN dela parou de funcionar.
+     */
+    if (invite) {
+      const espera = segundosDeBloqueio(invite);
+      if (espera > 0) {
+        throw tooManyRequests(
+          `Muitas tentativas com este Código do Profissional. Tente de novo em ${Math.ceil(espera / 60)} minuto(s).`,
+        );
+      }
+    }
+
     // Mesma mensagem para código inexistente e PIN errado: contar a diferença
     // ajudaria quem está tentando adivinhar.
     if (!invite || invite.pin !== body.pin.trim()) {
+      if (invite) await registrarErroDePin(app.db, invite.code);
       throw badRequest('Código do Profissional ou PIN incorreto. Confira com o seu nutricionista.');
     }
+    await limparErrosDePin(app.db, invite.code);
     if (await findUserByEmail(app.db, body.email)) {
       throw conflict('Já existe uma conta com este e-mail.');
     }

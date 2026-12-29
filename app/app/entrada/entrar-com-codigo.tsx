@@ -60,7 +60,9 @@ export default function EntrarComCodigo() {
     email.trim().length > 4 &&
     senha.length >= 6 &&
     codigo.trim().length >= 4 &&
-    pin.trim().length >= 3;
+    // Seis dígitos, igual ao servidor (R17). Validar menos aqui só geraria
+    // uma ida à rede para receber 400.
+    /^\d{6}$/.test(pin.trim());
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
@@ -92,7 +94,7 @@ export default function EntrarComCodigo() {
               onChange={setPin}
               dica={t('entrarComCodigo.dicaPin')}
               keyboardType="number-pad"
-              maxLength={8}
+              maxLength={6}
             />
             <Campo
               rotulo={t('comum.seuNome')}

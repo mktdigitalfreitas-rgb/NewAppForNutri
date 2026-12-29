@@ -58,7 +58,9 @@ describe('entrada pelo Código do Profissional', () => {
     const pinErrado = await chamar(h.app, 'POST', '/auth/register-patient', {
       body: {
         name: 'Fulano', email: 'f@exemplo.com', password: 'senha123-do-fulano',
-        code: ana.inviteCode.code, pin: '0000',
+        // Seis dígitos: o PIN passou de 4 para 6 (R17). Um PIN com outro
+        // tamanho é recusado pelo formato, que é outra mensagem.
+        code: ana.inviteCode.code, pin: '000000',
       },
     });
     const codigoErrado = await chamar(h.app, 'POST', '/auth/register-patient', {

@@ -506,4 +506,30 @@ CREATE INDEX IF NOT EXISTS idx_access_audit_actor ON access_audit (actor_user_id
 ALTER TABLE access_audit ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 5,
+    name: 'pin_do_codigo_com_bloqueio',
+    sql: `
+-- PIN DO CÓDIGO DO PROFISSIONAL: contador de erro por CÓDIGO (achado L2/R17).
+--
+-- O PIN tinha 4 dígitos e nada contava os erros: o único freio era o balde de
+-- taxa por IP, 300 por minuto. 10.000 combinações saem em ~33 minutos de um
+-- IP só — medido pelo guardião e confirmado pelo fiscal. Subir para 6 dígitos
+-- multiplica por 100 o espaço de busca, mas sozinho não resolve: 1.000.000 /
+-- 300 por minuto ainda são 2 dias de uma máquina barata.
+--
+-- O que resolve é o contador POR CÓDIGO, que não depende de qual endereço a
+-- tentativa veio. Duas colunas bastam:
+--
+--   pin_attempts     erros seguidos desde o último acerto
+--   pin_locked_until até quando este código recusa qualquer PIN
+--
+-- O bloqueio é por tempo e não permanente de propósito: bloquear para sempre
+-- daria a um estranho o poder de derrubar o cadastro de pacientes de uma
+-- nutricionista só errando o PIN dela. Quem é bloqueado espera minutos; quem
+-- ataca perde a conta.
+ALTER TABLE invite_codes ADD COLUMN IF NOT EXISTS pin_attempts     integer     NOT NULL DEFAULT 0;
+ALTER TABLE invite_codes ADD COLUMN IF NOT EXISTS pin_locked_until timestamptz;
+`,
+  },
 ];

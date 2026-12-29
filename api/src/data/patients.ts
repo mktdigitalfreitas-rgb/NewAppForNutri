@@ -222,7 +222,18 @@ export interface InviteCode {
   pin: string;
   active: number;
   created_at: string;
+  /** Erros seguidos de PIN desde o último acerto. */
+  pin_attempts: number;
+  /** Até quando este código recusa qualquer PIN. */
+  pin_locked_until: string | null;
 }
+
+/** Quantos dígitos o PIN tem hoje. Eram 4 (10.000 combinações) até o R17. */
+export const DIGITOS_DO_PIN = 6;
+
+/** Erros seguidos que bloqueiam o código, e por quanto tempo. */
+export const ERROS_ATE_BLOQUEAR = 5;
+export const MINUTOS_DE_BLOQUEIO = 15;
 
 /**
  * Cria (ou reaproveita) o código do nutricionista. Sem letras e números
@@ -234,11 +245,23 @@ export async function ensureInviteCode(db: Db, nutritionistId: number): Promise<
     'SELECT * FROM invite_codes WHERE nutritionist_id = @nutritionistId AND active = 1 LIMIT 1',
     { nutritionistId },
   );
-  if (existing) return existing;
+  if (existing) {
+    // Código antigo com PIN de 4 dígitos: troca o PIN, mantém o código.
+    // Trocar o código obrigaria a nutricionista a reavisar todo mundo; o PIN
+    // ela lê na própria tela na hora de passar para o paciente.
+    if (existing.pin.length === DIGITOS_DO_PIN) return existing;
+    const novo = randomCode(DIGITOS_DO_PIN, '0123456789');
+    const atualizado = await db.get<InviteCode>(
+      `UPDATE invite_codes SET pin = @novo, pin_attempts = 0, pin_locked_until = NULL
+       WHERE code = @code RETURNING *`,
+      { novo, code: existing.code },
+    );
+    return atualizado ?? existing;
+  }
 
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const code = randomCode(6, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789');
-    const pin = randomCode(4, '0123456789');
+    const pin = randomCode(DIGITOS_DO_PIN, '0123456789');
     const row = await db.get<InviteCode>(
       `INSERT INTO invite_codes (code, nutritionist_id, pin) VALUES (@code, @nutritionistId, @pin)
        ON CONFLICT (code) DO NOTHING
@@ -254,6 +277,47 @@ export async function findInviteCode(db: Db, code: string): Promise<InviteCode |
   return db.get<InviteCode>(
     'SELECT * FROM invite_codes WHERE code = @code AND active = 1',
     { code: code.trim().toUpperCase() },
+  );
+}
+
+/**
+ * Este código está bloqueado agora? Devolve os segundos que faltam, ou 0.
+ *
+ * O cálculo é no servidor e não no banco para a resposta não vazar o relógio
+ * do Postgres; a coluna guarda o instante, aqui vira "espere tanto".
+ */
+export function segundosDeBloqueio(invite: Pick<InviteCode, 'pin_locked_until'>, agora = new Date()): number {
+  if (!invite.pin_locked_until) return 0;
+  const ate = new Date(invite.pin_locked_until).getTime();
+  if (!Number.isFinite(ate) || ate <= agora.getTime()) return 0;
+  return Math.ceil((ate - agora.getTime()) / 1000);
+}
+
+/**
+ * PIN errado: soma um e, no limite, tranca o código por alguns minutos.
+ * Devolve os segundos de bloqueio resultantes (0 se ainda não trancou).
+ */
+export async function registrarErroDePin(db: Db, code: string): Promise<number> {
+  const linha = await db.get<InviteCode>(
+    `UPDATE invite_codes
+        SET pin_attempts = pin_attempts + 1,
+            pin_locked_until = CASE
+              WHEN pin_attempts + 1 >= @limite
+                THEN now() + (@minutos || ' minutes')::interval
+              ELSE pin_locked_until
+            END
+      WHERE code = @code
+      RETURNING *`,
+    { code, limite: ERROS_ATE_BLOQUEAR, minutos: String(MINUTOS_DE_BLOQUEIO) },
+  );
+  return linha ? segundosDeBloqueio(linha) : 0;
+}
+
+/** PIN certo: zera o contador, senão erros espalhados no tempo acabariam trancando quem acerta. */
+export async function limparErrosDePin(db: Db, code: string): Promise<void> {
+  await db.run(
+    'UPDATE invite_codes SET pin_attempts = 0, pin_locked_until = NULL WHERE code = @code AND (pin_attempts > 0 OR pin_locked_until IS NOT NULL)',
+    { code },
   );
 }
 
