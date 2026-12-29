@@ -11,7 +11,7 @@ dois no ar de graça e instalar no celular.
 
 | Pasta | O que é |
 |---|---|
-| [`api/`](api) | o servidor: 54 rotas, 117 testes automatizados, Postgres (Supabase) |
+| [`api/`](api) | o servidor: 59 rotas, 320 testes automatizados, Postgres (Supabase) |
 | [`app/`](app) | o aplicativo: Expo / React Native, roda em Android, iPhone e navegador |
 
 Cada uma tem o seu próprio README com o passo a passo para rodar na sua
@@ -36,3 +36,7 @@ olhando a requisição, resposta sem o campo não.
 - [`api/docs/PLANO.md`](api/docs/PLANO.md) — como foi dividido o trabalho
 - [`api/docs/DECISOES.md`](api/docs/DECISOES.md) — cada decisão que não era
   óbvia, e o motivo dela
+- [`docs/ROTEIRO_DE_TESTE.md`](docs/ROTEIRO_DE_TESTE.md) — o passo a passo
+  para testar no celular o que teste automático não alcança
+- [`api/eval/README.md`](api/eval/README.md) — como medir a precisão da
+  análise de foto (`npm run eval`)

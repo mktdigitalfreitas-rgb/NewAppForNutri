@@ -4,7 +4,7 @@ API do aplicativo de acompanhamento nutricional: um nutricionista e os seus
 pacientes. Postgres (Supabase), análise de foto em duas etapas e as chaves por
 paciente aplicadas no servidor.
 
-**Estado:** a API está completa e funcionando — 54 rotas, 117 testes
+**Estado:** a API está completa e funcionando — 59 rotas, 320 testes
 automatizados passando. O aplicativo também está pronto, em `../app`.
 
 Para colocar os dois no ar de graça, siga o [PUBLICAR.md](../PUBLICAR.md) na
@@ -105,7 +105,8 @@ ambiente vence o arquivo, para o painel do servidor mandar em produção.
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | sobe a API recarregando a cada alteração |
-| `npm test` | roda os 117 testes |
+| `npm test` | roda os 320 testes |
+| `npm run eval` | mede a análise de foto (ver `eval/README.md`) |
 | `npm run typecheck` | confere os tipos sem gerar arquivo |
 | `npm run build` | gera a versão de produção em `dist/` |
 | `npm start` | roda a versão de produção (precisa do `build` antes) |
@@ -236,7 +237,7 @@ api/
       energy.ts        fórmulas de gasto energético, com a publicação citada
       photos.ts        armazenamento (Supabase, disco ou memória)
     scripts/           migrate, seed, import-foods
-  test/                117 testes, 40 deles de autorização
+  test/                320 testes; test/security/ tem 179 deles
   data/foods/          a base de alimentos
   docs/                decisões, plano e PRD
 ```
@@ -279,21 +280,25 @@ Três coisas vale saber antes de mexer:
 - **Calculadora de gasto energético:** Mifflin-St Jeor, Harris-Benedict
   revisada e Cunningham, cada uma com a publicação citada e conferida contra
   conta feita à mão
-- **Base de alimentos:** 73 alimentos da TACO com sinônimos regionais, e busca
-  que tolera plural, acento, ordem das palavras e nome popular
+- **Base de alimentos:** a TACO 4ª edição inteira — 597 alimentos (590
+  oficiais, da planilha do NEPA/UNICAMP, mais 7 complementos do dia a dia que
+  a 4ª edição não traz), com sinônimos regionais e busca que tolera plural,
+  acento, ordem das palavras e nome popular. Fonte citada na interface, como
+  a licença exige (`docs/DECISOES.md` §24 e §27)
 
 ## O que falta
 
 1. **O aplicativo de celular.** Esta é a parte grande que ainda não existe. A
    API está pronta para ele.
-2. **A tabela TACO completa.** O que está em `data/foods/taco-subset.json` são
-   73 alimentos digitados à mão, úteis para começar mas **não conferidos linha
-   por linha**. Baixe a oficial em <https://www.nepa.unicamp.br/taco/> e rode
-   `npm run import:foods -- caminho/do/arquivo.json`.
-3. **Avaliar a análise de foto com fotos pesadas na balança.** Enquanto isso
-   não for medido, não há como dizer o quanto ela acerta. As correções que
-   pacientes e profissional fazem já ficam guardadas para isso (rota
-   `/analysis-feedback`).
+2. **Conferir os 7 complementos** de `data/foods/complementos.json` contra
+   fonte primária (TBCA/USP). São alimentos que a TACO 4ª edição não traz com
+   valor utilizável — macarrão cozido, leite líquido, muçarela, tilápia,
+   grão-de-bico cozido, tapioca — e os valores deles vêm de digitação à mão,
+   não da planilha oficial. Ver `docs/DECISOES.md` §27.
+3. **Fotos pesadas na balança para o `npm run eval`.** O script existe e roda,
+   mas sem foto ele mede só a segunda etapa (casamento com a TACO e
+   aritmética); o erro de gramas fica "não medido". Como acrescentar fotos:
+   `eval/README.md`.
 4. **Envio de notificação (push).** O registro do aparelho já existe
    (`/me/push-token`); falta quem dispare.
 5. **Pôr no git.** Não consegui enviar daqui: as credenciais do GitHub neste
