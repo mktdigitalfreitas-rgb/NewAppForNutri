@@ -26,6 +26,7 @@ const SOMENTE = process.argv.slice(2).filter((a) => !a.startsWith('-'));
  * Supabase. A pasta é apagada no fim, dê certo ou dê errado.
  */
 const pastaDaSemente = mkdtempSync(join(tmpdir(), 'nutriapp-semente-'));
+const pastaDoEval = mkdtempSync(join(tmpdir(), 'nutriapp-eval-'));
 
 /** Uma etapa que não derruba a corrida: `tolerante` só avisa, não reprova. */
 const ETAPAS = [
@@ -44,6 +45,19 @@ const ETAPAS = [
       DATABASE_URL: '',
       LOCAL_DB_DIR: pastaDaSemente,
     },
+  },
+  /**
+   * A medição da análise de foto (PRD §2.4). Roda num banco descartável, como
+   * a semente: o script importa a base de alimentos sozinho quando ela está
+   * vazia, então mede a TACO que está versionada aqui, não a do banco de quem
+   * desenvolve. Reprova quando passa dos limites de `api/eval/casos.json`.
+   */
+  {
+    nome: 'api:eval',
+    pasta: 'api',
+    cmd: 'npm',
+    args: ['run', 'eval'],
+    ambiente: { NODE_ENV: 'development', DATABASE_URL: '', LOCAL_DB_DIR: pastaDoEval },
   },
   { nome: 'app:tipos', pasta: 'app', cmd: 'npx', args: ['tsc', '--noEmit'] },
   { nome: 'app:lint', pasta: 'app', cmd: 'npx', args: ['eslint', '.'] },
@@ -99,6 +113,7 @@ for (const etapa of alvos) {
 }
 
 rmSync(pastaDaSemente, { recursive: true, force: true });
+rmSync(pastaDoEval, { recursive: true, force: true });
 
 console.log('\n' + '='.repeat(62));
 console.log('QUADRO DO npm run check');
