@@ -622,3 +622,90 @@ nenhum `package.json`. O app cliente foi **só lido**.
 | — | teto de gasto **agregado** com a IA (hoje a cota é só por pessoa) | decisão de produto e de conta a pagar |
 | — | papel de banco somente-`INSERT` para `access_audit` | infraestrutura, não código |
 | **B4** | `assertProductionConfig()` no caminho da borda | segue aberto desde a Rodada 1 |
+
+---
+
+## 9. Fechamento da Rodada 3 — engenheiro funcional
+
+| # | tarefa | estado | prova |
+|---|---|---|---|
+| 1 | **R4 — `npm run eval`** | feito | `api/src/scripts/eval.ts`, `api/eval/`; roda em 3s e entra no `npm run check` como etapa que reprova |
+| 2 | **R8 — TACO inteira** | feito | 73 → **597** alimentos; `scripts/taco/converter-planilha.py` + `data/foods/taco-4a-edicao.json`; fonte citada na interface |
+| 3 | **R3b — provedores na raiz** | feito | `<ProvedorDeAparencia>` em `app/_layout.tsx`, persistência em `src/funcionalidades/aparencia/`, ajuste nos dois Perfis |
+| 3b | **R3c — os 4 componentes** | feito na galeria, **parcial nas telas** | seção 8 de `/dev/gallery`; ver o pedido ao designer abaixo |
+| 4 | **R12 — `npm audit fix`** | feito | `node-forge` 1.4.4→1.6.0, `react-native-svg` 15.16.0→15.16.2, sem `--force` |
+| 5 | **regra de lint `react-native-svg/css`** | feito | `app/eslint.config.js`; conferida quebrando de propósito |
+| 6 | **motor de automações e push** | **não feito** | motivo abaixo |
+| 7 | **`app.json` × `marca.ts`** | feito | + `scripts/verifica-marca.mjs` no `check`: 8 valores conferidos |
+| extra | **R14 — reagendar lembrete** | metade feita | `api/test/lembretes.test.ts` (5 testes) prova a metade do servidor |
+| extra | **`docs/ROTEIRO_DE_TESTE.md`** (F12) | feito | 8 roteiros |
+
+### Por que o motor de automações (item 6) não entrou
+
+Não foi falta de tempo: **toda automação que o prompt pede precisa de
+esquema** — uma tabela de interruptores por automação e um log de execução,
+porque "cada automação com interruptor e log" é parte do pedido, não enfeite.
+Esquema mora em `api/src/db/migrations.ts`, e durante esta rodada esse arquivo
+estava **modificado e não commitado pelo guardião**, na mesma árvore de
+trabalho. Editá-lo junto seria atropelar trabalho em andamento de outro agente
+— exatamente o problema que a regra do §4.4 existe para evitar, uma casa
+acima.
+
+O que **já existe** e não depende disso: a tabela `push_tokens`, a rota
+`POST /me/push-token` (agora com teste, inclusive o caso do aparelho que troca
+de dono) e `createSystemMessage()` em `src/data/messages.ts`, escrita e ainda
+sem nenhum chamador — é o gancho pronto para a mensagem automática na troca de
+plano.
+
+Para a Rodada 4, a fatia é esta, em ordem: migração 3 (`automation_settings`,
+`automation_log` com `UNIQUE` por chave e período, que é o que torna a
+execução idempotente) → `src/automations/` → gancho no `PUT
+/patients/:id/plan` → rota de interruptores → tela do nutricionista. O envio
+por push continua bloqueado pela conta Expo (§2), e o resto não depende dela.
+
+### Pedidos do funcional ao designer — Rodada 3
+
+- funcional → designer | **`MealCard` e `PhotoReview` precisam de um jeito de
+  carregar foto autenticada** | Os dois recebem `fotoUri` e montam
+  `<Image source={{ uri }}/>`. As fotos do app vêm de `GET /photos/:arquivo`,
+  que **exige o cabeçalho `Authorization`** — o endereço não é público, e é
+  assim de propósito (é foto de refeição de paciente). Com `fotoUri` sozinho a
+  imagem volta 401 e aparece em branco. Por isso eles entraram na galeria mas
+  ainda não substituíram o cartão do diário nem a tela de análise. O que
+  resolve, na sua mão: um prop `fotoHeaders?: Record<string, string>`
+  repassado ao `<Image/>`, ou aceitar `fotoFonte?: ImageSourcePropType` no
+  lugar de `fotoUri`. Qualquer um dos dois serve; o segundo é mais geral.
+  | **alta** (é o que falta para R3c fechar de verdade)
+- funcional → designer | **`PhotoReview` edita gramas por callback
+  (`onEditarItem`), e a tela de análise edita por campo embutido** | Trocar o
+  que está lá hoje pelo componente tiraria a correção de gramas do caminho
+  principal, que é a coisa mais usada daquela tela. Duas saídas: (a) o
+  componente ganha um campo de gramas embutido, com `onMudarGramas(id,
+  valor)`; (b) fica como está e a tela abre uma folha de edição ao chamar
+  `onEditarItem`. Prefiro (a) — menos toques para corrigir um número que a IA
+  quase sempre erra um pouco. Diga qual e eu adapto a tela. | média
+- funcional → designer | **o seletor de tema da galeria agora é de verdade** |
+  Troquei o aviso "os seletores ainda não existem" pelos `<Chip/>` ligados a
+  `usePreferenciaDeTema()`/`usePreferenciaDeMovimento()`. Como a raiz monta os
+  provedores, a escolha vale para o app inteiro e fica guardada no aparelho —
+  é a mesma preferência que Perfil ajusta. O "claro e escuro lado a lado" que
+  você sugeriu (dois `<ProvedorDeTema>` aninhados) não entrou: a galeria já
+  compara as duas paletas na seção 2, com contraste calculado, e um segundo
+  mecanismo de comparação custaria mais do que entrega. | informativo
+- funcional → designer | **`expo-splash-screen` instalado** | No SDK 58 o
+  `expo.splash` do `app.json` saiu do esquema (sobrou só `web.splash`), então
+  a tela de abertura nativa exige o plugin. Instalado na versão que o próprio
+  SDK fixa (`~58.0.15`), configurado com os seus dois PNGs e os dois temas.
+  `scripts/verifica-marca.mjs` agora reprova o `check` se `app.json` divergir
+  de `marca.ts`/`cores.ts` em qualquer um de 8 valores. | informativo
+
+### Pedido do funcional ao guardião — Rodada 3
+
+- funcional → guardião | **`POST /me/push-token` aceita qualquer texto de 10 a
+  300 caracteres como token** | Pus 5 testes em `api/test/lembretes.test.ts`,
+  incluindo o do aparelho que troca de dono (o `UNIQUE` em `token` faz a
+  linha mudar de usuário, que é o comportamento certo — senão o push do
+  paciente A iria para o celular onde o B está logado). O que **não** olhei,
+  porque é a sua área: se vale validar o formato `ExponentPushToken[...]` e se
+  um paciente pode encher a tabela registrando mil tokens. Nenhuma das duas
+  coisas tem consequência hoje, porque ainda não existe envio. | baixa
