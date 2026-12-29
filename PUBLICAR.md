@@ -61,6 +61,32 @@ Isso gera `dist-supabase/api-bundle.mjs`. Substitua o objeto `api-bundle.mjs`
 do balde `codigo`, no Storage do Supabase. A função lê o pacote a cada
 partida, então não é preciso reimplantá-la.
 
+Pela linha de comando, com uma chave secreta do projeto:
+
+```
+curl -X POST \
+  "https://hnehlfnthprertlyqrek.supabase.co/storage/v1/object/codigo/api-bundle.mjs" \
+  -H "apikey: sb_secret_..." -H "x-upsert: true" \
+  --data-binary @dist-supabase/api-bundle.mjs
+```
+
+**O cabeçalho é `apikey`, não `Authorization`.** Custou três tentativas
+descobrir: as chaves novas (`sb_secret_...`) não são JWT, e no `Authorization`
+o Storage tenta lê-las como tal e responde `Invalid Compact JWS` — uma
+mensagem que parece dizer "chave errada" quando na verdade diz "cabeçalho
+errado". A documentação oficial confirma: chave nova vai em `apikey`; só a
+`service_role` antiga ia no `Authorization`.
+
+Para conferir que o código NOVO subiu, e não só que a função responde, bata
+numa rota que só existe na versão nova e compare com uma inventada:
+
+```
+curl -o /dev/null -w '%{http_code}\n' ".../api/automations"        # 401 = existe
+curl -o /dev/null -w '%{http_code}\n' ".../api/rota-que-nao-existe" # 404
+```
+
+Um `/health` verde não prova nada sobre a versão: ele responde igual nas duas.
+
 ## Reconstruir o APK
 
 Precisa do SDK do Android (plataforma 37, build-tools 37.0.0, NDK
