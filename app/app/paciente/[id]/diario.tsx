@@ -8,7 +8,6 @@ import {
   Aviso,
   Botao,
   Campo,
-  Cartao,
   Carregando,
   Etiqueta,
   Linha,
@@ -16,7 +15,8 @@ import {
   Txt,
   Vazio,
 } from '@/componentes/base';
-import { ListaDeItens, Nutrientes } from '@/componentes/nutrientes';
+import { Nutrientes } from '@/componentes/nutrientes';
+import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { useRecurso } from '@/estado/recurso';
 import { EMOJIS_DE_REACAO } from '@/funcionalidades/feed/emojis';
 import { t } from '@/i18n';
@@ -158,16 +158,12 @@ export default function DiarioDoPaciente() {
                   (comentario) => comentario.authorRole === 'nutritionist',
                 );
                 return (
-                  <Cartao key={refeicao.id} style={{ gap: espaco.md }}>
-                    <Linha style={{ justifyContent: 'space-between' }}>
-                      <Txt tipo="corpoForte">{refeicao.title}</Txt>
-                      <Txt tipo="legenda" cor="apagado">{refeicao.time ?? ''}</Txt>
-                    </Linha>
-
-                    {refeicao.description ? (
-                      <Txt tipo="legenda" cor="fraco">{refeicao.description}</Txt>
-                    ) : null}
-
+                  <CartaoDeRefeicaoRegistrada
+                    key={refeicao.id}
+                    refeicao={refeicao}
+                    token={token}
+                    observacao={refeicao.description ?? undefined}
+                  >
                     <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
                       {refeicao.origin === 'photo_ai' ? (
                         <Etiqueta texto="pela foto" cor={cores.aviso} fundo={cores.avisoFraco} />
@@ -190,8 +186,6 @@ export default function DiarioDoPaciente() {
                         fat_g: refeicao.fatG,
                       }}
                     />
-                    <ListaDeItens itens={refeicao.items} mostrarNutrientes />
-
                     {refeicao.comments.length > 0 ? (
                       <View style={{ gap: espaco.sm }}>
                         {refeicao.comments.map((comentario) => (
@@ -304,7 +298,7 @@ export default function DiarioDoPaciente() {
                         />
                       </Linha>
                     )}
-                  </Cartao>
+                  </CartaoDeRefeicaoRegistrada>
                 );
               })}
             </View>

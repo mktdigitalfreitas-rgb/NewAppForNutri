@@ -1,16 +1,14 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { API_URL } from '@/api/config';
 import { chamarApi } from '@/api/cliente';
 import type { Refeicao } from '@/api/tipos';
-import { Aviso, Botao, Carregando, Cartao, Linha, Tela, Txt, Vazio } from '@/componentes/base';
-import { ListaDeItens } from '@/componentes/nutrientes';
+import { Aviso, Botao, Carregando, Linha, Tela, Txt, Vazio } from '@/componentes/base';
+import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
-import { dataRelativa, horaDe, inteiro, somarDias, hoje } from '@/formato';
+import { dataRelativa, somarDias, hoje } from '@/formato';
 import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
 
@@ -23,9 +21,11 @@ interface Resposta {
 /**
  * O diário: o que foi registrado, agrupado por dia.
  *
- * As fotos vêm por `/photos/:arquivo`, que exige sessão — o endereço não é
- * público. Por isso o `Image` leva o cabeçalho de autorização: sem ele a
- * imagem volta 401 e aparece em branco.
+ * Cada refeição é um `MealCard` do design system, montado pelo invólucro
+ * `CartaoDeRefeicaoRegistrada` — que é quem resolve a foto autenticada
+ * (`/photos/:arquivo` exige sessão: o endereço não é público) e o interruptor
+ * de calorias. Os comentários continuam aqui, logo abaixo do cartão, porque
+ * são conversa entre as duas pessoas e não parte da refeição.
  */
 export default function Diario() {
   const cores = useCores();
@@ -50,6 +50,11 @@ export default function Diario() {
     }
     return [...mapa.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [dados]);
+
+  // A exibição de calorias é um interruptor por paciente (PRD §8, critério
+  // 10). O diário não busca os ajustes: quando está desligado, a API devolve
+  // as refeições SEM `kcal` — é esse o sinal que a tela lê.
+  const mostrarCalorias = (dados?.meals ?? []).some((refeicao) => refeicao.kcal !== undefined);
 
   if (carregando) return <Carregando />;
 
@@ -79,43 +84,12 @@ export default function Diario() {
             <View key={data} style={{ gap: espaco.md }}>
               <Txt tipo="secao">{dataRelativa(data)}</Txt>
               {refeicoes.map((refeicao) => (
-                <Cartao key={refeicao.id} style={{ gap: espaco.md }}>
-                  <Linha style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Txt tipo="corpoForte">{refeicao.title}</Txt>
-                      <Linha gap={espaco.sm}>
-                        <Txt tipo="legenda" cor="apagado">
-                          {refeicao.time ?? horaDe(refeicao.createdAt)}
-                        </Txt>
-                        {refeicao.origin === 'photo_ai' ? (
-                          <Linha gap={2}>
-                            <Ionicons name="camera" size={12} color={cores.textoApagado} />
-                            <Txt tipo="legenda" cor="apagado">{t('diario.porFoto')}</Txt>
-                          </Linha>
-                        ) : null}
-                      </Linha>
-                    </View>
-                    {refeicao.kcal !== undefined ? (
-                      <Txt tipo="corpoForte" cor="fraco">{inteiro(refeicao.kcal)} kcal</Txt>
-                    ) : null}
-                  </Linha>
-
-                  {refeicao.photoFile ? (
-                    <Image
-                      source={{
-                        uri: `${API_URL}/photos/${refeicao.photoFile}`,
-                        headers: { Authorization: `Bearer ${token}` },
-                      }}
-                      style={{ width: '100%', height: 160, borderRadius: raio.sm }}
-                      resizeMode="cover"
-                    />
-                  ) : null}
-
-                  <ListaDeItens
-                    itens={refeicao.items}
-                    mostrarNutrientes={refeicao.kcal !== undefined}
-                  />
-
+                <CartaoDeRefeicaoRegistrada
+                  key={refeicao.id}
+                  refeicao={refeicao}
+                  token={token}
+                  mostrarCalorias={mostrarCalorias}
+                >
                   {refeicao.comments.length > 0 ? (
                     <View style={{ gap: espaco.sm }}>
                       {refeicao.comments.map((comentario) => (
@@ -147,7 +121,7 @@ export default function Diario() {
                       ))}
                     </View>
                   ) : null}
-                </Cartao>
+                </CartaoDeRefeicaoRegistrada>
               ))}
             </View>
           ))

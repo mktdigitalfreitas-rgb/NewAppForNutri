@@ -15,8 +15,9 @@ import {
   Tela,
   Txt,
 } from '@/componentes/base';
-import { BarraDaMeta, ListaDeItens } from '@/componentes/nutrientes';
+import { BarraDaMeta } from '@/componentes/nutrientes';
 import { CartaoDeAgua } from '@/funcionalidades/agua/cartao-agua';
+import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
@@ -280,17 +281,13 @@ export default function Hoje() {
           <View style={{ gap: espaco.md }}>
             <Txt tipo="secao">{t('hoje.registradoHoje')}</Txt>
             {dados.meals.map((refeicao) => (
-              <Cartao key={refeicao.id} style={{ gap: espaco.sm }}>
-                <Linha style={{ justifyContent: 'space-between' }}>
-                  <Txt tipo="corpoForte">{refeicao.title}</Txt>
-                  {refeicao.kcal !== undefined ? (
-                    <Txt tipo="corpoForte" cor="fraco">{inteiro(refeicao.kcal)} kcal</Txt>
-                  ) : null}
-                </Linha>
-                <ListaDeItens
-                  itens={refeicao.items}
-                  mostrarNutrientes={dados.settings.showCalories}
-                />
+              <CartaoDeRefeicaoRegistrada
+                key={refeicao.id}
+                refeicao={refeicao}
+                token={token}
+                mostrarCalorias={dados.settings.showCalories}
+                onPress={() => router.push('/(paciente)/diario')}
+              >
                 {refeicao.comments.map((comentario) => (
                   <Linha
                     key={comentario.id}
@@ -311,7 +308,7 @@ export default function Hoje() {
                     </View>
                   </Linha>
                 ))}
-              </Cartao>
+              </CartaoDeRefeicaoRegistrada>
             ))}
           </View>
         ) : null}
