@@ -78,6 +78,15 @@ export const ptBR = {
   },
 
   comum: {
+    /**
+     * Citação da fonte dos valores nutricionais. A licença da TACO permite a
+     * reprodução desde que a fonte seja citada (docs/DECISOES.md §24), e o
+     * PRD §2.4 pede a mesma coisa por razão de produto: o paciente tem de
+     * saber de onde vem o número. Por isso o texto aparece em toda tela que
+     * mostra caloria vinda da tabela.
+     */
+    fonteTaco:
+      'Valores nutricionais: TACO — Tabela Brasileira de Composição de Alimentos, 4ª ed., NEPA/UNICAMP, 2011.',
     voltar: 'Voltar',
     tentarDeNovo: 'Tentar de novo',
     email: 'E-mail',

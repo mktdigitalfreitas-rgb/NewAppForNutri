@@ -476,3 +476,70 @@ acumulado do dia, não o incremento. Dois aparelhos somando no mesmo dia fazem o
 último `POST` sobrescrever o outro. Resolver de verdade pediria um log de
 eventos por aparelho — estrutura nova para um caso que, nesta fase, quase não
 existe. Aceito e registrado, como a própria spec 03 pede.
+
+## 27. A TACO entra inteira da planilha, e o que ela não cobre fica separado
+
+Importada a 4ª edição completa a partir da **planilha oficial**
+(`Taco-4a-Edicao.xlsx`, SHA-256 `a66b8ec5…49302d14`), não do PDF: extrair
+tabela de PDF troca dígito, e aqui o dígito vira conselho nutricional. A
+conversão é feita por `scripts/taco/converter-planilha.py` — script de autor,
+como o `gerar_icones.py` do designer — e o que entra no produto é o JSON
+gerado, versionado e revisável linha a linha.
+
+**Resultado: 597 alimentos** (eram 73). São 590 oficiais + 7 complementos.
+
+**O que foi descartado da planilha, e por quê** (o script imprime a lista toda
+a cada execução):
+
+| caso | o que fizemos |
+| --- | --- |
+| 6 alimentos com energia `*` ("análises em reavaliação"): iogurte de abacaxi, leite de vaca integral e desnatado UHT, sal dietético, sal grosso, coco verde | fora. Sem energia não há o que calcular |
+| 9 alimentos com macro `NA` e energia presente (os 8 óleos e a aguardente) | entram, com o macro como 0. Óleo não tem proteína nem carboidrato; a TACO só não analisou |
+| alimento **540**, cujo nome na planilha oficial é a letra `"L"` | fora. Inventar o nome de uma linha nutricional é pior que perdê-la |
+| 7 notas de rodapé lidas como se fossem alimento | fora |
+
+**Os 7 complementos** (`data/foods/complementos.json`): macarrão cozido, leite
+de vaca integral e desnatado (líquido), queijo muçarela, tilápia, grão-de-bico
+cozido e massa de tapioca. São alimentos do dia a dia brasileiro que a 4ª
+edição não traz com valor utilizável. Vinham dos 73 digitados à mão numa
+rodada anterior. **Pendência honesta:** esses 7 não foram conferidos contra
+fonte primária nesta rodada; a TBCA (USP) é o próximo passo, com verificação
+de licença própria. Os outros 66 do subconjunto antigo saíram da importação
+padrão, porque a planilha oficial já os cobre — 19 deles com nome ligeiramente
+diferente ("Ovo, galinha" × "Ovo, de galinha"), e o de-para
+(`APELIDOS`, no conversor) transfere os sinônimos curados à mão para a linha
+oficial, senão a busca pioraria justamente nos alimentos mais registrados.
+
+**Citação na interface**, que é ao mesmo tempo a exigência da licença (§24) e
+a do PRD §2.4: a etiqueta por item diz `TACO`, e a frase de fonte aparece na
+revisão da foto e na busca de alimento (`comum.fonteTaco` no catálogo de
+textos).
+
+## 28. `npm run eval` mede a etapa 2 enquanto não houver foto
+
+O PRD §2.4 pede um conjunto de fotos com peso conhecido e o erro médio de kcal
+e de gramas. As fotos dependem do dono do projeto, e o PRD manda usar
+placeholder até lá. O que **não** podia continuar é não existir medição
+nenhuma: três rodadas com o app prometendo caloria e nenhum número sobre a
+qualidade dela.
+
+`api/eval/casos.json` tem 6 refeições brasileiras típicas com os gramas e o
+kcal de referência **escritos como literal**, calculados dos valores oficiais
+da TACO. Com foto e `ANTHROPIC_API_KEY`, o script mede as duas etapas, que é o
+que o PRD pede. Sem foto, ele injeta na etapa 2 os termos e os gramas da
+referência e mede o que dá para medir hoje: **casamento com a tabela e
+aritmética**. O erro de gramas então aparece como "não medido" em vez de
+aparecer como zero — fingir precisão aqui seria pior que não medir.
+
+Isso não é consolo: a etapa 2 regride em silêncio. Na primeira execução, o
+eval pegou a busca de "carne bovina grelhada" casando com uma linha digitada à
+mão em vez da oficial, e foi o que motivou separar os complementos em §27.
+`npm run eval` sai com código 1 quando passa dos limites do próprio arquivo
+(`erroKcalPct`, `erroGramasPct`, `acertoDeAlimentoMin`), então serve de portão
+quando alguém quiser usá-lo assim.
+
+**Modelo de visão conferido na documentação oficial** antes de mexer aqui, como
+o PRD §2.4 exige: todos os modelos da linha atual aceitam imagem, o cabeçalho
+`anthropic-version: 2023-06-01` continua o vigente, e o `claude-sonnet-5-5`
+configurado em `ANALYSIS_MODEL` segue disponível. Trocar de modelo passa a ter
+uma régua: rodar o eval antes e depois.

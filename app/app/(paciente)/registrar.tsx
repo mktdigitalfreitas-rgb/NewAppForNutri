@@ -272,6 +272,8 @@ export default function Registrar() {
                 keyboardType="decimal-pad"
                 ajuda={t('registrar.ajudaTaco', { kcal: inteiro(escolhido.per100g.kcal) })}
               />
+              {/* A fonte dos números, exigida pela licença da TACO e pelo PRD §2.4. */}
+              <Txt tipo="legenda" cor="apagado">{t('comum.fonteTaco')}</Txt>
               <Linha gap={espaco.sm}>
                 <Botao titulo={t('registrar.adicionar')} onPress={adicionarDaBase} style={{ flex: 1 }} />
                 <Botao

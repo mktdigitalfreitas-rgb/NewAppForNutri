@@ -1,0 +1,116 @@
+{
+ "_o_que_e": "Alimentos do dia a dia que a TACO 4a edicao nao traz com valor utilizavel.",
+ "_origem": "Digitados a mao em rodada anterior a partir da TACO e de tabelas equivalentes; os de leite liquido, iogurte de fruta e coco verde aparecem na planilha oficial com '*' (analises em reavaliacao), sem valor de energia.",
+ "_pendencia": "Conferir item a item contra a TBCA (USP) antes de considerar esta lista auditada. Ver docs/DECISOES.md 25.",
+ "alimentos": [
+  {
+   "source": "taco",
+   "sourceCode": "63055",
+   "name": "Macarrão, cozido",
+   "groupName": "Cereais e derivados",
+   "kcal": 102,
+   "proteinG": 3.3,
+   "carbG": 19.9,
+   "fatG": 1.1,
+   "fiberG": 1.6,
+   "synonyms": [
+    "macarrao",
+    "massa",
+    "espaguete",
+    "talharim"
+   ]
+  },
+  {
+   "source": "taco",
+   "sourceCode": "63025",
+   "name": "Tapioca, massa pronta para bolo, crua",
+   "groupName": "Cereais e derivados",
+   "kcal": 344,
+   "proteinG": 0.0,
+   "carbG": 85.4,
+   "fatG": 0.2,
+   "fiberG": 0.6,
+   "synonyms": [
+    "tapioca",
+    "goma de tapioca",
+    "beiju"
+   ]
+  },
+  {
+   "source": "taco",
+   "sourceCode": "61013",
+   "name": "Grão-de-bico, cozido",
+   "groupName": "Leguminosas",
+   "kcal": 164,
+   "proteinG": 8.9,
+   "carbG": 27.4,
+   "fatG": 2.6,
+   "fiberG": 7.6,
+   "synonyms": [
+    "grao de bico",
+    "homus"
+   ]
+  },
+  {
+   "source": "taco",
+   "sourceCode": "51056",
+   "name": "Tilápia, filé, cru",
+   "groupName": "Peixes e frutos do mar",
+   "kcal": 92,
+   "proteinG": 20.0,
+   "carbG": 0.0,
+   "fatG": 0.9,
+   "fiberG": null,
+   "synonyms": [
+    "tilapia",
+    "file de tilapia",
+    "peixe"
+   ]
+  },
+  {
+   "source": "taco",
+   "sourceCode": "71001",
+   "name": "Leite, vaca, integral",
+   "groupName": "Leite e derivados",
+   "kcal": 60,
+   "proteinG": 3.2,
+   "carbG": 4.7,
+   "fatG": 3.3,
+   "fiberG": null,
+   "synonyms": [
+    "leite",
+    "leite integral"
+   ]
+  },
+  {
+   "source": "taco",
+   "sourceCode": "71003",
+   "name": "Leite, vaca, desnatado",
+   "groupName": "Leite e derivados",
+   "kcal": 35,
+   "proteinG": 3.1,
+   "carbG": 5.0,
+   "fatG": 0.2,
+   "fiberG": null,
+   "synonyms": [
+    "leite desnatado"
+   ]
+  },
+  {
+   "source": "taco",
+   "sourceCode": "71015",
+   "name": "Queijo, muçarela",
+   "groupName": "Leite e derivados",
+   "kcal": 330,
+   "proteinG": 22.6,
+   "carbG": 3.0,
+   "fatG": 25.2,
+   "fiberG": null,
+   "synonyms": [
+    "mucarela",
+    "mussarela",
+    "queijo"
+   ]
+  }
+ ]
+}

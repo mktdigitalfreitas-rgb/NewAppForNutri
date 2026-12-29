@@ -256,7 +256,7 @@ export default function AnalisarFoto() {
                   {item.source === 'ia' ? (
                     <Etiqueta texto="estimativa" cor={cores.aviso} fundo={cores.avisoFraco} />
                   ) : (
-                    <Etiqueta texto="tabela" cor={cores.principal} fundo={cores.principalFraco} />
+                    <Etiqueta texto="TACO" cor={cores.principal} fundo={cores.principalFraco} />
                   )}
                 </Linha>
                 <Pressable
@@ -287,6 +287,8 @@ export default function AnalisarFoto() {
           ) : null}
           <Separador />
           <Nutrientes totais={somar(itens)} />
+          {/* A fonte dos números, exigida pela licença da TACO e pelo PRD §2.4. */}
+          <Txt tipo="legenda" cor="apagado">{t('comum.fonteTaco')}</Txt>
         </Cartao>
 
         {/* As perguntas da IA: refinar em vez de afirmar */}
