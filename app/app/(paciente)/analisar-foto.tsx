@@ -12,6 +12,13 @@ import { gramas, hoje, inteiro } from '@/formato';
 import { t, tn } from '@/i18n';
 import { Chip, PhotoReview, type ChipDeMacro } from '@/ui';
 import { itensDaAnalise } from '@/funcionalidades/fotos/itens-do-cartao';
+import {
+  ajustarGramas,
+  emRevisao,
+  itensSemQuantidade,
+  somarRevisao,
+  type ItemEmRevisao,
+} from '@/funcionalidades/fotos/revisao';
 import { espaco, useCores } from '@/tema';
 
 /**
@@ -35,7 +42,10 @@ export default function AnalisarFoto() {
   const [imagem, setImagem] = useState<{ base64: string; uri: string; tipo: string } | null>(null);
   const [resultado, setResultado] = useState<ResultadoDaAnalise | null>(null);
   const [estimados, setEstimados] = useState<ItemDaRefeicao[]>([]);
-  const [itens, setItens] = useState<ItemDaRefeicao[]>([]);
+  // Cada item em revisão carrega a sua BASE (o item como a análise devolveu) e
+  // o TEXTO do campo de gramas. Sem isso, apagar o campo zerava as calorias
+  // para sempre — ver `funcionalidades/fotos/revisao.ts` e o achado B4.
+  const [linhas, setLinhas] = useState<ItemEmRevisao[]>([]);
   const [titulo, setTitulo] = useState('');
   const [refeicaoDoPlano, setRefeicaoDoPlano] = useState<number | null>(null);
   const [plano, setPlano] = useState<RefeicaoDoPlano[]>([]);
@@ -116,7 +126,7 @@ export default function AnalisarFoto() {
       });
       setResultado(resposta);
       setEstimados(resposta.items);
-      setItens(resposta.items);
+      setLinhas(emRevisao(resposta.items));
       if (titulo.trim().length === 0) setTitulo(t('foto.refeicaoSemNome'));
     } catch (e) {
       setErro(mensagemDoErro(e));
@@ -126,31 +136,22 @@ export default function AnalisarFoto() {
   }
 
   function mudarGramas(indice: number, texto: string) {
-    const g = Number(texto.replace(',', '.'));
-    setItens((atuais) =>
-      atuais.map((item, i) => {
-        if (i !== indice) return item;
-        if (!Number.isFinite(g) || g <= 0) return { ...item, grams: 0 };
-        // A regra de três mantém o nutriente coerente com a nova quantidade.
-        // O número continua vindo da tabela: muda só quantos gramas são.
-        const fator = item.grams > 0 ? g / item.grams : 0;
-        return {
-          ...item,
-          grams: g,
-          kcal: item.kcal === undefined ? undefined : Math.round(item.kcal * fator),
-          protein_g: arredonda(item.protein_g, fator),
-          carb_g: arredonda(item.carb_g, fator),
-          fat_g: arredonda(item.fat_g, fator),
-        };
-      }),
+    setLinhas((atuais) =>
+      atuais.map((linha, i) => (i === indice ? ajustarGramas(linha, texto) : linha)),
     );
   }
 
   async function confirmar() {
     if (!resultado) return;
-    const validos = itens.filter((item) => item.grams > 0);
-    if (validos.length === 0) {
+    if (linhas.length === 0) {
       setErro(t('foto.deixePeloMenosUm'));
+      return;
+    }
+    // Item sem quantidade NÃO é salvo escondido nem descartado em silêncio: a
+    // pessoa é avisada e corrige. Dado clínico com 0 kcal é pior que nenhum.
+    const faltando = itensSemQuantidade(linhas);
+    if (faltando.length > 0) {
+      setErro(t('foto.informeGramasDe', { nomes: faltando.join(', ') }));
       return;
     }
     setSalvando(true);
@@ -167,7 +168,7 @@ export default function AnalisarFoto() {
           // As duas versões: é o par estimado/corrigido que permite medir
           // onde a IA erra.
           estimatedItems: estimados,
-          items: validos,
+          items: linhas.map((linha) => linha.item),
         },
       });
       router.back();
@@ -226,20 +227,20 @@ export default function AnalisarFoto() {
           fotoUri={imagem.uri}
           estado={analisando ? 'analisando' : erro && !resultado ? 'erro' : 'pronto'}
           mensagemDeErro={erro ?? undefined}
-          itens={itensDaAnalise(itens)}
-          kcalTotal={somar(itens)?.kcal}
-          macros={macrosEmChips(somar(itens))}
+          itens={itensDaAnalise(linhas.map((linha) => linha.item))}
+          kcalTotal={somarRevisao(linhas)?.kcal}
+          macros={macrosEmChips(somarRevisao(linhas))}
           onEditarItem={(id) => setEmEdicao(Number(id))}
           onRemoverItem={(id) => {
             const indice = Number(id);
             setEmEdicao(null);
-            setItens((atuais) => atuais.filter((_, i) => i !== indice));
+            setLinhas((atuais) => atuais.filter((_, i) => i !== indice));
           }}
           onAdicionarItem={() => router.push('/(paciente)/registrar')}
           onTentarDeNovo={() => {
             setImagem(null);
             setResultado(null);
-            setItens([]);
+            setLinhas([]);
             setErro(null);
           }}
         />
@@ -247,13 +248,13 @@ export default function AnalisarFoto() {
         {erro && resultado ? <Aviso texto={erro} /> : null}
 
         {/* O ajuste de gramas: o número que a IA quase sempre erra um pouco. */}
-        {emEdicao !== null && itens[emEdicao] ? (
+        {emEdicao !== null && linhas[emEdicao] ? (
           <Cartao style={{ gap: espaco.md }}>
             <Linha style={{ justifyContent: 'space-between' }}>
               <Txt tipo="corpoForte" style={{ flexShrink: 1 }} numberOfLines={2}>
-                {itens[emEdicao].name}
+                {linhas[emEdicao].item.name}
               </Txt>
-              {itens[emEdicao].source === 'ia' ? (
+              {linhas[emEdicao].item.source === 'ia' ? (
                 <Etiqueta texto="estimativa" cor={cores.aviso} fundo={cores.avisoFraco} />
               ) : (
                 <Etiqueta texto="TACO" cor={cores.principal} fundo={cores.principalFraco} />
@@ -261,13 +262,18 @@ export default function AnalisarFoto() {
             </Linha>
             <Campo
               rotulo={t('foto.quantidadeEmGramas')}
-              valor={String(itens[emEdicao].grams)}
+              valor={linhas[emEdicao].texto}
               onChange={(v) => mudarGramas(emEdicao, v)}
               keyboardType="decimal-pad"
+              erro={
+                itensSemQuantidade([linhas[emEdicao]]).length > 0
+                  ? t('foto.informeGramas')
+                  : undefined
+              }
               ajuda={
-                itens[emEdicao].kcal === undefined
+                linhas[emEdicao].item.kcal === undefined
                   ? undefined
-                  : `${gramas(itens[emEdicao].grams)} · ${inteiro(itens[emEdicao].kcal)} kcal`
+                  : `${gramas(linhas[emEdicao].item.grams)} · ${inteiro(linhas[emEdicao].item.kcal)} kcal`
               }
             />
             <Botao titulo={t('foto.fechar')} variante="secundario" onPress={() => setEmEdicao(null)} />
@@ -288,7 +294,7 @@ export default function AnalisarFoto() {
           Aqui fica só a fonte dos números, exigida pela licença da TACO e pelo
           PRD §2.4 — e que não sai da tela por nenhum motivo de desenho.
         */}
-        {itens.length > 0 ? (
+        {linhas.length > 0 ? (
           <Cartao>
             <Txt tipo="legenda" cor="apagado">{t('comum.fonteTaco')}</Txt>
           </Cartao>
@@ -361,7 +367,7 @@ export default function AnalisarFoto() {
             titulo={t('foto.confirmar')}
             onPress={confirmar}
             carregando={salvando}
-            desabilitado={itens.length === 0}
+            desabilitado={linhas.length === 0}
           />
           <Botao
             titulo={t('foto.tirarOutra')}
@@ -369,7 +375,7 @@ export default function AnalisarFoto() {
             onPress={() => {
               setImagem(null);
               setResultado(null);
-              setItens([]);
+              setLinhas([]);
             }}
           />
           </>
@@ -378,11 +384,6 @@ export default function AnalisarFoto() {
       </Tela>
     </SafeAreaView>
   );
-}
-
-function arredonda(valor: number | undefined, fator: number): number | undefined {
-  if (valor === undefined) return undefined;
-  return Math.round(valor * fator * 10) / 10;
 }
 
 /**
@@ -409,17 +410,4 @@ function macrosEmChips(
     },
     { sigla: t('comum.siglaGordura'), nome: t('comum.gordura'), valor: gramas(totais.fat_g) },
   ];
-}
-
-function somar(itens: ItemDaRefeicao[]) {
-  if (itens.length === 0 || itens[0]?.kcal === undefined) return undefined;
-  return itens.reduce(
-    (total, item) => ({
-      kcal: total.kcal + (item.kcal ?? 0),
-      protein_g: total.protein_g + (item.protein_g ?? 0),
-      carb_g: total.carb_g + (item.carb_g ?? 0),
-      fat_g: total.fat_g + (item.fat_g ?? 0),
-    }),
-    { kcal: 0, protein_g: 0, carb_g: 0, fat_g: 0 },
-  );
 }
