@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
 import type { Chaves } from '@/api/tipos';
 import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
 import { corDeIcone, useCores } from '@/tema';
+import { abaOculta, rotuloDeAba } from '@/ui';
 
 /**
  * As abas do paciente.
@@ -19,6 +21,7 @@ import { corDeIcone, useCores } from '@/tema';
 export default function LayoutDoPaciente() {
   const cores = useCores();
   const router = useRouter();
+  const areaSegura = useSafeAreaInsets();
   const { token } = useSessao();
   const [chaves, setChaves] = useState<Chaves | null>(null);
   // Uma vez e só uma: sem isto o layout mandaria a pessoa de volta para a
@@ -60,7 +63,18 @@ export default function LayoutDoPaciente() {
         headerShown: false,
         tabBarActiveTintColor: cores.principal,
         tabBarInactiveTintColor: cores.textoApagado,
-        tabBarStyle: { backgroundColor: cores.cartao, borderTopColor: cores.borda },
+        /*
+          A altura é nossa, e não a do pacote (49 px): 58 = 28 do ícone + 13 do
+          rótulo + os 10 de respiro do item, com folga para a fonte ampliada.
+          Em 49 px o rótulo encostava na borda de baixo.
+          O `inset` entra na conta porque, quando a altura é informada, o
+          pacote NÃO soma a área segura — ele a desconta por dentro.
+        */
+        tabBarStyle: {
+          backgroundColor: cores.cartao,
+          borderTopColor: cores.borda,
+          height: 58 + areaSegura.bottom,
+        },
         sceneStyle: { backgroundColor: cores.fundo },
       }}
     >
@@ -68,6 +82,7 @@ export default function LayoutDoPaciente() {
         name="index"
         options={{
           title: t('abas.hoje'),
+          tabBarLabel: rotuloDeAba(t('abas.hoje')),
           tabBarIcon: ({ color, size }) => <Ionicons name="today" size={size} color={corDeIcone(color, cores.textoApagado)} />,
         }}
       />
@@ -75,6 +90,7 @@ export default function LayoutDoPaciente() {
         name="plano"
         options={{
           title: t('abas.meuPlano'),
+          tabBarLabel: rotuloDeAba(t('abas.meuPlano')),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="restaurant" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -84,6 +100,7 @@ export default function LayoutDoPaciente() {
         name="diario"
         options={{
           title: t('abas.diario'),
+          tabBarLabel: rotuloDeAba(t('abas.diario')),
           href: diario ? undefined : null,
           tabBarIcon: ({ color, size }) => <Ionicons name="book" size={size} color={corDeIcone(color, cores.textoApagado)} />,
         }}
@@ -92,6 +109,7 @@ export default function LayoutDoPaciente() {
         name="progresso"
         options={{
           title: t('abas.progresso'),
+          tabBarLabel: rotuloDeAba(t('abas.progresso')),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="trending-up" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -101,6 +119,7 @@ export default function LayoutDoPaciente() {
         name="conversa"
         options={{
           title: t('abas.conversa'),
+          tabBarLabel: rotuloDeAba(t('abas.conversa')),
           href: mensagens ? undefined : null,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="chatbubbles" size={size} color={corDeIcone(color, cores.textoApagado)} />
@@ -111,6 +130,7 @@ export default function LayoutDoPaciente() {
         name="perfil"
         options={{
           title: t('abas.perfil'),
+          tabBarLabel: rotuloDeAba(t('abas.perfil')),
           tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoApagado)} />,
         }}
       />
@@ -126,13 +146,17 @@ export default function LayoutDoPaciente() {
         Foi assim que "Cadastrar paciente" e mais cinco telas ficaram
         inalcançáveis.
 
-        `tabBarButton: () => null` não desenha o botão e mantém a rota viva.
+        `abaOculta` (em `src/ui/rotulo-de-aba.tsx`) faz as duas coisas que
+        isto exige: não desenha o botão E tira o item do leiaute. Sem a
+        segunda, estas cinco telas continuavam ocupando um sexto da largura
+        da barra cada uma, e era isso que cortava os rótulos das abas de
+        verdade em "Me…", "Diá…", "Pro…".
       */}
-      <Tabs.Screen name="registrar" options={{ tabBarButton: () => null }} />
-      <Tabs.Screen name="analisar-foto" options={{ tabBarButton: () => null }} />
-      <Tabs.Screen name="medidas" options={{ tabBarButton: () => null }} />
-      <Tabs.Screen name="lembretes" options={{ tabBarButton: () => null }} />
-      <Tabs.Screen name="triagem" options={{ tabBarButton: () => null }} />
+      <Tabs.Screen name="registrar" options={abaOculta} />
+      <Tabs.Screen name="analisar-foto" options={abaOculta} />
+      <Tabs.Screen name="medidas" options={abaOculta} />
+      <Tabs.Screen name="lembretes" options={abaOculta} />
+      <Tabs.Screen name="triagem" options={abaOculta} />
     </Tabs>
   );
 }

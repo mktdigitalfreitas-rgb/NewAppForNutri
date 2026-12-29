@@ -67,7 +67,12 @@ export const ptBR = {
 
   abas: {
     hoje: 'Hoje',
-    meuPlano: 'Meu plano',
+    /*
+     * "Plano" e não "Meu plano": o rótulo da aba divide ~50 px com outras
+     * cinco abas, e com a fonte do sistema ampliada "Meu plano" virava "Me…".
+     * O título da tela continua sendo "Meu plano" (chave `plano.titulo`).
+     */
+    meuPlano: 'Plano',
     diario: 'Diário',
     progresso: 'Progresso',
     conversa: 'Conversa',
@@ -111,6 +116,22 @@ export const ptBR = {
     ajudaSenhaUnica: 'Escolha uma senha que você não use em outro lugar.',
     seuNome: 'Seu nome',
     ola: 'Olá',
+    /*
+     * A etiqueta de papel, ao lado da saudação. Em caixa alta porque é
+     * sobretítulo, e com as palavras do projeto: aqui ninguém é "cliente".
+     */
+    papelPaciente: 'PACIENTE',
+    /*
+     * Macros: nome por extenso E sigla. A sigla é o que cabe na pílula; o nome
+     * é o que o leitor de tela anuncia, porque "P" sozinho não é palavra.
+     */
+    proteina: 'Proteína',
+    carboidrato: 'Carboidrato',
+    gordura: 'Gordura',
+    siglaProteina: 'P',
+    siglaCarboidrato: 'C',
+    siglaGordura: 'G',
+    papelProfissional: 'PROFISSIONAL',
     abrindo: 'Abrindo…',
     carregando: 'Carregando…',
     olaNome: 'Olá, {nome}',
@@ -173,16 +194,29 @@ export const ptBR = {
     refeicoesDoPlano: 'refeições do plano',
     kcalRegistradas: 'kcal registradas',
     metaDoDia: 'Meta do dia',
+    /** Texto dentro do anel, abaixo do número. */
+    deKcal: 'de {meta} kcal',
+    deRefeicoes: 'de {meta} refeições',
+    /** A unidade que o anel anuncia ao leitor de tela quando conta refeições. */
+    unidadeRefeicoes: 'refeições',
+    /** Linha de apoio ao anel, quando o anel está contando calorias. */
+    refeicoesCumpridas: '{feitas} de {total} refeições do plano',
+    semMetaDeKcal: 'O seu nutricionista não definiu uma meta de calorias.',
     planoDeHoje: 'Plano de hoje',
     semPlano:
       'O seu nutricionista ainda não montou o plano. Assim que ele montar, ele aparece aqui.',
     kcalPrevistas: '{kcal} kcal previstas',
+    /** A mesma informação na linha compacta, onde só cabe o número. */
+    kcalCurto: '{kcal} kcal',
+    /** Contorno verde na refeição da vez. */
+    proximaRefeicao: 'a seguir',
     marcarComoFeita: 'Marcar {refeicao} como feita',
     desmarcar: 'Desmarcar {refeicao}',
     tirarFoto: 'Tirar foto',
     registrar: 'Registrar',
     registradoHoje: 'Registrado hoje',
     doSeuNutricionista: 'do seu nutricionista',
+    orientacao: 'Orientação do seu nutricionista',
     rotina: 'Rotina',
     metaDaTarefa: 'meta: {valor}',
     peso: 'Peso',
@@ -338,6 +372,7 @@ export const ptBR = {
     registrarAgora: 'Registrar agora',
     porFoto: 'por foto',
     doSeuNutricionista: 'do seu nutricionista',
+    orientacao: 'Orientação do seu nutricionista',
     voce: 'você',
   },
 
@@ -453,6 +488,7 @@ export const ptBR = {
     refeicaoSemNome: 'Refeição',
     deixePeloMenosUm: 'Deixe pelo menos um alimento com quantidade.',
     qualRefeicao: 'É qual refeição do plano?',
+    nestaRefeicao: 'Nesta refeição',
     confirmar: 'Confirmar e salvar',
     tirarOutra: 'Tirar outra foto',
     fechar: 'Pronto',
@@ -838,6 +874,14 @@ export const ptBR = {
     semObjetivo: 'sem objetivo anotado',
     pediuParaEntrar: 'pediu para entrar',
     naSemana: '{taxa}% na semana',
+    /*
+     * A barra de adesão é do paciente com o plano DELE. O texto diz isso de
+     * propósito: nada aqui compara um paciente com outro (PRD: sem ranking,
+     * sem comparação), e a lista não é ordenada por este número.
+     */
+    adesaoNaSemana: 'Adesão ao plano nesta semana',
+    adesaoDe: 'Adesão de {nome} ao plano dele nesta semana: {taxa} por cento.',
+    semAdesao: 'Sem registro nesta semana para calcular a adesão.',
     semRespostaEtiqueta: '{n} sem resposta',
     nuncaRegistrou: 'nunca registrou nada',
     ultimoRegistro: 'último registro {data}',

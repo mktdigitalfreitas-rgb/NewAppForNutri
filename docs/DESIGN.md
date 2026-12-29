@@ -780,6 +780,85 @@ superfície real em que o texto cai — não sobre branco por reflexo).
 O menor par novo é 4,52:1, em texto `micro` de 11 px. Abaixo de 18 pt não há
 exceção de tamanho no AA, e por isso nenhum destes pares usa a faixa de 3:1.
 
+### Entregues na passada de layout (referência do dono do projeto)
+
+O dono do projeto mandou capturas de um anúncio de um produto de terceiro
+(FIIA) dizendo "a intenção é o layout ficar assim". **Nada da marca dele entrou
+aqui**: nome, logotipo, tipografia de marca e a identidade azul-escura são de
+terceiro e continuam sendo. O que foi aproveitado é **padrão de layout** —
+anel em vez de barra, linha compacta em vez de cartão alto, etiqueta sobre a
+foto, barra de adesão por pessoa. A identidade do NutriApp segue a mesma:
+verde, clara, arejada (ver `src/tema/marca.ts`).
+
+| componente | arquivo | propósito (uma frase) |
+| --- | --- | --- |
+| `ProgressBar` | `barra-progresso.tsx` | uma medida de uma pessoa contra o plano DELA, com rótulo e valor |
+| `MacroChips` | `chips-de-macro.tsx` | proteína / carbo / gordura em pílulas, onde não há meta |
+| `PlanMealRow` | `linha-de-refeicao.tsx` | uma refeição do plano em UMA linha, com marcação à esquerda |
+| `rotuloDeAba` | `rotulo-de-aba.tsx` | rótulo de aba que quebra em duas linhas em vez de virar "Pro…" |
+
+#### Por que anel e não barra em "Hoje"
+
+A barra responde "quanto falta" comparando duas pontas; o anel responde "quanto
+já" com o número no centro, que é a pergunta de um segundo. O anel conta kcal
+quando há meta de kcal, e refeições cumpridas quando a exibição de calorias
+está desligada — ele nunca some, e nenhum número aparece só porque ele existe.
+Acima da meta o arco vira âmbar, **nunca vermelho** (regra do no-blame red).
+
+#### Por que a barra de adesão não é classificação
+
+A referência mostra porcentagem por pessoa. O PRD proíbe ranking público e
+comparação entre pacientes, e a barra respeita isso por construção:
+
+- é **uma** barra por cartão, do paciente com o plano **dele** — nunca duas
+  lado a lado para comparar;
+- a lista **não** é ordenada por ela (a ordem continua sendo: quem pediu para
+  entrar, quem está sem resposta, quem está sem registro, depois nome);
+- o texto diz "Adesão ao plano nesta semana", não "desempenho" nem "nota";
+- sem registro na semana, não há barra: aparece a frase "Sem registro nesta
+  semana para calcular a adesão", em vez de um zero que parece reprovação.
+
+#### Etiquetas sobre a foto
+
+Pílula **opaca** (cor de cartão), no máximo quatro com "+N", escondidas do
+leitor de tela porque repetem a lista logo abaixo. O aviso de que o valor é
+**estimativa** continua ACIMA da lista, e o total continua com `≈` — exigência
+do PRD §2.4, que nenhum arranjo visual tem permissão de remover.
+
+#### O rótulo de aba cortado ("Me…", "Diá…", "Pro…", "Co…")
+
+**A causa não era a fonte: era a largura, e a largura sumia em abas
+invisíveis.** Medido no DOM do build web (Chrome headless, CDP, barra do
+paciente aberta com dados reais), a barra tinha **onze** itens e não seis: as
+cinco telas sem aba própria (`registrar`, `analisar-foto`, `medidas`,
+`lembretes`, `triagem`) usavam `tabBarButton: () => null`, que não desenha o
+botão mas **deixa o invólucro `flex: 1` no leiaute**. Em 400 px isso dá 36 px
+por aba em vez de 66 px — e "Progresso", que ocupa 49 px a 10 px de fonte, não
+cabia.
+
+Correção, em `src/ui/rotulo-de-aba.tsx`:
+
+| peça | o que faz |
+| --- | --- |
+| `abaOculta` | `tabBarButton: () => null` **e** `tabBarItemStyle: { display: 'none' }` — o primeiro mantém a rota viva, o segundo tira o item do leiaute |
+| `rotuloDeAba` | rótulo próprio: UMA linha, 10 px, teto de ampliação de fonte em 1,3× |
+| margem `-5` | devolve ao texto os 5 px de respiro que o item reserva de cada lado (`tabVerticalUiKit`, `padding: 5`, não configurável), sem passar da borda da aba |
+| `maxWidth: 9999` | só por causa da web: o `Text` de uma linha ganha `max-width: 100%` no RNW, que anularia a margem negativa. No nativo esse limite não existe |
+
+Medição depois da correção (sem corte em nenhuma largura, uma linha em todas):
+
+| largura da janela | item | maior rótulo | cortado? |
+| --- | --- | --- | --- |
+| 320 px | 53 px | "Progresso", 49 px | não |
+| 360 px | 60 px | "Progresso", 49 px | não |
+| 400 px | 67 px | "Progresso", 49 px | não |
+
+Duas linhas foram tentadas antes e **descartadas**: quebravam a palavra ao meio
+("Progr/esso"), que é pior do que o corte. A barra ficou com `58 + inset` de
+altura (28 do ícone + 13 do rótulo + 10 de respiro, com folga para fonte
+ampliada) — alvo de toque bem acima dos 44 px do WCAG 2.5.8. "Meu plano" virou
+"Plano" só no rótulo da aba; o título da tela continua "Meu plano".
+
 ### Ainda não entregues (Rodada 3 em diante)
 
 `IconButton`, `LineChart`/`BarChart` (hoje `grafico.tsx` cobre o essencial),

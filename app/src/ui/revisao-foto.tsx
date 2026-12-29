@@ -15,6 +15,7 @@ import { Card } from './cartao';
 import { EmptyState } from './vazio';
 import { Skeleton } from './esqueleto';
 import { kcalComOrigem, type ItemDeRefeicao } from './cartao-refeicao';
+import { MacroChips, type ChipDeMacro } from './chips-de-macro';
 
 /**
  * Quanto a análise confia no item. Três níveis, em palavras.
@@ -52,6 +53,73 @@ function SeloDeConfianca({ nivel }: { nivel: Confianca }) {
         color={cor}
       />
       <Txt tipo="legenda" style={{ color: cor }}>{textoDeConfianca[nivel]}</Txt>
+    </View>
+  );
+}
+
+/**
+ * As etiquetas de alimento SOBRE a foto.
+ *
+ * Por que sobre a foto e não só na lista: a pergunta de quem está nesta tela é
+ * "ele viu o que eu comi?". Ver "Arroz · 120 g" em cima do prato responde isso
+ * antes de qualquer leitura de lista.
+ *
+ * Decisões:
+ *  1. Pílula OPACA (a mesma cor de cartão), não vidro: sobre uma foto
+ *     qualquer, translúcido não garante contraste — e aqui há texto.
+ *  2. No máximo quatro, com "+N" no fim. A foto some atrás de oito etiquetas,
+ *     e a lista completa está logo abaixo.
+ *  3. Escondidas do leitor de tela: são a mesma informação da lista, e ouvir
+ *     tudo duas vezes é pior do que não ouvir a segunda.
+ */
+function EtiquetasSobreAFoto({ itens }: { itens: ItemAnalisado[] }) {
+  const cores = useCores();
+  const TETO = 4;
+  const visiveis = itens.slice(0, TETO);
+  const restantes = itens.length - visiveis.length;
+
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        position: 'absolute',
+        left: espaco.md,
+        right: espaco.md,
+        bottom: espaco.md,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: espaco.sm,
+      }}
+    >
+      {visiveis.map((item) => (
+        <View
+          key={item.id}
+          style={{
+            backgroundColor: cores.cartao,
+            borderRadius: raio.cheio,
+            paddingHorizontal: espaco.md,
+            paddingVertical: espaco.xs,
+            maxWidth: '100%',
+          }}
+        >
+          <Txt tipo="legenda" numberOfLines={1}>
+            {item.medida ? `${item.nome} · ${item.medida}` : item.nome}
+          </Txt>
+        </View>
+      ))}
+      {restantes > 0 ? (
+        <View
+          style={{
+            backgroundColor: cores.cartao,
+            borderRadius: raio.cheio,
+            paddingHorizontal: espaco.md,
+            paddingVertical: espaco.xs,
+          }}
+        >
+          <Txt tipo="legenda" cor="apagado">{`+${restantes}`}</Txt>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -177,6 +245,7 @@ export function PhotoReview({
   itens,
   estado = 'pronto',
   kcalTotal,
+  macros,
   mensagemDeErro,
   onEditarItem,
   onRemoverItem,
@@ -193,6 +262,8 @@ export function PhotoReview({
   estado?: 'analisando' | 'pronto' | 'erro';
   /** Total já somado pela tela. Sem ele, o componente soma o que tem. */
   kcalTotal?: number;
+  /** Proteína, carboidrato e gordura já formatados pela tela. */
+  macros?: ChipDeMacro[];
   mensagemDeErro?: string;
   onEditarItem?: (id: string) => void;
   onRemoverItem?: (id: string) => void;
@@ -215,12 +286,17 @@ export function PhotoReview({
         estado === 'analisando' ? (
           <FotoEmAnalise uri={fotoUri} />
         ) : (
-          <Image
-            source={{ uri: fotoUri }}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-            style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: raio.xl, backgroundColor: cores.neutroFraco }}
-          />
+          <View>
+            <Image
+              source={{ uri: fotoUri }}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: raio.xl, backgroundColor: cores.neutroFraco }}
+            />
+            {estado === 'pronto' && itens.length > 0 ? (
+              <EtiquetasSobreAFoto itens={itens} />
+            ) : null}
+          </View>
         )
       ) : null}
 
@@ -306,6 +382,15 @@ export function PhotoReview({
                 {Math.round(total)} kcal
               </Txt>
             </View>
+
+            {/*
+              Os macros em pílulas, logo abaixo do total: junto do número a que
+              pertencem, e sem barra — não há meta por refeição, e barra sem
+              meta sugere um limite que ninguém combinou.
+            */}
+            {macros && macros.length > 0 ? (
+              <MacroChips macros={macros} style={{ paddingTop: espaco.sm }} />
+            ) : null}
           </View>
 
           {onAdicionarItem ? (

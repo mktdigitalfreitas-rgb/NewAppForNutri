@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
 import type { RefeicaoDoPlano, TarefaDaRotina, TelaDeHoje } from '@/api/tipos';
@@ -15,7 +15,7 @@ import {
   Tela,
   Txt,
 } from '@/componentes/base';
-import { BarraDaMeta } from '@/componentes/nutrientes';
+import { Badge, PlanMealRow, ProgressRing } from '@/ui';
 import { CartaoDeAgua } from '@/funcionalidades/agua/cartao-agua';
 import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
@@ -117,16 +117,38 @@ export default function Hoje() {
   const cumpridas = dados.plan.filter((r) => otimista[r.id] ?? r.done).length;
   const ehHoje = data === hojeNoAparelho();
 
+  /*
+    A refeição da vez, que ganha contorno verde: a primeira ainda não cumprida,
+    na ordem em que a API manda o plano (que é a ordem dos horários).
+
+    Só existe quando se está olhando HOJE. Num dia passado não há "a seguir" —
+    marcar uma refeição de anteontem como "a próxima" seria cobrança.
+  */
+  const pendentes = dados.plan.filter(
+    (refeicao) => !(otimista[refeicao.id] ?? refeicao.done ?? false),
+  );
+  const proxima = ehHoje
+    ? (pendentes.find((refeicao) => !refeicao.time || refeicao.time >= horaDoAparelho())?.id ??
+      // Todas as pendentes já passaram da hora: a da vez é a mais antiga, que
+      // continua sendo a próxima coisa a fazer. Sem cobrança nenhuma na tela.
+      pendentes[0]?.id ??
+      null)
+    : null;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         {/* Cabeçalho */}
         <View style={{ gap: espaco.xs }}>
-          <Txt tipo="titulo">
-            {ehHoje
-              ? t('comum.olaNome', { nome: primeiroNome(usuario?.name ?? '') })
-              : dataRelativa(data)}
-          </Txt>
+          <Linha gap={espaco.md} style={{ alignItems: 'center' }}>
+            <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+              {ehHoje
+                ? t('comum.olaNome', { nome: primeiroNome(usuario?.name ?? '') })
+                : dataRelativa(data)}
+            </Txt>
+            {/* Etiqueta de papel: diz de que lado do app a pessoa está. */}
+            <Badge texto={t('comum.papelPaciente')} tom="principal" />
+          </Linha>
           <Linha style={{ justifyContent: 'space-between' }}>
             <Txt cor="fraco">{dataRelativa(data)}</Txt>
             {dados.streak > 0 ? (
@@ -145,7 +167,19 @@ export default function Hoje() {
         {/* Convite para ligar os lembretes. Some depois de respondido. */}
         {ehHoje ? <ConviteDeLembretes /> : null}
 
-        {/* Resumo do dia */}
+        {/*
+          Resumo do dia, em ANEL e não em barra.
+
+          O anel mostra o número no centro e a meta logo abaixo: é a leitura de
+          um segundo que a tela precisa ter ("quanto já comi hoje"), sem obrigar
+          a comparar a ponta de uma barra com o fim dela.
+
+          Qual grandeza o anel conta depende do que existe:
+           - com caloria e meta ligadas, conta kcal (e as refeições viram a
+             linha de apoio logo abaixo);
+           - com a exibição de calorias DESLIGADA, conta refeições cumpridas.
+          O anel nunca desaparece, e nenhum número aparece por ele existir.
+        */}
         <Cartao style={{ gap: espaco.md }}>
           <Linha style={{ justifyContent: 'space-between' }}>
             <Txt tipo="secao">{t('hoje.seuDia')}</Txt>
@@ -153,30 +187,38 @@ export default function Hoje() {
           </Linha>
           <Txt tipo="legenda" cor="fraco">{resumo.explicacao}</Txt>
 
-          <Linha gap={espaco.xl}>
-            <View style={{ gap: 2 }}>
-              <Txt tipo="numero">
-                {cumpridas}
-                <Txt tipo="corpo" cor="apagado">{` / ${dados.plan.length}`}</Txt>
-              </Txt>
-              <Txt tipo="legenda" cor="apagado">{t('hoje.refeicoesDoPlano')}</Txt>
-            </View>
-            {/* O bloco de calorias só existe se a API mandou o número. */}
-            {dados.totals ? (
-              <View style={{ gap: 2 }}>
-                <Txt tipo="numero">{inteiro(dados.totals.kcal)}</Txt>
-                <Txt tipo="legenda" cor="apagado">{t('hoje.kcalRegistradas')}</Txt>
-              </View>
-            ) : null}
-          </Linha>
-
-          {dados.totals && dados.goals?.kcal ? (
-            <BarraDaMeta
-              valor={dados.totals.kcal}
-              meta={dados.goals.kcal}
-              rotulo={t('hoje.metaDoDia')}
-            />
-          ) : null}
+          <View style={{ alignItems: 'center', gap: espaco.sm }}>
+            {dados.totals && dados.goals?.kcal ? (
+              <>
+                <ProgressRing
+                  valor={dados.totals.kcal}
+                  meta={dados.goals.kcal}
+                  rotulo={t('hoje.deKcal', { meta: inteiro(dados.goals.kcal) })}
+                />
+                <Txt tipo="legenda" cor="apagado">
+                  {t('hoje.refeicoesCumpridas', {
+                    feitas: cumpridas,
+                    total: dados.plan.length,
+                  })}
+                </Txt>
+              </>
+            ) : (
+              <>
+                <ProgressRing
+                  valor={cumpridas}
+                  meta={Math.max(1, dados.plan.length)}
+                  unidade={t('hoje.unidadeRefeicoes')}
+                  rotulo={t('hoje.deRefeicoes', { meta: dados.plan.length })}
+                />
+                {/* Sem meta de kcal o número registrado ainda vale, se veio. */}
+                {dados.totals ? (
+                  <Txt tipo="legenda" cor="apagado">
+                    {inteiro(dados.totals.kcal)} {t('hoje.kcalRegistradas')}
+                  </Txt>
+                ) : null}
+              </>
+            )}
+          </View>
         </Cartao>
 
         {/* O plano do dia */}
@@ -187,73 +229,70 @@ export default function Hoje() {
               <Txt cor="fraco">{t('hoje.semPlano')}</Txt>
             </Cartao>
           ) : (
-            dados.plan.map((refeicao) => {
-              const feito = otimista[refeicao.id] ?? refeicao.done ?? false;
-              return (
-                <Cartao key={refeicao.id} style={{ gap: espaco.sm }}>
-                  <Linha style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Linha gap={espaco.sm}>
-                        <Txt tipo="corpoForte">{refeicao.name}</Txt>
-                        {refeicao.time ? (
-                          <Txt tipo="legenda" cor="apagado">{refeicao.time}</Txt>
+            /*
+              Um cartão para o dia inteiro, uma LINHA por refeição.
+
+              Antes era um cartão alto por refeição: com cinco refeições era
+              preciso rolar para saber se faltava alguma, que é justamente a
+              pergunta que traz a pessoa a esta tela. A linha compacta cabe
+              toda na primeira dobra.
+
+              A descrição e as substituições NÃO sumiram: entram dentro da
+              linha, alinhadas com o nome. Compactar não é apagar.
+            */
+            <Cartao style={{ gap: espaco.xs, paddingHorizontal: espaco.xs }}>
+              {dados.plan.map((refeicao) => {
+                const feito = otimista[refeicao.id] ?? refeicao.done ?? false;
+                const ehAProxima = refeicao.id === proxima;
+                return (
+                  <PlanMealRow
+                    key={refeicao.id}
+                    nome={refeicao.name}
+                    horario={refeicao.time}
+                    // A kcal planejada respeita a chave de exibição: a API
+                    // omite o campo, e aí nada é desenhado.
+                    kcal={
+                      refeicao.kcal != null
+                        ? t('hoje.kcalCurto', { kcal: inteiro(refeicao.kcal) })
+                        : null
+                    }
+                    feita={feito}
+                    proxima={ehAProxima}
+                    ocupado={marcandoRefeicao === refeicao.id}
+                    rotuloDeAcao={
+                      feito
+                        ? t('hoje.desmarcar', { refeicao: refeicao.name })
+                        : t('hoje.marcarComoFeita', { refeicao: refeicao.name })
+                    }
+                    onAlternar={() => void marcar(refeicao)}
+                  >
+                    {refeicao.description || refeicao.substitutions || ehAProxima ? (
+                      <View style={{ paddingLeft: 28 + espaco.md, gap: espaco.xs }}>
+                        {ehAProxima ? (
+                          <Txt tipo="legenda" cor="principal">{t('hoje.proximaRefeicao')}</Txt>
                         ) : null}
-                      </Linha>
-                      {refeicao.description ? (
-                        <Txt tipo="legenda" cor="fraco">{refeicao.description}</Txt>
-                      ) : null}
-                      {/* A kcal planejada também respeita a chave. */}
-                      {refeicao.kcal != null ? (
-                        <Txt tipo="legenda" cor="apagado">
-                          {t('hoje.kcalPrevistas', { kcal: inteiro(refeicao.kcal) })}
-                        </Txt>
-                      ) : null}
-                    </View>
-
-                    <Pressable
-                      onPress={() => void marcar(refeicao)}
-                      disabled={marcandoRefeicao === refeicao.id}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: feito }}
-                      accessibilityLabel={
-                        feito
-                          ? t('hoje.desmarcar', { refeicao: refeicao.name })
-                          : t('hoje.marcarComoFeita', { refeicao: refeicao.name })
-                      }
-                      style={({ pressed }) => ({
-                        width: 48,
-                        height: 48,
-                        borderRadius: raio.cheio,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: feito ? cores.principal : cores.neutroFraco,
-                        opacity: pressed ? 0.7 : 1,
-                      })}
-                    >
-                      <Ionicons
-                        name={feito ? 'checkmark' : 'add'}
-                        size={24}
-                        color={feito ? cores.principalTexto : cores.textoFraco}
-                      />
-                    </Pressable>
-                  </Linha>
-
-                  {refeicao.substitutions ? (
-                    <Linha gap={espaco.xs} style={{ alignItems: 'flex-start' }}>
-                      <Ionicons
-                        name="swap-horizontal"
-                        size={14}
-                        color={cores.textoApagado}
-                        style={{ marginTop: 2 }}
-                      />
-                      <Txt tipo="legenda" cor="apagado" style={{ flex: 1 }}>
-                        {refeicao.substitutions}
-                      </Txt>
-                    </Linha>
-                  ) : null}
-                </Cartao>
-              );
-            })
+                        {refeicao.description ? (
+                          <Txt tipo="legenda" cor="fraco">{refeicao.description}</Txt>
+                        ) : null}
+                        {refeicao.substitutions ? (
+                          <Linha gap={espaco.xs} style={{ alignItems: 'flex-start' }}>
+                            <Ionicons
+                              name="swap-horizontal"
+                              size={14}
+                              color={cores.textoApagado}
+                              style={{ marginTop: 2 }}
+                            />
+                            <Txt tipo="legenda" cor="apagado" style={{ flex: 1 }}>
+                              {refeicao.substitutions}
+                            </Txt>
+                          </Linha>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </PlanMealRow>
+                );
+              })}
+            </Cartao>
           )}
         </View>
 
@@ -288,6 +327,16 @@ export default function Hoje() {
                 mostrarCalorias={dados.settings.showCalories}
                 onPress={() => router.push('/(paciente)/diario')}
               >
+                {/*
+                  A orientação do profissional, com um círculo de quem falou ao
+                  lado — é o que faz a frase parecer dita por uma PESSOA e não
+                  um aviso do sistema.
+
+                  O círculo traz o emoji escolhido pelo nutricionista quando ele
+                  escolheu um, e o ícone de pessoa quando não. A inicial do nome
+                  dele ficaria melhor, mas `/me/today` não devolve esse nome
+                  (ver o relatório ao orquestrador: depende do agente funcional).
+                */}
                 {refeicao.comments.map((comentario) => (
                   <Linha
                     key={comentario.id}
@@ -299,7 +348,24 @@ export default function Hoje() {
                       alignItems: 'flex-start',
                     }}
                   >
-                    <Txt>{comentario.emoji ?? '💬'}</Txt>
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: raio.cheio,
+                        backgroundColor: cores.cartao,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {comentario.emoji ? (
+                        <Txt>{comentario.emoji}</Txt>
+                      ) : (
+                        <Ionicons name="person" size={16} color={cores.principal} />
+                      )}
+                    </View>
                     <View style={{ flex: 1, gap: 2 }}>
                       {comentario.body ? (
                         <Txt tipo="legenda" style={{ flex: 1 }}>{comentario.body}</Txt>
@@ -398,6 +464,16 @@ export default function Hoje() {
       </Tela>
     </SafeAreaView>
   );
+}
+
+/**
+ * A hora do APARELHO como "HH:MM", no mesmo formato em que o plano guarda os
+ * horários — é o que permite comparar os dois com `>=`, sem fuso, sem parse e
+ * sem dependência de data.
+ */
+function horaDoAparelho(): string {
+  const agora = new Date();
+  return `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
 }
 
 function somarUmDia(data: string, dias: number): string {

@@ -22,6 +22,7 @@ import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, iniciais, primeiroNome } from '@/formato';
 import { t, tn } from '@/i18n';
+import { ProgressBar } from '@/ui';
 import { espaco, raio, useCores } from '@/tema';
 
 interface RespostaDaLista {
@@ -221,20 +222,43 @@ export default function Pacientes() {
                         {paciente.goal ?? t('pacientes.semObjetivo')}
                       </Txt>
                     </View>
+                    {/*
+                      A porcentagem à direita do nome, como número e não como
+                      nota: é a adesão DESTE paciente ao plano DELE. A lista
+                      continua ordenada por quem precisa de resposta e depois
+                      por nome — nunca por este número (PRD: é proibido ranking
+                      e comparação entre pacientes).
+                    */}
+                    {paciente.weekRate !== null ? (
+                      <Txt tipo="corpoForte" cor="fraco">{`${paciente.weekRate}%`}</Txt>
+                    ) : null}
                     <Ionicons name="chevron-forward" size={20} color={cores.textoApagado} />
                   </Linha>
 
+                  {paciente.weekRate !== null ? (
+                    <ProgressBar
+                      fracao={paciente.weekRate / 100}
+                      rotulo={t('pacientes.adesaoNaSemana')}
+                      frase={t('pacientes.adesaoDe', {
+                        nome: primeiroNome(paciente.name),
+                        taxa: paciente.weekRate,
+                      })}
+                    />
+                  ) : (
+                    <Txt tipo="legenda" cor="apagado">{t('pacientes.semAdesao')}</Txt>
+                  )}
+
+                  {/*
+                    Uma linha só para o resto do estado. Antes eram duas; nada
+                    foi retirado — o que havia em duas linhas cabe nesta, e o
+                    que estava escrito ("45% na semana") virou a barra acima.
+                  */}
                   <Linha style={{ gap: espaco.sm, flexWrap: 'wrap' }}>
                     {paciente.status === 'pending' ? (
                       <Etiqueta texto={t('pacientes.pediuParaEntrar')} cor={cores.aviso} fundo={cores.avisoFraco} />
                     ) : (
                       <EtiquetaDeAderencia estado={paciente.weekState} />
                     )}
-                    {paciente.weekRate !== null ? (
-                      <Txt tipo="legenda" cor="fraco">
-                        {t('pacientes.naSemana', { taxa: paciente.weekRate })}
-                      </Txt>
-                    ) : null}
                     {paciente.unreadMessages > 0 ? (
                       <Etiqueta
                         texto={t('pacientes.semRespostaEtiqueta', { n: paciente.unreadMessages })}
@@ -242,16 +266,15 @@ export default function Pacientes() {
                         fundo={cores.alertaFraco}
                       />
                     ) : null}
+                    <Txt tipo="legenda" cor="apagado" style={{ flexShrink: 1 }}>
+                      {paciente.lastActivityDate === null
+                        ? t('pacientes.nuncaRegistrou')
+                        : t('pacientes.ultimoRegistro', {
+                            data: dataRelativa(paciente.lastActivityDate),
+                          })}
+                      {paciente.lastWeightKg !== null ? ` · ${paciente.lastWeightKg} kg` : ''}
+                    </Txt>
                   </Linha>
-
-                  <Txt tipo="legenda" cor="apagado">
-                    {paciente.lastActivityDate === null
-                      ? t('pacientes.nuncaRegistrou')
-                      : t('pacientes.ultimoRegistro', {
-                          data: dataRelativa(paciente.lastActivityDate),
-                        })}
-                    {paciente.lastWeightKg !== null ? ` · ${paciente.lastWeightKg} kg` : ''}
-                  </Txt>
                 </Cartao>
               </Pressable>
             ))}

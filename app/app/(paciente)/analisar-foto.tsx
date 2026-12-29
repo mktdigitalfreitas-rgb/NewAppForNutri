@@ -7,11 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { ItemDaRefeicao, RefeicaoDoPlano, ResultadoDaAnalise } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Etiqueta, Linha, Tela, Txt } from '@/componentes/base';
-import { Nutrientes } from '@/componentes/nutrientes';
 import { useToken } from '@/estado/sessao';
 import { gramas, hoje, inteiro } from '@/formato';
 import { t, tn } from '@/i18n';
-import { Chip, PhotoReview } from '@/ui';
+import { Chip, PhotoReview, type ChipDeMacro } from '@/ui';
 import { itensDaAnalise } from '@/funcionalidades/fotos/itens-do-cartao';
 import { espaco, useCores } from '@/tema';
 
@@ -229,6 +228,7 @@ export default function AnalisarFoto() {
           mensagemDeErro={erro ?? undefined}
           itens={itensDaAnalise(itens)}
           kcalTotal={somar(itens)?.kcal}
+          macros={macrosEmChips(somar(itens))}
           onEditarItem={(id) => setEmEdicao(Number(id))}
           onRemoverItem={(id) => {
             const indice = Number(id);
@@ -282,11 +282,14 @@ export default function AnalisarFoto() {
           <Aviso tipo="atencao" texto={tn('foto.naoEncontrados', resultado.unmatchedCount)} />
         ) : null}
 
-        {/* Os macros: o total de kcal o PhotoReview já mostra. */}
+        {/*
+          O total e os macros agora vivem DENTRO do PhotoReview, junto da lista
+          que os gerou (o "≈ 520 kcal" com as pílulas P / C / G logo abaixo).
+          Aqui fica só a fonte dos números, exigida pela licença da TACO e pelo
+          PRD §2.4 — e que não sai da tela por nenhum motivo de desenho.
+        */}
         {itens.length > 0 ? (
-          <Cartao style={{ gap: espaco.md }}>
-            <Nutrientes totais={somar(itens)} />
-            {/* A fonte dos números, exigida pela licença da TACO e pelo PRD §2.4. */}
+          <Cartao>
             <Txt tipo="legenda" cor="apagado">{t('comum.fonteTaco')}</Txt>
           </Cartao>
         ) : null}
@@ -380,6 +383,32 @@ export default function AnalisarFoto() {
 function arredonda(valor: number | undefined, fator: number): number | undefined {
   if (valor === undefined) return undefined;
   return Math.round(valor * fator * 10) / 10;
+}
+
+/**
+ * Os macros do prato em pílulas: "P 38 g", "C 54 g", "G 14 g".
+ *
+ * Devolve `undefined` quando não há caloria — é a mesma regra do resto do app:
+ * com a exibição de calorias desligada a API OMITE os campos e nada é
+ * desenhado, em vez de aparecer uma pílula vazia ou um traço.
+ */
+function macrosEmChips(
+  totais: { protein_g: number; carb_g: number; fat_g: number } | undefined,
+): ChipDeMacro[] | undefined {
+  if (!totais) return undefined;
+  return [
+    {
+      sigla: t('comum.siglaProteina'),
+      nome: t('comum.proteina'),
+      valor: gramas(totais.protein_g),
+    },
+    {
+      sigla: t('comum.siglaCarboidrato'),
+      nome: t('comum.carboidrato'),
+      valor: gramas(totais.carb_g),
+    },
+    { sigla: t('comum.siglaGordura'), nome: t('comum.gordura'), valor: gramas(totais.fat_g) },
+  ];
 }
 
 function somar(itens: ItemDaRefeicao[]) {

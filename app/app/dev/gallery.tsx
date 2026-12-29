@@ -14,8 +14,11 @@ import {
   GlassCard,
   LogoMarca,
   MacroBars,
+  MacroChips,
   MealCard,
   PhotoReview,
+  PlanMealRow,
+  ProgressBar,
   ProgressRing,
   Screen,
   Skeleton,
@@ -438,6 +441,46 @@ function Componentes() {
             />
           ))}
         </Fila>
+      </Bloco>
+
+      <Bloco nome="ProgressBar">
+        <Card style={{ gap: espaco.md }}>
+          <ProgressBar fracao={0.82} rotulo="Adesão ao plano nesta semana" valorTexto="82%" />
+          <ProgressBar fracao={0.31} rotulo="Adesão ao plano nesta semana" valorTexto="31%" />
+          <Rotulo texto="acima do combinado: âmbar, nunca vermelho" />
+          <ProgressBar fracao={1.2} rotulo="Meta do dia" valorTexto="120%" />
+        </Card>
+      </Bloco>
+
+      <Bloco nome="MacroChips">
+        <Card>
+          <MacroChips
+            macros={[
+              { sigla: 'P', nome: 'Proteína', valor: '38 g' },
+              { sigla: 'C', nome: 'Carboidrato', valor: '54 g' },
+              { sigla: 'G', nome: 'Gordura', valor: '14 g' },
+            ]}
+          />
+        </Card>
+      </Bloco>
+
+      <Bloco nome="PlanMealRow">
+        <Card style={{ gap: espaco.xs, paddingHorizontal: espaco.xs }}>
+          <PlanMealRow nome="Café da manhã" horario="07:00" kcal="320 kcal" feita onAlternar={() => undefined} />
+          <PlanMealRow
+            nome="Almoço"
+            horario="12:30"
+            kcal="620 kcal"
+            proxima
+            onAlternar={() => undefined}
+          >
+            <Txt tipo="legenda" cor="fraco" style={{ paddingLeft: 40 }}>
+              Arroz, feijão, salada e uma proteína.
+            </Txt>
+          </PlanMealRow>
+          <PlanMealRow nome="Lanche da tarde" horario="16:00" onAlternar={() => undefined} />
+          <PlanMealRow nome="Jantar" horario="20:00" kcal="480 kcal" ocupado onAlternar={() => undefined} />
+        </Card>
       </Bloco>
 
       <Bloco nome="MacroBars">

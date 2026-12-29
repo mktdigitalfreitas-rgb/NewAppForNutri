@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/i18n';
 import { corDeIcone, useCores } from '@/tema';
+import { abaOculta, rotuloDeAba } from '@/ui';
 
 /**
  * As abas do nutricionista.
@@ -14,13 +16,19 @@ import { corDeIcone, useCores } from '@/tema';
  */
 export default function LayoutDoNutricionista() {
   const cores = useCores();
+  const areaSegura = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: cores.principal,
         tabBarInactiveTintColor: cores.textoApagado,
-        tabBarStyle: { backgroundColor: cores.cartao, borderTopColor: cores.borda },
+        // Mesma altura das abas do paciente — ver o comentário lá.
+        tabBarStyle: {
+          backgroundColor: cores.cartao,
+          borderTopColor: cores.borda,
+          height: 58 + areaSegura.bottom,
+        },
         sceneStyle: { backgroundColor: cores.fundo },
       }}
     >
@@ -28,6 +36,7 @@ export default function LayoutDoNutricionista() {
         name="index"
         options={{
           title: t('abas.pacientes'),
+          tabBarLabel: rotuloDeAba(t('abas.pacientes')),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="people" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -37,6 +46,7 @@ export default function LayoutDoNutricionista() {
         name="feed"
         options={{
           title: t('abas.atividade'),
+          tabBarLabel: rotuloDeAba(t('abas.atividade')),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="pulse" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -46,6 +56,7 @@ export default function LayoutDoNutricionista() {
         name="ferramentas"
         options={{
           title: t('abas.ferramentas'),
+          tabBarLabel: rotuloDeAba(t('abas.ferramentas')),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="construct" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -55,6 +66,7 @@ export default function LayoutDoNutricionista() {
         name="perfil"
         options={{
           title: t('abas.perfil'),
+          tabBarLabel: rotuloDeAba(t('abas.perfil')),
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoApagado)} />
           ),
@@ -71,9 +83,10 @@ export default function LayoutDoNutricionista() {
         Foi assim que "Cadastrar paciente" e mais cinco telas ficaram
         inalcançáveis.
 
-        `tabBarButton: () => null` não desenha o botão e mantém a rota viva.
+        `abaOculta` não desenha o botão, mantém a rota viva E tira o item do
+        leiaute da barra (`display: 'none'`) — ver `src/ui/rotulo-de-aba.tsx`.
       */}
-      <Tabs.Screen name="novo-paciente" options={{ tabBarButton: () => null }} />
+      <Tabs.Screen name="novo-paciente" options={abaOculta} />
     </Tabs>
   );
 }
