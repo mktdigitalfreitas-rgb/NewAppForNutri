@@ -26,6 +26,13 @@ interface RespostaDoPlano {
 
 /** O rascunho de uma refeição é texto, inclusive a kcal: o campo é texto. */
 interface RascunhoDeRefeicao {
+  /**
+   * O id da refeição que já está no plano. É o que impede o salvamento de
+   * criar linhas novas e deixar todo "Fiz ✓" do paciente órfão (achado B3):
+   * com o id, a API atualiza a linha existente no lugar. Refeição acrescentada
+   * aqui não tem id, e é isso que diz à API que ela é nova.
+   */
+  id: number | null;
   name: string;
   time: string;
   description: string;
@@ -34,6 +41,7 @@ interface RascunhoDeRefeicao {
 }
 
 interface RascunhoDeTarefa {
+  id: number | null;
   kind: TarefaDaRotina['kind'];
   label: string;
   target: string;
@@ -86,6 +94,7 @@ export default function PlanoDoPaciente() {
   function abrirPlano() {
     setRefeicoes(
       (dados?.meals ?? []).map((refeicao) => ({
+        id: refeicao.id,
         name: refeicao.name,
         time: refeicao.time ?? '',
         description: refeicao.description ?? '',
@@ -100,6 +109,7 @@ export default function PlanoDoPaciente() {
   function abrirRotina() {
     setTarefas(
       (dados?.routine ?? []).map((tarefa) => ({
+        id: tarefa.id,
         kind: tarefa.kind,
         label: tarefa.label,
         target: tarefa.target === null || tarefa.target === undefined ? '' : String(tarefa.target),
@@ -122,6 +132,7 @@ export default function PlanoDoPaciente() {
           meals: refeicoes
             .filter((refeicao) => refeicao.name.trim().length > 0)
             .map((refeicao) => ({
+              id: refeicao.id,
               name: refeicao.name.trim(),
               time: refeicao.time.trim() || null,
               description: refeicao.description.trim() || null,
@@ -152,6 +163,7 @@ export default function PlanoDoPaciente() {
           tasks: tarefas
             .filter((tarefa) => tarefa.label.trim().length > 0)
             .map((tarefa) => ({
+              id: tarefa.id,
               kind: tarefa.kind,
               label: tarefa.label.trim(),
               target: paraNumero(tarefa.target),
@@ -269,7 +281,7 @@ export default function PlanoDoPaciente() {
                 onPress={() =>
                   setRefeicoes((atual) => [
                     ...(atual ?? []),
-                    { name: '', time: '', description: '', kcal: '', substitutions: '' },
+                    { id: null, name: '', time: '', description: '', kcal: '', substitutions: '' },
                   ])
                 }
               />
@@ -394,7 +406,7 @@ export default function PlanoDoPaciente() {
                 onPress={() =>
                   setTarefas((atual) => [
                     ...(atual ?? []),
-                    { kind: 'other', label: '', target: '', unit: '' },
+                    { id: null, kind: 'other', label: '', target: '', unit: '' },
                   ])
                 }
               />
