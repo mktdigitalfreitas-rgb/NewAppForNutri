@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { decidirAcessoProtegido } from './acesso';
 import { Platform } from 'react-native';
 import { chamarApi, ErroDaApi } from '@/api/cliente';
 import { limparTudoDoAparelho } from './guardado';
@@ -64,6 +65,11 @@ interface Sessao {
   aceitarResposta: (resposta: RespostaDeEntrada) => Promise<Usuario>;
   sair: () => Promise<void>;
   recarregarUsuario: () => Promise<void>;
+  /**
+   * Passa a valer um token novo (troca de senha). Guarda e confirma quem é o
+   * usuário COM ELE — nunca com o anterior, que a troca acabou de invalidar.
+   */
+  trocarToken: (novoToken: string) => Promise<void>;
   /** Chamada pelas telas quando a API responde 401. */
   sessaoExpirou: () => Promise<void>;
 }
@@ -139,6 +145,13 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
     await aplicar(null, null);
   }, [aplicar]);
 
+  const trocarToken = useCallback(async (novoToken: string) => {
+    await guardar(novoToken);
+    setToken(novoToken);
+    const resposta = await chamarApi<{ user: Usuario }>('/auth/me', { token: novoToken });
+    setUsuario(resposta.user);
+  }, []);
+
   const recarregarUsuario = useCallback(async () => {
     if (!token) return;
     const resposta = await chamarApi<{ user: Usuario }>('/auth/me', { token });
@@ -154,9 +167,10 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
       aceitarResposta,
       sair,
       recarregarUsuario,
+      trocarToken,
       sessaoExpirou: sair,
     }),
-    [carregando, token, usuario, entrar, aceitarResposta, sair, recarregarUsuario],
+    [carregando, token, usuario, entrar, aceitarResposta, sair, recarregarUsuario, trocarToken],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
@@ -169,14 +183,27 @@ export function useSessao(): Sessao {
 }
 
 /**
- * O token, para quem vai chamar a API. Lança se não houver — as telas de
- * dentro do app só são montadas com sessão, então a ausência aqui é defeito
- * de navegação, não caso de uso.
+ * O token, para quem vai chamar a API.
+ *
+ * Aqui ficava um `throw` quando não havia token — e era ele que transformava
+ * "Sair da conta" numa tela de erro com rastro de pilha (achado B2): ao sair,
+ * o token some um instante antes de a tela protegida ser desmontada. A
+ * proteção continua (a tela não opera sem sessão), mas o desfecho agora é
+ * voltar para a entrada, que é para onde a pessoa está indo.
+ *
+ * Sem sessão, o token devolvido é a string vazia: `chamarApi` recusa a chamada
+ * na hora, sem bater no servidor, enquanto a navegação acontece.
  */
 export function useToken(): string {
-  const { token } = useSessao();
-  if (!token) throw new Error('tela protegida montada sem sessão');
-  return token;
+  const { token, carregando } = useSessao();
+  const router = useRouter();
+  const decisao = decidirAcessoProtegido({ carregando, token });
+
+  useEffect(() => {
+    if (decisao === 'voltarParaEntrada') router.replace('/entrada/entrar');
+  }, [decisao, router]);
+
+  return token ?? '';
 }
 
 /**
@@ -190,7 +217,7 @@ export function useTrataErro(): (erro: unknown) => string {
   return useCallback(
     (erro: unknown) => {
       if (erro instanceof ErroDaApi && erro.sessaoExpirou) {
-        void sessaoExpirou().then(() => router.replace('/entrar'));
+        void sessaoExpirou().then(() => router.replace('/entrada/entrar'));
         return 'A sua sessão expirou. Entre novamente.';
       }
       if (erro instanceof Error && erro.message) return erro.message;

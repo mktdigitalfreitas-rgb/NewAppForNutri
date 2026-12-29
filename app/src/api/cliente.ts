@@ -50,6 +50,14 @@ export interface OpcoesDaChamada {
 export async function chamarApi<T>(caminho: string, opcoes: OpcoesDaChamada = {}): Promise<T> {
   const { token, corpo, metodo = 'GET', tempoLimite = 20 } = opcoes;
 
+  // Token vazio é o que `useToken` devolve numa tela protegida sem sessão —
+  // durante o instante entre sair da conta e a entrada aparecer. Recusar aqui
+  // poupa uma ida ao servidor que só poderia voltar 401, e dá à tela o erro
+  // que ela já sabe tratar (achado B2).
+  if (token === '') {
+    throw new ErroDaApi(401, 'sem_sessao', 'A sua sessão expirou. Entre novamente.');
+  }
+
   const controle = new AbortController();
   const relogio = setTimeout(() => controle.abort(), tempoLimite * 1000);
 
