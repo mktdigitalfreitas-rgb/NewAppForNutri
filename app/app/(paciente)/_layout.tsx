@@ -115,11 +115,24 @@ export default function LayoutDoPaciente() {
         }}
       />
       {/* Telas de dentro, alcançadas pelos botões e não pela barra de abas. */}
-      <Tabs.Screen name="registrar" options={{ href: null }} />
-      <Tabs.Screen name="analisar-foto" options={{ href: null }} />
-      <Tabs.Screen name="medidas" options={{ href: null }} />
-      <Tabs.Screen name="lembretes" options={{ href: null }} />
-      <Tabs.Screen name="triagem" options={{ href: null }} />
+      {/*
+        Telas que existem mas não têm aba própria: abertas por botão.
+
+        NÃO use `href: null` aqui. No expo-router 58 ele virou `hidden: true`,
+        e o tipo do navegador diz o que isso faz: "Hides the tab item. If the
+        screen is focused, the navigator redirects to its initial visible
+        screen." Ou seja, o `router.push` até acontece e a tela é descartada
+        no mesmo instante — o botão parece morto, sem erro nenhum no console.
+        Foi assim que "Cadastrar paciente" e mais cinco telas ficaram
+        inalcançáveis.
+
+        `tabBarButton: () => null` não desenha o botão e mantém a rota viva.
+      */}
+      <Tabs.Screen name="registrar" options={{ tabBarButton: () => null }} />
+      <Tabs.Screen name="analisar-foto" options={{ tabBarButton: () => null }} />
+      <Tabs.Screen name="medidas" options={{ tabBarButton: () => null }} />
+      <Tabs.Screen name="lembretes" options={{ tabBarButton: () => null }} />
+      <Tabs.Screen name="triagem" options={{ tabBarButton: () => null }} />
     </Tabs>
   );
 }
