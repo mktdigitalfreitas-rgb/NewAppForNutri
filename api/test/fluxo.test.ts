@@ -272,14 +272,20 @@ describe('a conversa', () => {
   });
 
   it('o não lido conta o que o OUTRO mandou', async () => {
+    // Antes, para não confundir com o que vier depois: um teste anterior
+    // deste arquivo salva o plano, e a automação `plano_atualizado` manda
+    // uma mensagem do sistema — que É não lida para a paciente, e com razão.
+    const antes = await chamar(h.app, 'GET', '/me/unread', { token: carla.token });
+
     await chamar(h.app, 'POST', '/me/messages', {
       token: carla.token,
       body: { body: 'Posso trocar o arroz por batata-doce?' },
     });
 
-    // A paciente não fica com a própria mensagem como não lida.
+    // A paciente não fica com a PRÓPRIA mensagem como não lida: o contador
+    // dela não mexeu.
     const dela = await chamar(h.app, 'GET', '/me/unread', { token: carla.token });
-    expect(dela.body.unread).toBe(0);
+    expect(dela.body.unread).toBe(antes.body.unread);
 
     // A profissional sim.
     const lista = await chamar(h.app, 'GET', '/patients', { token: ana.token });

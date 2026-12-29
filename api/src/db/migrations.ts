@@ -532,4 +532,54 @@ ALTER TABLE invite_codes ADD COLUMN IF NOT EXISTS pin_attempts     integer     N
 ALTER TABLE invite_codes ADD COLUMN IF NOT EXISTS pin_locked_until timestamptz;
 `,
   },
+  {
+    version: 6,
+    name: 'automacoes',
+    sql: `
+-- MOTOR DE AUTOMAÇÕES: interruptor e registro, por automação.
+--
+-- "Cada automação com interruptor e log" é parte do pedido, não enfeite.
+-- Sem o interruptor, uma mensagem automática que não combina com o jeito de
+-- uma nutricionista vira motivo para ela desligar o app inteiro. Sem o
+-- registro, ninguém consegue responder "o sistema mandou isso mesmo?" — e
+-- mensagem automática que ninguém sabe explicar destrói confiança mais rápido
+-- do que mensagem nenhuma.
+--
+-- O interruptor é do NUTRICIONISTA, não do paciente: é ele quem responde pelo
+-- que chega ao paciente em nome do consultório.
+CREATE TABLE IF NOT EXISTS automation_settings (
+  nutritionist_id bigint      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key             text        NOT NULL,
+  enabled         integer     NOT NULL DEFAULT 1,
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (nutritionist_id, key)
+);
+
+-- O \`UNIQUE (key, patient_id, period)\` é o que torna a execução IDEMPOTENTE.
+--
+-- Um agendador é chamado duas vezes mais cedo ou mais tarde: a máquina
+-- reinicia, o cron dispara em duplicata, alguém clica "rodar agora" duas
+-- vezes. Sem esta restrição, a paciente recebe o mesmo resumo semanal duas
+-- vezes e conclui que o app está quebrado. Com ela, a segunda execução
+-- esbarra no banco e não manda nada. \`period\` é a janela da automação:
+-- '2026-W52' para o resumo semanal, '2026-12-29' para o que é diário, e o id
+-- do plano para o que dispara por evento.
+CREATE TABLE IF NOT EXISTS automation_log (
+  id              bigserial   PRIMARY KEY,
+  key             text        NOT NULL,
+  nutritionist_id bigint      NOT NULL,
+  patient_id      integer     NOT NULL,
+  period          text        NOT NULL,
+  status          text        NOT NULL,
+  detail          text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (key, patient_id, period)
+);
+
+CREATE INDEX IF NOT EXISTS idx_automation_log_nutri ON automation_log (nutritionist_id, created_at DESC);
+
+ALTER TABLE automation_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE automation_log      ENABLE ROW LEVEL SECURITY;
+`,
+  },
 ];

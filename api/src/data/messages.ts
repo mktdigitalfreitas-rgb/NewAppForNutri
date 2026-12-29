@@ -64,6 +64,22 @@ export async function listMessages(
 }
 
 /**
+ * Os papéis cujas mensagens contam como "não lidas" para quem está lendo.
+ *
+ * A paciente conta o que a nutricionista mandou **e** o que o sistema mandou:
+ * o aviso de plano novo e o resumo da semana são para ela ler.
+ *
+ * A nutricionista conta só o que a paciente mandou. Mensagem automática
+ * disparada pelo consultório dela não é recado para ela — fazer o sistema
+ * cobrar a atenção dela pelo que ele mesmo escreveu encheria a lista de
+ * pacientes de pendência falsa, e em pouco tempo ela pararia de olhar o
+ * contador que importa.
+ */
+function papeisQueContam(readerRole: 'nutritionist' | 'patient'): string[] {
+  return readerRole === 'nutritionist' ? ['patient'] : ['nutritionist', 'system'];
+}
+
+/**
  * Marca como lidas as mensagens que o OUTRO lado mandou.
  *
  * Quem lê não marca as próprias mensagens: o contador de não lidas do
@@ -74,12 +90,12 @@ export async function markMessagesRead(
   patientId: number,
   readerRole: 'nutritionist' | 'patient',
 ): Promise<number> {
-  const otherRole = readerRole === 'nutritionist' ? 'patient' : 'nutritionist';
+  const papeis = papeisQueContam(readerRole);
   return db.run(
     `UPDATE messages SET read_at = now()
      WHERE patient_id = @patientId AND read_at IS NULL
-       AND sender_role IN (@otherRole, 'system')`,
-    { patientId, otherRole },
+       AND sender_role = ANY(@papeis)`,
+    { patientId, papeis },
   );
 }
 
@@ -88,12 +104,12 @@ export async function countUnread(
   patientId: number,
   readerRole: 'nutritionist' | 'patient',
 ): Promise<number> {
-  const otherRole = readerRole === 'nutritionist' ? 'patient' : 'nutritionist';
+  const papeis = papeisQueContam(readerRole);
   const row = await db.get<{ total: number }>(
     `SELECT COUNT(*)::int AS total FROM messages
      WHERE patient_id = @patientId AND read_at IS NULL
-       AND sender_role IN (@otherRole, 'system')`,
-    { patientId, otherRole },
+       AND sender_role = ANY(@papeis)`,
+    { patientId, papeis },
   );
   return row?.total ?? 0;
 }

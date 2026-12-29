@@ -2,6 +2,13 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { countFeedback, listFeedback } from '../data/analysis.js';
 import {
+  aoMudarOPlano,
+  definirInterruptor,
+  lerInterruptores,
+  registroRecente,
+  rodarAutomacoes,
+} from '../automations/index.js';
+import {
   adherenceForRange,
   lastActivityDate,
   summarize,
@@ -394,7 +401,50 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
 
     const patient = await owned(request, id);
     const meals = await replaceDietPlan(app.db, patient.id, body.meals);
-    return { meals };
+    // Automação por evento: a paciente é avisada de que o plano mudou. Se o
+    // interruptor estiver desligado, ou se o plano já tiver sido salvo hoje,
+    // `aoMudarOPlano` devolve false e nada é enviado.
+    const avisou = await aoMudarOPlano(app.db, {
+      nutritionistId: request.auth.sub,
+      patientId: patient.id,
+    });
+    return { meals, pacienteAvisado: avisou };
+  });
+
+  /**
+   * As automações do consultório: o que existe, se está ligado e o que já foi
+   * executado. Uma automação que o dono do consultório não consegue ver nem
+   * desligar é uma automação que ele vai desconfiar.
+   */
+  app.get('/automations', { preHandler: requireNutritionist }, async (request) => {
+    const nutritionistId = request.auth.sub;
+    return {
+      automations: await lerInterruptores(app.db, nutritionistId),
+      log: await registroRecente(app.db, nutritionistId),
+    };
+  });
+
+  app.patch('/automations/:key', { preHandler: requireNutritionist }, async (request) => {
+    const params = z
+      .object({ key: z.enum(['plano_atualizado', 'resumo_semanal', 'volta_ao_app']) })
+      .parse(request.params);
+    const body = z.object({ enabled: z.boolean() }).parse(request.body);
+    await definirInterruptor(app.db, request.auth.sub, params.key, body.enabled);
+    return { automations: await lerInterruptores(app.db, request.auth.sub) };
+  });
+
+  /**
+   * O "agendador". Não há processo vivo em função de borda, então quem bate
+   * nesta rota é de fora: um cron, um ping gratuito, ou o botão "rodar agora"
+   * da tela. Idempotente por construção — rodar dez vezes no mesmo dia tem o
+   * mesmo efeito que rodar uma.
+   */
+  app.post('/automations/run', { preHandler: requireNutritionist }, async (request) => {
+    const body = z
+      .object({ date: z.string().refine(isIsoDate, 'Data inválida.').optional() })
+      .parse(request.body ?? {});
+    const resultado = await rodarAutomacoes(app.db, request.auth.sub, body.date);
+    return resultado;
   });
 
   app.put('/patients/:id/routine', { preHandler: requireNutritionist }, async (request) => {
