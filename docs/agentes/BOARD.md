@@ -568,3 +568,57 @@ Fica para a próxima rodada, sem bloquear ninguém:
 - `app.json` e `app/src/tema/marca.ts` ainda são dois lugares com a mesma marca.
 - Só existe `pt-BR`. O segundo idioma é só um arquivo ao lado — o tipo `Chave`
   já força a cobertura total das chaves.
+
+---
+
+## 9. Fechamento da Rodada 3 — guardião de segurança
+
+Seis itens pedidos, seis entregues. `node scripts/check.mjs` **VERDE** (os 2
+avisos conhecidos). API: **315 testes, 315 passando**, nenhum `it.fails`.
+Relatório completo em `docs/SEGURANCA.md` §14 (correções) e §15 (ship-check
+em linguagem de dono).
+
+| # | item | onde | prova |
+|---|---|---|---|
+| 1 | **M6** — auditoria de acesso (LGPD art. 37/46) | `api/src/security/auditoria.ts`, migração 4 | `api/test/security/auditoria.test.ts` (6; falhavam 6/6 antes) |
+| 2 | ataque local com `curl` (nada contra produção) | `localhost:3999` | §14.2 — 2 achados novos, L1 e L3, corrigidos |
+| 3 | **L1** — limitador respondia 500 em vez de 429 | `api/src/app.ts` | `test/security/limite-bloqueio.test.ts` (antes `[500×7]`) |
+| 4 | **L3** — nome do arquivo da foto no log do servidor | `api/src/security/logs.ts`, `src/security/fotos.ts`, `src/routes/me.ts` | `test/security/logs.test.ts` (3) |
+| 5 | IA: prompt e caminho inteiro | `api/src/analysis/vision.ts` | `test/security/ia.test.ts` (+4, total 11) |
+| 6 | limpeza de EXIF das fotos antigas | `api/src/security/limpeza-exif.ts`, `src/scripts/limpar-exif.ts` | `test/security/limpeza-exif.test.ts` (4) |
+
+### Edições fora da minha área (arquivo, linha e motivo)
+
+Todas mínimas, todas por vulnerabilidade ou defeito de segurança confirmado:
+
+- `api/src/routes/patients.ts:131` — chamada de `registrarAcesso()` dentro de
+  `owned()`. É o único caminho até o dado do paciente; auditar em cada rota
+  seria a regra que uma rota nova esquece.
+- `api/src/routes/photos.ts:44` — mesma chamada, só quando quem baixa **não**
+  é a paciente dona.
+- `api/src/app.ts` — removido o `errorResponseBuilder` do limitador (era o que
+  transformava 429 em **500**, medido) e o log de erro passou por
+  `erroParaLog()` (o `detail` do Postgres levava `Key (photo_file)=(…)` para o
+  log).
+- `api/src/config.ts` — `rateLimitMax` (`RATE_LIMIT_MAX`), para o bloqueio ser
+  alcançável em teste e o dono poder apertar o teto sem publicar código.
+- `api/src/routes/me.ts` (2 pontos) — recusa com 400 a refeição que reusa uma
+  foto já usada, antes de o `UNIQUE` estourar no banco.
+- `api/src/analysis/vision.ts` — bloco "TEXTO DENTRO DA FOTO" no prompt e
+  `textoDoUsuario()` delimitando o texto da paciente.
+- `api/src/db/migrations.ts` — migração **4** (tabela `access_audit`), só
+  acrescentada ao fim da lista.
+
+Não encostei em `api/eval/`, na importação da TACO, em `app/app/**` nem em
+nenhum `package.json`. O app cliente foi **só lido**.
+
+### Pedidos ao engenheiro funcional (nenhum urgente)
+
+| # | o quê | por quê é seu |
+| --- | --- | --- |
+| **L2** | PIN de 6 dígitos e bloqueio do Código do Profissional após N erros | é mudança de produto (o PIN é ditado por telefone). Medido: 10.000 combinações em ~30 min de um IP só |
+| **C1** | fora de `__DEV__`, recusar endereço de API que não seja `https://` (`app/src/api/config.ts`) | `app/` é seu; é uma linha |
+| **C2** | bloqueio por biometria (`expo-local-authentication`), sobretudo no modo nutricionista | dependência nova + telas |
+| — | teto de gasto **agregado** com a IA (hoje a cota é só por pessoa) | decisão de produto e de conta a pagar |
+| — | papel de banco somente-`INSERT` para `access_audit` | infraestrutura, não código |
+| **B4** | `assertProductionConfig()` no caminho da borda | segue aberto desde a Rodada 1 |

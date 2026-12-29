@@ -92,3 +92,21 @@ export async function esquecerFoto(db: Db, file: string | null): Promise<void> {
   if (!file || !isValidPhotoName(file)) return;
   await db.run('DELETE FROM photo_uploads WHERE file = @file', { file });
 }
+
+/**
+ * Este arquivo já está preso a uma refeição?
+ *
+ * Existe por causa do `UNIQUE` em `meal_logs.photo_file` que eu mesmo criei
+ * na Rodada 2 (é o que torna o sequestro de foto impossível no banco, e não
+ * só na rota). O efeito colateral apareceu no ataque local da Rodada 3:
+ * gravar duas refeições com a MESMA foto — o que a própria dona faz sem
+ * querer, tocando "salvar" duas vezes — estourava a restrição, e o erro do
+ * Postgres caía no tradutor genérico. Resultado: **500** para a paciente, e
+ * a linha `Key (photo_file)=(<arquivo>.png)` escrita no log do servidor.
+ *
+ * O nome do arquivo é o que dá acesso à imagem (§4/A2): ele não pode cair
+ * no log. Perguntar antes resolve as duas coisas de uma vez.
+ */
+export async function fotoJaEmRefeicao(db: Db, file: string): Promise<boolean> {
+  return !(await fotoEhRascunho(db, file));
+}

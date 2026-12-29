@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { findPatientById } from '../data/patients.js';
 import { notFound } from '../lib/errors.js';
 import { contentTypeOf, isValidPhotoName } from '../lib/photos.js';
+import { registrarAcesso } from '../security/auditoria.js';
 import { donaDaFoto, fotoEhRascunho } from '../security/fotos.js';
 import { canAccessPatient, requireAuth } from './guards.js';
 
@@ -38,6 +39,25 @@ export async function photoRoutes(app: FastifyInstance): Promise<void> {
     // correção de A2 não podia afrouxá-lo de caminho.
     if (request.auth.role !== 'patient' && (await fotoEhRascunho(app.db, params.file))) {
       throw notFound('Foto não encontrada.');
+    }
+
+    // Auditoria (M6): só o acesso da PROFISSIONAL à imagem da paciente. A
+    // paciente lendo a própria foto não é compartilhamento de dado com
+    // ninguém, e registrar isso encheria a tabela com o uso normal do app —
+    // o que esconde justamente o que ela existe para mostrar. O nome do
+    // arquivo não entra: ele é a chave que dá acesso à imagem.
+    if (request.auth.role !== 'patient') {
+      await registrarAcesso(
+        app.db,
+        {
+          actorUserId: request.auth.sub,
+          actorRole: request.auth.role,
+          patientId: donaId,
+          recurso: 'foto',
+          acao: request.method,
+        },
+        (erro) => request.log.error({ erro }, 'falha ao gravar auditoria de acesso'),
+      );
     }
 
     const body = await app.photos.get(params.file);

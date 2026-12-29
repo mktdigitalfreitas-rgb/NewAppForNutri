@@ -48,7 +48,7 @@ import {
   readPhotoAsBase64,
   savePhoto,
 } from '../lib/photos.js';
-import { esquecerFoto, pacientePodeUsarFoto, registrarUploadDeFoto } from '../security/fotos.js';
+import { fotoJaEmRefeicao, esquecerFoto, pacientePodeUsarFoto, registrarUploadDeFoto } from '../security/fotos.js';
 import { currentPatient, requirePatient } from './guards.js';
 import {
   commentPublic,
@@ -406,6 +406,12 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     if (body.photoFile && !(await pacientePodeUsarFoto(app.db, body.photoFile, patient.id))) {
       throw badRequest('Esta foto não é sua.');
     }
+    // Uma foto por refeição (o `UNIQUE` de `meal_logs.photo_file`). Sem esta
+    // pergunta, tocar "salvar" duas vezes estourava a restrição no banco e
+    // virava 500 — com o nome do arquivo escrito no log do servidor.
+    if (body.photoFile && (await fotoJaEmRefeicao(app.db, body.photoFile))) {
+      throw badRequest('Esta foto já está em outra refeição.');
+    }
     const settings = await getSettings(app.db, patient.id);
 
     const items: MealItem[] = [...body.items];
@@ -650,6 +656,9 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     await requireFeature(patient.id, 'diary_enabled', 'O diário está desativado na sua conta.');
     if (body.photoFile && !(await pacientePodeUsarFoto(app.db, body.photoFile, patient.id))) {
       throw badRequest('Esta foto não é sua.');
+    }
+    if (body.photoFile && (await fotoJaEmRefeicao(app.db, body.photoFile))) {
+      throw badRequest('Esta foto já está em outra refeição.');
     }
 
     const meal = await createMealLog(app.db, {

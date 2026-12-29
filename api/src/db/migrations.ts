@@ -460,4 +460,50 @@ CREATE INDEX IF NOT EXISTS idx_intake_answers_patient ON intake_answers (patient
 ALTER TABLE intake_answers ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 4,
+    name: 'auditoria_de_acesso',
+    sql: `
+-- REGISTRO DE AUDITORIA DE ACESSO (achado M6; LGPD art. 37 e 46).
+--
+-- Dado de saúde é dado sensível. Sem este rastro não há como responder,
+-- depois de um incidente, QUEM leu a ficha de QUEM e QUANDO — e a paciente
+-- não consegue exercer o direito de saber com quem o dado dela foi
+-- compartilhado. Protege os dois lados: a profissional também passa a poder
+-- PROVAR que não acessou algo.
+--
+-- Três decisões que importam, e o motivo de cada uma:
+--
+-- 1. **Nada de dado pessoal aqui dentro.** Só ids e um rótulo curto de
+--    recurso (\`ficha\`, \`diario\`, \`foto\`...). Nenhum nome, nenhum
+--    e-mail, nenhum valor de peso, nenhum texto clínico. Um log de auditoria
+--    que copia o dado sensível vira um segundo vazamento, com a agravante de
+--    ser o arquivo que ninguém lembra de proteger.
+--
+-- 2. **Sem chave estrangeira para \`patients\`.** De propósito. Com
+--    \`ON DELETE CASCADE\`, excluir a conta apagaria junto a prova de quem
+--    a acessou — e é exatamente depois da exclusão que alguém pergunta. Como
+--    aqui só há id, o número de uma ficha apagada não identifica mais
+--    ninguém: o rastro sobrevive sem guardar pessoa.
+--
+-- 3. **Append-only por convenção, e nada mais.** A API só faz INSERT; não há
+--    rota de leitura nem de remoção. Um papel de banco somente-INSERT seria
+--    melhor, e fica registrado como recomendação — \`nutriapp_api\` tem
+--    BYPASSRLS e poderia apagar.
+CREATE TABLE IF NOT EXISTS access_audit (
+  id            bigserial PRIMARY KEY,
+  actor_user_id integer     NOT NULL,
+  actor_role    text        NOT NULL,
+  patient_id    integer     NOT NULL,
+  resource      text        NOT NULL,
+  action        text        NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_access_audit_patient ON access_audit (patient_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_access_audit_actor ON access_audit (actor_user_id, created_at);
+
+ALTER TABLE access_audit ENABLE ROW LEVEL SECURITY;
+`,
+  },
 ];

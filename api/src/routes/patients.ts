@@ -59,6 +59,7 @@ import { addDays, ageFromBirthDate, isIsoDate, todayUtc } from '../lib/dates.js'
 import { ACTIVITY_LABELS, estimateEnergy, fatFreeMass } from '../lib/energy.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { generateTempPassword, hashPassword } from '../lib/password.js';
+import { recursoDaRota, registrarAcesso } from '../security/auditoria.js';
 import { canAccessPatient, requireNutritionist } from './guards.js';
 import { commentPublic, mealPublic, patientForNutritionist, settingsPublic } from './presenters.js';
 
@@ -123,6 +124,22 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
     if (!patient || !canAccessPatient(request, patient)) {
       throw notFound('Paciente não encontrado.');
     }
+    // Auditoria de acesso (achado M6, LGPD art. 37/46). Aqui, e não em cada
+    // rota, porque este é o único caminho até o dado do paciente: uma rota
+    // nova não consegue esquecer de auditar. Só ids e o molde da rota entram
+    // no registro — nunca nome, valor clínico ou texto. Ver
+    // `src/security/auditoria.ts`.
+    await registrarAcesso(
+      app.db,
+      {
+        actorUserId: request.auth.sub,
+        actorRole: request.auth.role,
+        patientId: patient.id,
+        recurso: recursoDaRota(request.routeOptions?.url),
+        acao: request.method,
+      },
+      (erro) => request.log.error({ erro }, 'falha ao gravar auditoria de acesso'),
+    );
     return patient;
   };
 

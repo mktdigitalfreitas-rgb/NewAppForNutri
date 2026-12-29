@@ -75,6 +75,17 @@ export const config = {
   isProduction: env.NODE_ENV === 'production',
   port: int(env.PORT, 3333),
 
+  /**
+   * Teto do limitador de taxa, por minuto e por balde
+   * (`src/security/limites.ts` decide qual é o balde).
+   *
+   * Em teste o teto é alto de propósito: a suíte observa QUAL balde cada
+   * requisição debitou, não o bloqueio. `RATE_LIMIT_MAX` existe para o teste
+   * que precisa ver o bloqueio acontecer de verdade — e para o dono poder
+   * apertar o teto sem publicar código novo.
+   */
+  rateLimitMax: int(env.RATE_LIMIT_MAX, isTest ? 100_000 : 300),
+
   jwt: {
     // Em teste geramos um segredo efêmero; em produção JWT_SECRET é
     // obrigatório (validado em assertProductionConfig()).

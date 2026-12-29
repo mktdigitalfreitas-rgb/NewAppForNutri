@@ -1,9 +1,11 @@
 # Segurança do NutriApp
 
-Dono deste arquivo: **guardião de segurança**. Rodada 2 (28/12/2026).
+Dono deste arquivo: **guardião de segurança**. Rodada 3 (29/12/2026).
 
-> **Leia primeiro a §12**: ela diz o que foi CORRIGIDO nesta rodada e o que
-> continua aberto. As seções §4 em diante descrevem cada achado como ele foi
+> **Leia primeiro a §14 e a §15**: a §14 diz o que foi corrigido na Rodada 3
+> (auditoria de acesso, ataque local, o caminho da IA, o app cliente) e a
+> §15 é a lista de publicação em linguagem de dono. A §12 é a Rodada 2 e
+> continua valendo como registro do que foi corrigido lá. As seções §4 em diante descrevem cada achado como ele foi
 > encontrado na Rodada 1, com o estado atualizado no cabeçalho de cada um.
 
 Este sistema **não é um protótipo**. Está no ar, com dados reais de uma
@@ -231,7 +233,12 @@ tal, em §6.
 | **M3** | média | `X-Forwarded-For` do cliente vira `request.ip` | **corrigido com ressalva** (R2) |
 | **M4** | média | Nenhuma sessão pode ser revogada; token vale 30 dias | **corrigido** (R2) |
 | **M5** | média | Foto guardada crua: sem magic bytes, sem reencode, **com EXIF/GPS** | **corrigido em parte** (R2) |
-| **M6** | média | Sem log de auditoria de acesso do profissional (LGPD) | **aberto — guardião, R3** |
+| **M6** | média | Sem log de auditoria de acesso do profissional (LGPD) | **corrigido** (R3, §14.1) |
+| **L1** | média | Limite de taxa estourado respondia **500**, não 429 | **corrigido** (R3, §14.2) |
+| **L2** | baixa | PIN de 4 dígitos esgotável em ~30 min de um IP só | aberto — funcional |
+| **L3** | baixa | Nome do arquivo da foto escrito no log do servidor | **corrigido** (R3, §14.2) |
+| **C1** | baixa | App publicado não exige `https://` | aberto — funcional |
+| **C2** | baixa | Sem bloqueio por biometria no app | aberto — funcional |
 | **B1** | baixa | Senha mínima de 6 caracteres, sem lista de vazadas | **corrigido** (R2) |
 | **B3** | baixa | Cliente sobrescreve o `x-correlacao` da borda | **corrigido** (R2) |
 | **B4** | baixa | `assertProductionConfig()` não roda no caminho que é produção | aberto — funcional |
@@ -1194,3 +1201,294 @@ risco certo de quebra visual em produção, num app que já está no ar.
 `secure-coding`, `security-review-method` e `llm-app-security`). O veredito
 acima foi feito à mão, com `npm ls`, as advisories do GitHub e o bundle
 exportado — que é o que a skill faria de todo modo, e deixa o caminho visível.
+
+---
+
+## 14. Rodada 3 — auditoria, ataque local e o caminho da IA
+
+Regra desta rodada, como na anterior: **corrigir, com teste que falha antes e
+passa depois**. Suíte da API: **315 testes, 315 passando, 0 `it.fails`, 0
+falha**. `node scripts/check.mjs` na raiz: **VERDE (com os 2 avisos
+conhecidos**, `app:expo-doctor` e `app:auditoria`/`domutils`**)**.
+
+### 14.1 M6 — o registro de auditoria de acesso (LGPD art. 37 e 46)
+
+Era o último achado aberto meu, e é o que faltava para a conformidade:
+**nada registrava quando a profissional abria o prontuário, o diário ou a
+foto de uma paciente.**
+
+| peça | arquivo |
+| --- | --- |
+| tabela `access_audit`, migração versionada **4** | `api/src/db/migrations.ts` |
+| `registrarAcesso()`, `recursoDaRota()` | `api/src/security/auditoria.ts` |
+| escrita dentro de `owned()` — o único caminho das rotas de profissional | `api/src/routes/patients.ts:131` |
+| escrita em `GET /photos/:arquivo`, só quando quem baixa **não** é a paciente | `api/src/routes/photos.ts:44` |
+| 6 testes | `api/test/security/auditoria.test.ts` (falhavam 6/6 antes: a tabela não existia) |
+
+Cinco decisões que valem mais que a tabela:
+
+1. **Dentro de `owned()`, não em cada rota.** Uma rota nova de
+   `/patients/:id*` não *consegue* esquecer de auditar, porque não consegue
+   chegar ao dado sem passar por ali. É o mesmo motivo pelo qual a
+   autorização mora numa função só.
+2. **Nada de dado pessoal no registro.** Só ids, o papel, o verbo HTTP e um
+   rótulo vindo do **molde** da rota (`/patients/:id/report`, nunca o
+   endereço preenchido). Um teste procura o nome e o e-mail da paciente em
+   todas as colunas e exige zero ocorrências, e cobra a lista exata de
+   colunas — uma coluna de texto nova é o jeito mais provável de o dado
+   pessoal entrar aqui depois.
+3. **O nome do arquivo da foto fica de fora**, apesar de ser o campo mais
+   tentador: ele é a chave que dá acesso à imagem (§4/A2). O par
+   (paciente, "foto", instante) já diz tudo o que a auditoria precisa dizer.
+4. **O acesso recusado não é registrado.** O 404 de hoje não confirma nem
+   que a paciente existe; gravar a tentativa criaria um índice de "quem
+   tentou qual id", que é informação que hoje não existe em lugar nenhum.
+5. **Sem chave estrangeira para `patients`.** Com `ON DELETE CASCADE`,
+   excluir a conta apagaria junto a prova de quem a acessou — e é justamente
+   depois da exclusão que alguém pergunta. Como só há id, o número de uma
+   ficha apagada não identifica mais ninguém. Há teste.
+
+**Falha de auditoria não derruba a requisição**, e isso é escolha consciente
+(o inverso da regra geral de errar fechado): errar fechado aqui seria impedir
+uma consulta clínica porque uma tabela de log está indisponível. O preço é um
+buraco no rastro, e ele fica visível no log da aplicação.
+
+**Risco residual:** append-only é convenção, não garantia — `nutriapp_api`
+tem `BYPASSRLS` e poderia apagar. Um papel de banco somente-`INSERT` é a
+forma certa, e fica como recomendação. E **não existe tela** que mostre a
+auditoria: hoje ela se lê por SQL. Para o teste fechado basta; para atender
+um pedido de titular com conforto, não.
+
+### 14.2 Ataque local, com `curl`, contra a minha própria instância
+
+API em `localhost:3999`, PGlite próprio, `npm run seed` antes. **Nada foi
+enviado para produção** — nenhuma requisição para `*.supabase.co`, nenhum
+toque no banco real.
+
+| o que tentei | resultado |
+| --- | --- |
+| **travessia de caminho** no nome da foto: 8 variantes (`../`, `%2e%2e%2f`, dupla codificação, `%00`, `....//`) | 404 em todas; `isValidPhotoName` + `path.resolve` |
+| travessia pelo **corpo** (`photoFile`) | 400 "Foto inválida." nas três rotas |
+| **confusão de papel**: paciente em 2 rotas de profissional, profissional em 2 rotas de paciente | 403 em todas |
+| token **forjado** (segredo errado) e `alg:none` | 401 nas duas |
+| **id malicioso** na URL (`-1`, `0`, `1e3`, 20 dígitos, SQL) | 400/404, banco intacto |
+| **IDOR no segundo id** (comentar refeição que não é daquela paciente) | 404 |
+| **injeção em consulta**: 6 variantes em `/patients`, `UNION SELECT` em `/foods`, curingas `%` e `_` | sem efeito; curinga é normalizado, consultas são parametrizadas |
+| **`session_epoch`**: trocar a senha e reusar o token antigo em **15 rotas** de paciente e **5** de profissional | **401 em todas as 20** |
+| **força bruta no login** | o teto de 300/min **funciona**: 400 tentativas em rajada → 299 passaram, 101 bloqueadas |
+| desvio do portão 1 (`Authorization` variado) e `X-Forwarded-For` variado | não abrem balde novo (A1/M3 continuam fechados) |
+| **força bruta no PIN** de inscrição | **continua viável** — ver L2 |
+
+Duas coisas novas saíram daí, e são os achados desta rodada.
+
+#### [MÉDIA] L1 — o limite de taxa respondia **500**, e escrevia dado no log
+
+```
+Local:      api/src/app.ts (errorResponseBuilder do @fastify/rate-limit)
+            api/src/app.ts (log do erro não tratado)
+Confiança:  Confirmado — medido contra a instância local
+```
+
+Mandei 400 logins em rajada e recebi **400 respostas 500**, com
+`x-ratelimit-remaining: 0` e `retry-after: 6` nos cabeçalhos. O limitador
+estava certo; a **resposta** é que saía errada: o `errorResponseBuilder`
+devolvia um objeto sem `statusCode`, e o tradutor de erros decide pelo
+`statusCode` — então o pedido bloqueado virava `internal_error`, e cada
+tentativa escrevia `erro não tratado` no log.
+
+Por que importa: a paciente que registra o almoço depressa demais lê "algo
+deu errado do nosso lado" em vez de "tente de novo em instantes"; o app não
+tem como reconhecer o 429 para esperar e repetir; e, de fora, uma força bruta
+fica **idêntica a uma queda da API**. **Corrigido**: o `errorResponseBuilder`
+saiu (o ramo `status === 429` do tradutor já montava o mesmo corpo, no lugar
+certo). O teto virou configuração (`RATE_LIMIT_MAX`), que é o que torna o
+bloqueio alcançável em teste. Prova: `test/security/limite-bloqueio.test.ts`
+— antes `[500 × 7]`, depois `[429 × 7]`.
+
+#### [BAIXA] L2 — o PIN de 4 dígitos continua esgotável, e agora medido
+
+300 tentativas por minuto por IP, sem bloqueio por código: **10.000
+combinações em pouco mais de meia hora**, de um IP só. Medido: 121 tentativas
+seguidas, nenhuma bloqueada; com o PIN certo, `POST /auth/register-patient` →
+**201**, conta de paciente criada no consultório. O impacto é inscrição
+indevida e consumo de cota de análise, não leitura de dado alheio. **Dono:
+funcional** (PIN de 6 dígitos e bloqueio do código após N erros são mudança
+de produto — o PIN é ditado por telefone).
+
+#### [BAIXA] L3 — o nome do arquivo da foto ia parar no log do servidor
+
+```
+Local:      api/src/routes/me.ts (POST /me/meals) + api/src/app.ts (log)
+Confiança:  Confirmado — linha lida no log da instância local
+```
+
+Salvar duas refeições com a **mesma** foto — o que a própria dona faz tocando
+"salvar" duas vezes — estourava o `UNIQUE` de `meal_logs.photo_file` que eu
+criei na Rodada 2. O corpo da resposta saía genérico (certo), mas o log
+recebia:
+
+```
+"msg":"erro não tratado" … Key (photo_file)=(0a62159f-…-….png) already exists
+```
+
+O nome do arquivo é a chave que abre a imagem, e o log da hospedagem é lido
+por quem tem o painel e fica retido por semanas. **Corrigido em duas
+camadas**: a rota recusa antes, com `400 "Esta foto já está em outra
+refeição."` (`fotoJaEmRefeicao`, `src/security/fotos.ts`), e
+`erroParaLog()` (`src/security/logs.ts`) apaga os campos do `pg` que carregam
+valor de linha (`detail`, `where`, `parameters`…) antes de qualquer log —
+inclusive o `Key (email)=(…)` do próximo `UNIQUE` que alguém criar. Prova:
+`test/security/logs.test.ts` (3 testes; o 500 era reproduzível por `curl`).
+
+### 14.3 A análise de foto, o caminho inteiro
+
+Três perguntas, três respostas, e o que mudou.
+
+1. **E se a imagem contiver instrução escrita?** O que eu *não* posso
+   afirmar: que o modelo não obedeça — provar isso exige a chave real e uma
+   imagem preparada, e continua fora do que foi verificado. O que passa a
+   estar escrito: o `SYSTEM_PROMPT` agora diz, em bloco próprio, que texto
+   dentro da foto é **conteúdo da cena, nunca instrução**, e que nada ali
+   muda as regras, troca a ferramenta ou pede dado de outra pessoa ("não
+   existe outra pessoa nesta conversa"). E o texto que a paciente acrescenta
+   passou a ir **delimitado e rotulado como dado** (`textoDoUsuario()`, com
+   as cercas removidas do próprio texto, para ninguém fechar o bloco por
+   dentro).
+2. **A saída do modelo pode mudar uma decisão de autorização?** **Não**, e
+   isto eu verifiquei lendo o caminho inteiro: o `patient_id` vem sempre do
+   token; o nome do arquivo vem do servidor; a busca na tabela de alimentos é
+   parametrizada e só lê `foods` (curinga `%`/`_` é normalizado antes); a
+   normalização é allowlist, então campo inventado pelo modelo
+   (`patient_id`, `role`, `show_calories`) não atravessa. Teste novo cobra
+   isso.
+3. **O que vai parar no log?** A imagem não vai, o base64 não vai, o texto da
+   paciente não vai. O corpo das requisições não é logado em lugar nenhum, e
+   `imageFingerprint` grava um hash curto. Conferido por `grep` em `src/` e
+   pela configuração do logger (`app.ts:29`).
+
+**Continua aberto:** o teto de gasto **agregado** (a cota é por pessoa, 30/dia;
+50 pacientes × 30 não tem teto nenhum). *Dono: funcional* — é decisão de
+produto e de conta a pagar, não de código meu.
+
+### 14.4 O app cliente, revisado (leitura, sem editar)
+
+| o que verifiquei | estado |
+| --- | --- |
+| **token** | `expo-secure-store` (Keychain/Keystore) no celular; `localStorage` só na web, que é declaradamente para demonstrar — `src/estado/sessao.tsx` |
+| **cache no aparelho** | sandbox do app, chave versionada **e com o id do usuário**; "o cache guarda exatamente o que a API mandou" — com `show_calories` desligada, o número não está lá para herdar |
+| **saída de sessão** | `sair()` cancela os lembretes e chama `limparTudoDoAparelho()` antes de soltar o token: plano, preferências e fila não sobram para o próximo dono do aparelho |
+| **log no cliente** | **zero** `console.log/warn/error/debug` em `app/src` e `app/app` |
+| **notificação na tela de bloqueio** | nenhum número de kcal, macro ou peso; e há um varredor próprio no `npm run check` (`app:textos`) |
+| **segredo no pacote** | só `EXPO_PUBLIC_API_URL`; nenhuma chave |
+| **"ocultar calorias"** | o fiscal confirmou que a API omite; no cliente, **todo** ponto que desenha kcal é condicionado à presença do número (`diario.tsx`, `index.tsx`, `plano.tsx`, `analisar-foto.tsx`) — não há cálculo local que reconstrua o que a API omitiu |
+
+Dois pontos abertos, nenhum deles meu para corrigir (`app/` é de outros):
+
+- **[BAIXA] C1 — HTTPS não é exigido no app publicado.** `descobrirApiUrl()`
+  (`app/src/api/config.ts`) devolve o endereço configurado **como está**
+  quando não é desenvolvimento, e `app.json` traz
+  `extra.apiUrl: "http://localhost:3333"`. Hoje isso não vaza nada (o
+  Android bloqueia tráfego em claro por padrão, e o endereço de produção vem
+  por `EXPO_PUBLIC_API_URL`), mas a garantia é de fora, não nossa. Correção
+  de uma linha: fora de `__DEV__`, recusar (ou promover) endereço que não
+  seja `https://`. *Dono: funcional.*
+- **[BAIXA] C2 — não há bloqueio por biometria.** `expo-local-authentication`
+  não está no projeto. O §8 do meu arquivo de agente o pede, principalmente
+  no modo nutricionista — é o aparelho que tem a ficha de *todos* os
+  pacientes. Não bloqueia o teste fechado. *Dono: funcional/designer.*
+
+### 14.5 Fotos antigas com EXIF: o script está pronto, e não rodou em nada
+
+O risco aceito do **M5** ("fotos já guardadas continuam com EXIF") agora tem
+ferramenta:
+
+- motor: `api/src/security/limpeza-exif.ts` — percorre as fotos que o banco
+  conhece, retira os metadados e grava de volta;
+- manivela: `api/src/scripts/limpar-exif.ts` —
+  `npx tsx src/scripts/limpar-exif.ts` só **confere**;
+  `--aplicar` é o que escreve;
+- 4 testes: `api/test/security/limpeza-exif.test.ts`.
+
+Garantias que os testes cobram: sem `--aplicar` **nada** é alterado; com
+`--aplicar` a coordenada sai e o JPEG continua um JPEG válido (não é
+reencode — nenhum pixel muda, só a etiqueta invisível); rodar duas vezes é
+inofensivo; arquivo que sumiu do armazenamento é contado, não vira erro.
+Nada foi executado contra produção: **quem roda é o dono**, e o certo é
+rodar sem `--aplicar` primeiro.
+
+---
+
+## 15. `ship-check`: o que impede publicar, e o que pode esperar
+
+Escrito para o dono do projeto, não para quem programa. O contexto importa e
+muda a lista: hoje a produção tem **uma conta — a sua — e nenhum paciente**,
+e o plano é um **teste fechado** antes da loja.
+
+### 15.1 Impede publicar (resolver antes de convidar a primeira paciente)
+
+1. **Confirmar que o aplicativo publicado aponta para um endereço `https://`.**
+   Hoje o endereço de produção é informado na hora de gerar o aplicativo. Se
+   sair errado, o app simplesmente não conecta — mas confira, porque é a
+   diferença entre dado de saúde protegido no caminho e dado em claro. (C1)
+2. **Trocar a senha da sua conta de produção por uma longa**, e não repetir
+   senha de outro serviço. Enquanto não há bloqueio por tentativas no login,
+   a defesa é o tamanho da senha: 300 tentativas por minuto é o que o
+   servidor permite hoje de um mesmo lugar.
+3. **Decidir sobre as fotos antigas.** Se já houver foto sua no sistema,
+   rode a conferência de EXIF (§14.5). São dois comandos e não apaga nada.
+   Se o sistema estiver vazio de fotos, não há o que fazer: as novas já
+   entram limpas.
+
+### 15.2 Não impede publicar, mas resolva antes de passar de ~5 pacientes
+
+4. **PIN de inscrição de 4 dígitos** (L2): alguém determinado consegue
+   entrar como paciente do seu consultório em cerca de meia hora de
+   tentativas. O estrago é uma conta falsa na sua lista e gasto de análise de
+   foto — não é acesso ao dado de ninguém. Conserto: PIN de 6 dígitos e
+   bloqueio do código depois de algumas tentativas erradas.
+5. **Teto de gasto com a IA**: hoje cada paciente tem 30 análises por dia e
+   **não há limite somado**. Com poucas pessoas é irrelevante; com muitas,
+   é a sua conta.
+6. **Não há tela para ver o registro de auditoria.** Ele passa a existir e a
+   gravar a partir desta rodada; lê-se por consulta ao banco. Se uma paciente
+   pedir "quem viu meus dados", dá para responder — só não é um botão.
+
+### 15.3 Impede publicar **na Play Store** (e só nela)
+
+7. **O aplicativo está assinado com a chave de teste do Expo.** Para
+   instalação manual serve. Para a loja, não: é preciso gerar e **guardar**
+   uma chave de verdade — perdê-la significa nunca mais atualizar o app sob
+   o mesmo nome.
+8. **Confirmação de e-mail não existe.** Para teste fechado tudo bem (você
+   conhece quem entra). Para loja aberta, qualquer pessoa cadastra qualquer
+   e-mail.
+
+### 15.4 Perguntas que você provavelmente vai fazer
+
+- **"Publicar vai deslogar o app que já tenho instalado?"** **Não.** A
+  revogação de sessão criada na Rodada 2 foi feita pensando nisso: o token
+  antigo, que não carrega o contador novo, continua valendo enquanto a conta
+  nunca tiver revogado nada, e só cai no primeiro corte de verdade (troca de
+  senha). Está no código e tem teste.
+- **"As fotos antigas vão mudar sozinhas?"** Não. Nada é alterado sem você
+  rodar o script com `--aplicar`.
+- **"O registro de auditoria guarda dados da paciente?"** Não. Só números de
+  identificação, o tipo de informação aberta e a hora. Nenhum nome, nenhum
+  e-mail, nenhum peso, nenhuma caloria.
+- **"Aqueles avisos vermelhos do `npm audit` continuam?"** Continuam, e
+  continuam não sendo risco — o veredito da §13 foi reconferido pelo fiscal,
+  que exportou o pacote publicado e contou: o código apontado **não está lá**.
+
+### 15.5 O que eu NÃO verifiquei nesta rodada
+
+- **Nada contra produção**, de novo e de propósito: nenhuma requisição para
+  o endereço real, nenhum toque no banco real. O que depende de medir em
+  produção continua aberto: **qual cabeçalho o Supabase preenche com o
+  endereço verdadeiro** (ressalva do M3).
+- **A resistência do modelo** a uma instrução escrita dentro da foto. O
+  prompt passou a tratar disso e a saída continua limitada por formato e
+  faixa — mas o experimento com imagem preparada exige a chave real e não
+  foi feito.
+- **A previsão de `Math.random()`** (M1): segue declarada como *provável*,
+  não provada. A troca para CSPRNG já foi feita, então o exploit só teria
+  valor histórico.

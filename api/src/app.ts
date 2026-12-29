@@ -13,6 +13,7 @@ import { foodRoutes } from './routes/foods.js';
 import { patientRoutes } from './routes/me.js';
 import { nutritionistRoutes } from './routes/patients.js';
 import { photoRoutes } from './routes/photos.js';
+import { erroParaLog } from './security/logs.js';
 import { chaveDeLimite } from './security/limites.js';
 
 export interface BuildOptions {
@@ -60,7 +61,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
 
   await app.register(rateLimit, {
     global: true,
-    max: config.isTest ? 100_000 : 300,
+    max: config.rateLimitMax,
     timeWindow: '1 minute',
     // Por usuário logado quando o token for VERDADEIRO; por IP caso
     // contrário. A versão anterior usava os últimos 24 caracteres do
@@ -68,10 +69,13 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     // cabeçalho ganhava uma cota nova a cada requisição — o teto deixava de
     // existir. Ver `src/security/limites.ts`.
     keyGenerator: chaveDeLimite,
-    errorResponseBuilder: () => ({
-      error: 'too_many_requests',
-      message: 'Muitas requisições em pouco tempo. Tente de novo em instantes.',
-    }),
+    // SEM `errorResponseBuilder` aqui, de propósito. Ele devolvia um objeto
+    // simples, sem `statusCode`, e o tradutor de erros logo abaixo decide
+    // pelo `statusCode`: o resultado é que a requisição bloqueada saía como
+    // **500 internal_error** em vez de 429. Medido contra a instância local
+    // na Rodada 3 (`x-ratelimit-remaining: 0` + `retry-after: 6` numa
+    // resposta 500). O corpo certo já é montado no ramo `status === 429` do
+    // tradutor, que é o mesmo texto — então o lugar certo é um só.
   });
 
   /**
@@ -138,7 +142,11 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
       });
     }
 
-    request.log.error({ err: error }, 'erro não tratado');
+    // O erro vai SANITIZADO para o log: um erro do Postgres carrega o valor
+    // da linha em `detail` ("Key (photo_file)=(…)", "Key (email)=(…)"), e o
+    // log do servidor é lido por quem tem o painel da hospedagem. Ver
+    // `src/security/logs.ts`.
+    request.log.error({ err: erroParaLog(error) }, 'erro não tratado');
     return reply.code(500).send({
       error: 'internal_error',
       message: 'Algo deu errado do nosso lado. Tente novamente em instantes.',
