@@ -33,6 +33,31 @@ COL_PROTEINA, COL_LIPIDEOS, COL_CARBO, COL_FIBRA = 5, 6, 8, 9
 AUSENTE = {"na", "*", "", "-"}
 TRACO = {"tr"}
 
+# Textos da faixa de cabeçalho, que a planilha repete a cada página. Nenhum
+# deles é nome de grupo; sem esta lista eles viram rótulo na tela do paciente.
+CABECALHOS = {"Número do", "Alimento", "Descrição dos alimentos", "Umidade", "Energia"}
+
+# Os 15 grupos da 4ª edição. Serve de conferência: se a planilha mudar de
+# formato e o conversor voltar a ler cabeçalho como grupo, o script reprova em
+# vez de gravar rótulo errado — era preciso contar, não olhar por amostragem.
+GRUPOS_OFICIAIS = {
+    "Cereais e derivados",
+    "Verduras, hortaliças e derivados",
+    "Frutas e derivados",
+    "Gorduras e óleos",
+    "Pescados e frutos do mar",
+    "Carnes e derivados",
+    "Leite e derivados",
+    "Bebidas (alcoólicas e não alcoólicas)",
+    "Ovos e derivados",
+    "Produtos açucarados",
+    "Miscelâneas",
+    "Outros alimentos industrializados",
+    "Alimentos preparados",
+    "Leguminosas e derivados",
+    "Nozes e sementes",
+}
+
 
 # Os 73 alimentos do subconjunto de partida foram digitados com um nome
 # ligeiramente diferente do que está na planilha oficial ("Ovo, galinha" x
@@ -106,9 +131,18 @@ def main() -> int:
         nome = " ".join((linha[COL_NOME] or "").split()) if isinstance(linha[COL_NOME], str) else ""
         if numero_alimento is None and not nome:
             continue
-        # Linha de grupo: só a primeira coluna preenchida, com texto.
+        # Linha de grupo: a primeira coluna tem texto e TODAS as outras estão
+        # vazias. A versão anterior exigia só "primeira coluna com texto, nome
+        # vazio", e com isso engolia o cabeçalho que a planilha repete a cada
+        # página ("Número do" / "Alimento" / "Umidade" / "Energia"): 363 dos
+        # 590 alimentos saíram com groupName = "Número do". Achado R16.
         if not nome and isinstance(numero_alimento, str):
-            grupo = numero_alimento.strip()
+            resto_vazio = all(
+                celula is None or (isinstance(celula, str) and not celula.strip())
+                for celula in linha[1:]
+            )
+            if resto_vazio and numero_alimento.strip() not in CABECALHOS:
+                grupo = numero_alimento.strip()
             continue
         if not nome:
             continue
@@ -225,6 +259,21 @@ def main() -> int:
             encoding="utf-8",
         )
         print(f"{len(complementos)} complementos gravados em {destino}")
+
+    # Conferência de grupo (R16): conta, não amostra.
+    from collections import Counter
+
+    contagem = Counter(a["groupName"] or "" for a in unicos)
+    print("grupos:")
+    for nome_grupo, quantos in contagem.most_common():
+        marca = "" if nome_grupo in GRUPOS_OFICIAIS else "  <-- FORA DOS 15 GRUPOS OFICIAIS"
+        print(f"  {quantos:4d}  {nome_grupo or '(sem grupo)'}{marca}")
+    estranhos = sum(q for g, q in contagem.items() if g and g not in GRUPOS_OFICIAIS)
+    sem_grupo = contagem.get("", 0)
+    print(f"com grupo oficial: {len(unicos) - estranhos - sem_grupo}/{len(unicos)}")
+    if estranhos:
+        print(f"ERRO: {estranhos} alimento(s) com grupo fora da lista oficial.")
+        return 1
 
     print(f"{len(unicos)} alimentos gravados em {saida}")
     print(f"sinônimos curados reaproveitados: {sum(1 for a in unicos if a['synonyms'])}")

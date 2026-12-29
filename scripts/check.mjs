@@ -73,6 +73,14 @@ const ETAPAS = [
   // repete alguns valores porque JSON não importa TypeScript. Esta etapa
   // impede que os dois divirjam de novo.
   { nome: 'app:marca', pasta: '.', cmd: 'node', args: ['scripts/verifica-marca.mjs'] },
+  // O grupo do alimento é rótulo que o paciente lê na busca de `registrar`.
+  // 62% da base já saiu com "Número do" por um erro do conversor (R16).
+  {
+    nome: 'api:alimentos',
+    pasta: '.',
+    cmd: 'node',
+    args: ['scripts/verifica-base-de-alimentos.mjs'],
+  },
   { nome: 'app:expo-doctor', pasta: 'app', cmd: 'npx', args: ['expo-doctor'], tolerante: true },
   { nome: 'api:auditoria', pasta: 'api', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },
   { nome: 'app:auditoria', pasta: 'app', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },

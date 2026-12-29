@@ -247,7 +247,7 @@ export default function Registrar() {
                   <Txt tipo="corpo" numberOfLines={1}>{alimento.name}</Txt>
                   <Txt tipo="legenda" cor="apagado">
                     {t('registrar.kcalPor100g', { kcal: inteiro(alimento.per100g.kcal) })}
-                    {alimento.groupName ? ` · ${alimento.groupName}` : ''}
+                    {alimento.groupName?.trim() ? ` · ${alimento.groupName.trim()}` : ''}
                   </Txt>
                 </Pressable>
               ))}
