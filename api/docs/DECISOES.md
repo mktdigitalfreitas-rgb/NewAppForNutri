@@ -543,3 +543,29 @@ o PRD §2.4 exige: todos os modelos da linha atual aceitam imagem, o cabeçalho
 `anthropic-version: 2023-06-01` continua o vigente, e o `claude-sonnet-5-5`
 configurado em `ANALYSIS_MODEL` segue disponível. Trocar de modelo passa a ter
 uma régua: rodar o eval antes e depois.
+
+## 29. O app fica em teste fechado até alguém pesar comida numa balança
+
+O fiscal reprovou a loja por um motivo só, repetido em dois portões: o app
+estima caloria a partir de uma foto e **ninguém nunca mediu se a estimativa
+presta**. O `npm run eval` existe e roda, mas mede a busca na tabela, não a
+IA: os valores esperados saem da mesma TACO que o código consulta.
+
+Para fechar isso é preciso o que nenhum agente pode produzir — de 10 a 15
+fotos de pratos reais **pesados numa balança**, e a chave da Anthropic. O dono
+não consegue fazer isso agora.
+
+**Decisão: o app fica em teste fechado.** Não vai para loja, não recebe
+paciente que não saiba que está ajudando a testar. Isso é adequado e não é
+pouco: o nutricionista dono pode usar com ele mesmo e com um ou dois pacientes
+de confiança, que é exatamente o que o PRD chamou de teste fechado.
+
+**O que isso obriga na interface**, e que já está no PRD §2.4: a caloria
+aparece sempre marcada como estimativa, nunca como medida. Com a precisão
+não medida, essa marca deixa de ser elegância e passa a ser a única coisa
+honesta que o app tem a dizer sobre aquele número.
+
+Quando as fotos existirem, o caminho está pronto: largar os arquivos em
+`api/eval/photos/`, preencher os pesos em `api/eval/casos.json` e rodar
+`npm run eval`. O README de lá explica. Não é trabalho de programação, é
+trabalho de balança.
