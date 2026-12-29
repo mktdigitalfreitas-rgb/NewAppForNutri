@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-supabase
+.banco-local
+uploads
+test
+eval
+docs
+scripts
+supabase
+.env
+*.log

@@ -75,6 +75,13 @@ const ETAPAS = [
   { nome: 'app:marca', pasta: '.', cmd: 'node', args: ['scripts/verifica-marca.mjs'] },
   // O grupo do alimento é rótulo que o paciente lê na busca de `registrar`.
   // 62% da base já saiu com "Número do" por um erro do conversor (R16).
+  // `docs/API.md` sai do código. Rota nova sem documento vira linha vermelha.
+  {
+    nome: 'api:documento',
+    pasta: '.',
+    cmd: 'node',
+    args: ['scripts/gerar-api-md.mjs', '--conferir'],
+  },
   {
     nome: 'api:alimentos',
     pasta: '.',

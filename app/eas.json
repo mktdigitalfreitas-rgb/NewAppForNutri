@@ -1,0 +1,52 @@
+{
+  "//": [
+    "Perfis de construção do EAS. NÃO foi possível validar este arquivo com",
+    "`eas build --local` nesta sessão: não há conta Expo (BOARD §2) e",
+    "docs.expo.dev está fora dos domínios liberados. A primeira construção",
+    "real pode pedir ajustes — comece por `preview`, que é a mais barata.",
+    "",
+    "Antes da primeira vez, uma vez só:",
+    "  npm i -g eas-cli && eas login && eas init",
+    "`eas init` escreve `extra.eas.projectId` no app.json. Sem ele o EAS não",
+    "sabe de qual projeto é a construção.",
+    "",
+    "  eas build -p android --profile preview      APK para instalar no celular",
+    "  eas build -p android --profile production   AAB para a Play Store",
+    "",
+    "O endereço da API entra por EXPO_PUBLIC_API_URL em cada perfil, e não no",
+    "app.json: é o que permite apontar o mesmo código para o servidor local,",
+    "para um de teste ou para o de produção sem editar arquivo nenhum. É",
+    "endereço, não segredo — tudo que vai no pacote é público."
+  ],
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://localhost:3333"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://hnehlfnthprertlyqrek.supabase.co/functions/v1/nutriapp/api"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://hnehlfnthprertlyqrek.supabase.co/functions/v1/nutriapp/api"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

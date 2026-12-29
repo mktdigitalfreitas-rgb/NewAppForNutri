@@ -11,7 +11,7 @@ dois no ar de graça e instalar no celular.
 
 | Pasta | O que é |
 |---|---|
-| [`api/`](api) | o servidor: 59 rotas, 320 testes automatizados, Postgres (Supabase) |
+| [`api/`](api) | o servidor: 61 rotas, 320 testes automatizados, Postgres (Supabase) |
 | [`app/`](app) | o aplicativo: Expo / React Native, roda em Android, iPhone e navegador |
 
 Cada uma tem o seu próprio README com o passo a passo para rodar na sua

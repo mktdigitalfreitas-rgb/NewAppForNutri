@@ -4,7 +4,7 @@ API do aplicativo de acompanhamento nutricional: um nutricionista e os seus
 pacientes. Postgres (Supabase), análise de foto em duas etapas e as chaves por
 paciente aplicadas no servidor.
 
-**Estado:** a API está completa e funcionando — 59 rotas, 320 testes
+**Estado:** a API está completa e funcionando — 61 rotas, 320 testes
 automatizados passando. O aplicativo também está pronto, em `../app`.
 
 Para colocar os dois no ar de graça, siga o [PUBLICAR.md](../PUBLICAR.md) na
