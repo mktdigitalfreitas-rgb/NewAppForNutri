@@ -3,14 +3,14 @@ import * as Font from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Carregando } from '@/componentes/base';
 import { ProvedorDeSessao, useSessao } from '@/estado/sessao';
+import { useAparenciaGuardada } from '@/funcionalidades/aparencia';
 import { ProvedorDeLembretes } from '@/funcionalidades/lembretes/contexto';
 import { t } from '@/i18n';
-import { useCores } from '@/tema';
+import { ProvedorDeAparencia, useCores, useNomeDoTema } from '@/tema';
 
 /**
  * Para onde a pessoa vai ao abrir o app.
@@ -76,20 +76,17 @@ function Roteador() {
   );
 }
 
-export default function Raiz() {
-  const esquema = useColorScheme();
+/**
+ * Tudo o que precisa estar DENTRO dos provedores de aparência.
+ *
+ * Separado da raiz porque `useCores()` e `useNomeDoTema()` só enxergam a
+ * escolha manual se forem chamados abaixo do provedor. Era exatamente esse o
+ * defeito apontado pelo fiscal no portão 2: a raiz lia `useColorScheme()`
+ * direto, então "Escuro" escolhido em Perfil não chegava a tela nenhuma.
+ */
+function Aplicativo() {
   const cores = useCores();
-  const [fontesProntas, setFontesProntas] = useState(false);
-
-  // Os ícones são uma fonte. Sem esperar por ela, a primeira tela pisca com
-  // quadradinhos no lugar de cada ícone.
-  useEffect(() => {
-    Font.loadAsync(Ionicons.font)
-      .catch(() => undefined)
-      .finally(() => setFontesProntas(true));
-  }, []);
-
-  if (!fontesProntas) return null;
+  const tema = useNomeDoTema();
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: cores.fundo }}>
@@ -102,11 +99,40 @@ export default function Raiz() {
             quem fosse conferir — o defeito que a spec 01 existe para evitar.
           */}
           <ProvedorDeLembretes>
-            <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />
+            <StatusBar style={tema === 'escuro' ? 'light' : 'dark'} />
             <Roteador />
           </ProvedorDeLembretes>
         </ProvedorDeSessao>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+export default function Raiz() {
+  const [fontesProntas, setFontesProntas] = useState(false);
+  const { carregada, aparencia, guardarTema, guardarMovimento } = useAparenciaGuardada();
+
+  // Os ícones são uma fonte. Sem esperar por ela, a primeira tela pisca com
+  // quadradinhos no lugar de cada ícone.
+  useEffect(() => {
+    Font.loadAsync(Ionicons.font)
+      .catch(() => undefined)
+      .finally(() => setFontesProntas(true));
+  }, []);
+
+  // Esperar a leitura do disco não é zelo: o provedor lê a preferência uma
+  // única vez, na montagem. Montar antes fixaria "sistema" até o app ser
+  // fechado e aberto de novo.
+  if (!fontesProntas || !carregada) return null;
+
+  return (
+    <ProvedorDeAparencia
+      tema={aparencia.tema}
+      movimento={aparencia.movimento}
+      aoMudarTema={guardarTema}
+      aoMudarMovimento={guardarMovimento}
+    >
+      <Aplicativo />
+    </ProvedorDeAparencia>
   );
 }

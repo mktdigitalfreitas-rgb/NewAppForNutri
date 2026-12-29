@@ -77,6 +77,20 @@ export const ptBR = {
     ferramentas: 'Ferramentas',
   },
 
+  /** Ajuste de aparência (tema e movimento), na tela de Perfil. */
+  aparencia: {
+    titulo: 'Aparência',
+    tema: 'Tema',
+    sistema: 'Sistema',
+    claro: 'Claro',
+    escuro: 'Escuro',
+    movimento: 'Movimento',
+    movimentoNormal: 'Normal',
+    movimentoReduzido: 'Reduzido',
+    ajudaMovimento:
+      'Com o movimento reduzido, as animações do app acontecem sem deslocamento. “Sistema” segue a configuração de acessibilidade do seu aparelho.',
+  },
+
   comum: {
     /**
      * Citação da fonte dos valores nutricionais. A licença da TACO permite a

@@ -6,6 +6,7 @@ import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { Usuario } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Etiqueta, Linha, Tela, Txt } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
+import { AjusteDeAparencia } from '@/funcionalidades/aparencia/seletor';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataCurta } from '@/formato';
 import { t } from '@/i18n';
@@ -141,6 +142,8 @@ export default function PerfilDoProfissional() {
             </>
           )}
         </Cartao>
+
+        <AjusteDeAparencia />
 
         <Cartao style={{ gap: espaco.md }}>
           <Txt tipo="secao">{t('perfil.senha')}</Txt>
