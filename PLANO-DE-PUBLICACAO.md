@@ -7,7 +7,7 @@ da produção, não de memória.
 
 | peça | versão no ar | o que falta |
 | --- | --- | --- |
-| Banco (Supabase) | **migração 1**, aplicada em 22/12 | migrações **2 e 3** |
+| Banco (Supabase) | **migração 1**, aplicada em 22/12 | migrações **2, 3, 4, 5 e 6** |
 | API (função de borda) | versão de 22/12 | todo o trabalho das rodadas 1 e 2 |
 | APK no celular | construído em **23/12, 11:10** | idem |
 | Site (Netlify) | o pacote que você arrastou | idem |
@@ -68,6 +68,19 @@ Publicar a função sem isto deixa o banco com os alimentos antigos. Rodo
 de auditoria LGPD. Precisa estar aplicada **antes** da função, senão a
 auditoria nasce sem rastro.
 
+**Passo 1d — migrações 5 e 6 (Rodada 4).** Mais duas, criadas depois do
+portão 3:
+
+- **5** — `pin_attempts` e `pin_locked_until` em `invite_codes`: é o bloqueio
+  do PIN. Sem ela, o cadastro de paciente por código **para de funcionar**,
+  porque a rota lê colunas que não existem.
+- **6** — `automation_settings` e `automation_log`: as automações. Sem ela, as
+  automações simplesmente não acontecem; salvar o plano **continua
+  funcionando**, porque a chamada é protegida por `try/catch` de propósito.
+
+Como as duas só acrescentam, a ordem segura é a mesma: **banco primeiro,
+função depois**.
+
 **Passo 2 — API.** Eu empacoto e publico a função. Passa antes pelo Vulnify,
 como você pediu, e eu confiro o `/health` depois. Dois minutos. Reversível
 republicando a versão anterior.
@@ -86,7 +99,8 @@ nem entro na sua conta do Netlify.
 
 Em 29/12 o dono autorizou publicar **assim que o fiscal aprovar o portão
 final**, sem perguntar de novo. A autorização cobre o que eu faço sozinho:
-migração 4, importação dos alimentos, e a função de borda — nesta ordem, com
+migrações 4, 5 e 6, importação dos alimentos, e a função de borda — nesta
+ordem, com
 o Vulnify antes e a conferência do `/health` depois.
 
 Não cobre, porque não depende de mim: instalar o APK no celular dele e

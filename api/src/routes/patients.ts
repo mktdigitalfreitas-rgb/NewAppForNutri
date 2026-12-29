@@ -404,10 +404,22 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
     // Automação por evento: a paciente é avisada de que o plano mudou. Se o
     // interruptor estiver desligado, ou se o plano já tiver sido salvo hoje,
     // `aoMudarOPlano` devolve false e nada é enviado.
-    const avisou = await aoMudarOPlano(app.db, {
-      nutritionistId: request.auth.sub,
-      patientId: patient.id,
-    });
+    //
+    // O `catch` não é preguiça: salvar o plano é a AÇÃO PRINCIPAL desta rota,
+    // e um acessório nunca pode derrubá-la. O caso concreto que me levou a
+    // escrever isto: publicar a função antes de aplicar a migração 6 deixaria
+    // `automation_settings` sem existir — e aí a nutricionista não
+    // conseguiria mais salvar plano nenhum, por causa de uma mensagem. O erro
+    // vai para o log; o plano é salvo.
+    let avisou = false;
+    try {
+      avisou = await aoMudarOPlano(app.db, {
+        nutritionistId: request.auth.sub,
+        patientId: patient.id,
+      });
+    } catch (erro) {
+      request.log.error({ err: erro }, 'automacao plano_atualizado falhou');
+    }
     return { meals, pacienteAvisado: avisou };
   });
 
