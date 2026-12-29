@@ -49,7 +49,13 @@ export async function adherenceForRange(
   // O plano é lido UMA vez e filtrado por dia da semana em memória. Fazer uma
   // consulta por dia transformava o calendário de 30 dias em 30 idas ao banco.
   const [plan, checks, logs, weights, measurements, routine] = await Promise.all([
-    db.all<DietMealRow>('SELECT * FROM diet_meals WHERE patient_id = @patientId', { patientId }),
+    db.all<DietMealRow>(
+      // Refeição arquivada (tirada do plano) não conta como planejada nem como
+      // cumprida: ela sai da conta dos dois lados, senão o dia apareceria como
+      // "5 de 4 refeições".
+      'SELECT * FROM diet_meals WHERE patient_id = @patientId AND archived_at IS NULL',
+      { patientId },
+    ),
     db.all<{ date: string; diet_meal_id: number }>(
       `SELECT date, diet_meal_id FROM meal_checks
        WHERE patient_id = @patientId AND date BETWEEN @from AND @to`,
@@ -119,14 +125,20 @@ export async function adherenceForRange(
 
   return dates.map((date) => {
     const planned = mealsForWeekday(plan, weekdayOf(date));
+    const noPlano = new Set(planned.map((meal) => meal.id));
     const checked = checksByDate.get(date) ?? new Set<number>();
     const day = logsByDate.get(date);
 
     // Uma refeição do plano conta como cumprida de qualquer um dos dois jeitos.
-    const done = new Set<number>([...checked, ...(day?.coveredPlanMeals ?? [])]);
+    const done = new Set<number>(
+      [...checked, ...(day?.coveredPlanMeals ?? [])].filter((id) => noPlano.has(id)),
+    );
     const doneMeals = done.size;
     const kcal = Math.round(day?.kcal ?? 0);
-    const hasAnyRecord = (day?.meals ?? 0) > 0 || doneMeals > 0 || otherSignals.has(date);
+    // A marca de uma refeição arquivada não conta para a nota do dia, mas
+    // continua sendo sinal de vida: o dia foi registrado, não é `no_data`.
+    const marcouAlgo = checked.size > 0 || (day?.coveredPlanMeals.size ?? 0) > 0;
+    const hasAnyRecord = (day?.meals ?? 0) > 0 || marcouAlgo || otherSignals.has(date);
 
     const base: Omit<DayAdherence, 'state'> = {
       date,

@@ -383,10 +383,15 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
         meals: z
           .array(
             z.object({
+              // O id da refeição que já existe. É ele que permite RENOMEAR sem
+              // perder o histórico: sem id, o casamento cai para o nome.
+              id: z.coerce.number().int().positive().nullable().optional(),
               name: z.string().trim().min(1, 'Dê um nome à refeição.').max(120),
               time: z
                 .string()
-                .regex(/^\d{2}:\d{2}$/, 'Informe o horário como HH:MM.')
+                // A faixa, e não só o formato: '99:99' e '25:00' passavam
+                // (achado A7) e viravam o horário do lembrete do paciente.
+                .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Informe um horário real, como 07:30.')
                 .nullable()
                 .optional(),
               description: z.string().trim().max(2000).nullable().optional(),
@@ -469,6 +474,7 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
               kind: z
                 .enum(['water', 'exercise', 'sleep', 'supplement', 'other'])
                 .default('other'),
+              id: z.coerce.number().int().positive().nullable().optional(),
               label: z.string().trim().min(1, 'Dê um nome à tarefa.').max(120),
               target: z.coerce.number().min(0).max(100_000).nullable().optional(),
               unit: z.string().trim().max(20).nullable().optional(),

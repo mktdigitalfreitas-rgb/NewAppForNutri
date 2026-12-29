@@ -62,3 +62,39 @@ memória sobre uma biblioteca em vez de ler a versão instalada — o PRD manda
 ler, e ler o `node_modules` foi exatamente o que achou a resposta nos dois
 casos. Nenhum teste automatizado cobre navegação; foi preciso dirigir o app
 num navegador de verdade para encontrar isto.
+
+## Salvar o plano passou a CASAR as refeições, e o que sai é arquivado (29/12/2026)
+
+**O que acontecia.** `PUT /patients/:id/plan` apagava todas as `diet_meals` do
+paciente e reinseria o plano com ids novos. Como `meal_checks` referencia
+`diet_meals` com `ON DELETE CASCADE`, todo "Fiz ✓" — de hoje e de todos os dias
+passados — ia junto. Salvar o plano **com o mesmo conteúdo** derrubava a adesão
+da paciente de teste de 86% para 0%, em silêncio (achado B3 do testador). O
+mesmo valia para a rotina do dia e os `routine_checks`.
+
+**A alternativa descartada.** "Mover as marcações para os ids novos" resolveria
+o caso simples e erraria o resto: sem saber qual refeição nova corresponde a
+qual antiga, mover é adivinhar — e adivinhar errado troca o histórico de lugar,
+que é pior do que apagá-lo.
+
+**O que foi feito.** Cada refeição enviada é casada com uma linha existente,
+nesta ordem: (1) pelo `id`, que o editor do app agora devolve, e é o que
+permite **renomear** sem perder nada; (2) pelo nome + dia da semana, para quem
+salva sem id (editor antigo, `curl`, integração). A linha casada é
+**atualizada no lugar**, então o id não muda e nenhuma marca fica órfã.
+
+**O caso ambíguo: a refeição que o nutricionista REALMENTE tirou do plano.**
+Ela não é mais apagada: ganha `archived_at` e some das listas do paciente e do
+nutricionista. O motivo é simples — apagar histórico clínico é decisão de
+retenção de dado, e não pode ser efeito colateral de clicar em "Salvar plano".
+A consequência é que a refeição arquivada **deixa de contar** na aderência,
+dos dois lados da conta: não é mais refeição planejada e a marca dela não é
+mais refeição cumprida. Contar só um dos lados produziria "5 de 4 refeições".
+Para que o dia não despenque para "não sei", a marca de uma refeição arquivada
+continua valendo como *sinal de vida* do dia.
+
+**O que ficou de fora.** A aderência de um dia passado é sempre calculada com
+o plano de HOJE — o plano não é datado. Arquivar não resolve isso; só impede
+que o dado desapareça. Guardar o plano vigente em cada data é mudança maior,
+e fica registrada aqui como a próxima da fila se o histórico precisar ser
+exato depois de uma troca grande de plano.

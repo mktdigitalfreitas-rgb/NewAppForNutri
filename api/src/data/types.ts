@@ -73,6 +73,8 @@ export interface DietMealRow {
   substitutions: string | null;
   weekday: number | null;
   position: number;
+  /** Tirada do plano pelo nutricionista. Some das listas, fica no histórico. */
+  archived_at?: string | null;
 }
 
 export interface RoutineTaskRow {
@@ -83,6 +85,8 @@ export interface RoutineTaskRow {
   target: number | null;
   unit: string | null;
   position: number;
+  /** Tirada da rotina pelo nutricionista. Some das listas, fica no histórico. */
+  archived_at?: string | null;
 }
 
 /**

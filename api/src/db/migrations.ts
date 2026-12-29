@@ -582,4 +582,30 @@ ALTER TABLE automation_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE automation_log      ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 7,
+    name: 'plano_sem_perder_aderencia',
+    sql: `
+-- PLANO ARQUIVADO EM VEZ DE APAGADO (achado B3 do testador).
+--
+-- Salvar o plano apagava todas as \`diet_meals\` do paciente e reinseria com
+-- ids novos. Como \`meal_checks\` referencia \`diet_meals\` com ON DELETE
+-- CASCADE, todo "Fiz ✓" de todos os dias passados sumia junto: salvar o plano
+-- com o MESMO conteúdo derrubava a aderência de 86% para 0%.
+--
+-- A rota agora casa as refeições enviadas com as que já existem e atualiza no
+-- lugar. O que o nutricionista tirou de verdade do plano não é mais apagado:
+-- ganha \`archived_at\` e some das listas. Assim o histórico de quem cumpriu
+-- aquela refeição continua existindo, e o diário continua achando o nome dela.
+-- Apagar um plano velho é decisão de retenção de dado, não efeito colateral
+-- de clicar em "Salvar plano".
+ALTER TABLE diet_meals    ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE routine_tasks ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+
+CREATE INDEX IF NOT EXISTS idx_diet_meals_ativas
+  ON diet_meals (patient_id) WHERE archived_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_routine_tasks_ativas
+  ON routine_tasks (patient_id) WHERE archived_at IS NULL;
+`,
+  },
 ];
