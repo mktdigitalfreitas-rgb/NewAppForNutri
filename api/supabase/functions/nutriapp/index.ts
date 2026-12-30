@@ -27,6 +27,20 @@ import 'npm:bcryptjs@3.0.3';
 import 'npm:pg@8.23.1';
 import 'npm:zod@4.6.7';
 
+/**
+ * `Buffer` como global, antes de o pacote da API entrar.
+ *
+ * Este runtime expõe `process`, mas NÃO `Buffer` — e o pacote é carregado
+ * como código próprio, por uma URL `data:`, então não ganha os globais que o
+ * Deno injeta em pacote npm. Sem esta linha, toda leitura e escrita de foto
+ * morria com `Buffer is not defined`: `GET /photos/:arquivo` respondia 500
+ * exatamente quando a foto EXISTIA no balde. O pacote também já traz o seu
+ * próprio `import` de `node:buffer` (ver scripts/empacotar-para-supabase.mjs);
+ * isto aqui é o cinto, aquilo é o suspensório.
+ */
+// deno-lint-ignore no-explicit-any
+((globalThis as any).Buffer ??= Buffer);
+
 const BALDE_DO_CODIGO = 'codigo';
 const CAMINHO_DO_CODIGO = 'api-bundle.mjs';
 const CABECALHO_DE_CORRELACAO = 'x-correlacao';

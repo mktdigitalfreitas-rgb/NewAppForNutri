@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,24 +61,33 @@ interface SupabaseBucket {
     body: Buffer,
     options: { contentType: string; upsert: boolean },
   ): Promise<{ error: { message: string } | null }>;
-  download(file: string): Promise<{ data: Blob | null; error: { message: string } | null }>;
+  /**
+   * O que volta tem `arrayBuffer()`. É `Blob` no Node e um objeto compatível
+   * no runtime da função — o tipo pede só o que a leitura usa.
+   */
+  download(
+    file: string,
+  ): Promise<{ data: { arrayBuffer(): Promise<ArrayBuffer> } | null; error: { message: string } | null }>;
   remove(files: string[]): Promise<unknown>;
 }
 
-/** Produção: bucket privado do Supabase Storage. */
-export function createSupabaseStorage(
-  url = config.supabaseUrl,
-  serviceKey = config.supabaseServiceKey,
-  bucket = config.storageBucket,
-): PhotoStorage {
-  let clientPromise: Promise<{ storage: { from: (b: string) => SupabaseBucket } }> | null = null;
-  const bucketApi = async (): Promise<SupabaseBucket> => {
-    clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) =>
-      createClient(url, serviceKey, { auth: { persistSession: false } }),
-    ) as never;
-    return (await clientPromise).storage.from(bucket);
-  };
-
+/**
+ * O destino do Supabase Storage, dado um jeito de chegar ao balde.
+ *
+ * Separado de `createSupabaseStorage` para que o TESTE possa entrar por aqui
+ * com um duble. Sem isso, este ramo — o único que roda em produção — não
+ * tinha teste nenhum: em desenvolvimento o destino é o disco, e foi assim que
+ * `GET /photos/:arquivo` chegou à produção respondendo 500 justamente quando
+ * a foto EXISTIA no balde.
+ *
+ * O que quebrava: `Buffer` **não é global** no runtime da função (Deno expõe
+ * `process`, mas não `Buffer`), e este arquivo o usava como se fosse. O 404 e
+ * o 403 nunca chegavam nessa linha; o caminho feliz chegava, e morria nela.
+ * Agora o `Buffer` vem de `node:buffer` no topo do arquivo, e o teste
+ * `fotos-no-storage.test.ts` roda esta função COM `globalThis.Buffer`
+ * apagado, que é a condição do runtime de lá.
+ */
+export function supabaseStorageDoBalde(bucketApi: () => Promise<SupabaseBucket>): PhotoStorage {
   return {
     kind: 'supabase',
     async put(file, body, mediaType) {
@@ -90,12 +100,29 @@ export function createSupabaseStorage(
     async get(file) {
       const { data, error } = await (await bucketApi()).download(file);
       if (error || !data) return null;
-      return Buffer.from(await data.arrayBuffer());
+      // Dois passos de propósito: `arrayBuffer()` devolve um ArrayBuffer, e o
+      // `Uint8Array` no meio é o que funciona igual nos dois runtimes.
+      return Buffer.from(new Uint8Array(await data.arrayBuffer()));
     },
     async remove(file) {
       await (await bucketApi()).remove([file]);
     },
   };
+}
+
+/** Produção: bucket privado do Supabase Storage. */
+export function createSupabaseStorage(
+  url = config.supabaseUrl,
+  serviceKey = config.supabaseServiceKey,
+  bucket = config.storageBucket,
+): PhotoStorage {
+  let clientPromise: Promise<{ storage: { from: (b: string) => SupabaseBucket } }> | null = null;
+  return supabaseStorageDoBalde(async () => {
+    clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) =>
+      createClient(url, serviceKey, { auth: { persistSession: false } }),
+    ) as never;
+    return (await clientPromise).storage.from(bucket);
+  });
 }
 
 /** Sem Supabase configurado: grava em disco, ao lado da API. */

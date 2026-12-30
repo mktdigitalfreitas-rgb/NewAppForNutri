@@ -61,6 +61,19 @@ await build({
   minify: true,
   packages: 'external',
   outfile: SAIDA,
+  /**
+   * `Buffer` NÃO é global no runtime da função (o Deno expõe `process`, mas
+   * não `Buffer`), e o pacote inteiro vira um módulo só carregado por uma URL
+   * `data:` — ou seja, "código próprio", sem os globais que o Deno injeta em
+   * pacote npm. Sem esta linha, toda leitura e escrita de foto morria com
+   * `Buffer is not defined`: `GET /photos/:arquivo` respondia 500 justamente
+   * quando a foto EXISTIA no balde, e o envio de foto também quebrava.
+   *
+   * Como o pacote é um módulo ESM único, um `import` no topo dá a TODO o
+   * código de dentro o mesmo `Buffer` — inclusive aos arquivos que o usam
+   * como global.
+   */
+  banner: { js: "import { Buffer } from 'node:buffer';" },
 });
 
 const lista = await versoes();
