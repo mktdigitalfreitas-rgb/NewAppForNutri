@@ -137,6 +137,12 @@ export interface MealLogRow {
   mood: string | null;
   place: string | null;
   created_at: string;
+  /**
+   * Removido pelo paciente, com prazo para desfazer (migração 11). TODA
+   * consulta de leitura exige `deleted_at IS NULL`; o expurgo apaga de
+   * verdade quando a janela vence.
+   */
+  deleted_at?: string | null;
 }
 
 export interface WeightLogRow {
@@ -145,6 +151,27 @@ export interface WeightLogRow {
   date: string;
   weight_kg: number;
   created_at: string;
+  /** Ver `MealLogRow.deleted_at`. */
+  deleted_at?: string | null;
+}
+
+/** O que foi removido, por quem, quando, e até quando dá para voltar atrás. */
+export type EntidadeRemovivel = 'meal_log' | 'weight_log';
+export type MotivoDeFechamento = 'desfeito' | 'vencido' | 'substituido';
+
+export interface RemovalReceiptRow {
+  id: number;
+  patient_id: number;
+  actor_user_id: number | null;
+  actor_role: Role;
+  entity: EntidadeRemovivel;
+  entity_id: number;
+  entity_date: string;
+  summary: string;
+  removed_at: string;
+  undo_until: string;
+  closed_at: string | null;
+  closed_reason: MotivoDeFechamento | null;
 }
 
 export interface MeasurementRow {

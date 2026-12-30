@@ -101,12 +101,14 @@ export async function adherenceForRangeMany(
               COUNT(*)::int                  AS total
        FROM meal_logs
        WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to
+         AND deleted_at IS NULL
        GROUP BY patient_id, date, diet_meal_id`,
       { ids, from, to },
     ),
     db.all<{ patient_id: number; date: string }>(
       `SELECT patient_id, date FROM weight_logs
-       WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to`,
+       WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to
+         AND deleted_at IS NULL`,
       { ids, from, to },
     ),
     db.all<{ patient_id: number; date: string }>(
@@ -384,9 +386,9 @@ export async function lastActivityDateMany(
 
   const rows = await db.all<{ patient_id: number; date: string | null }>(
     `SELECT patient_id, MAX(date) AS date FROM (
-       SELECT patient_id, date FROM meal_logs      WHERE patient_id = ANY(@ids)
+       SELECT patient_id, date FROM meal_logs      WHERE patient_id = ANY(@ids) AND deleted_at IS NULL
        UNION ALL SELECT patient_id, date FROM meal_checks    WHERE patient_id = ANY(@ids)
-       UNION ALL SELECT patient_id, date FROM weight_logs    WHERE patient_id = ANY(@ids)
+       UNION ALL SELECT patient_id, date FROM weight_logs    WHERE patient_id = ANY(@ids) AND deleted_at IS NULL
        UNION ALL SELECT patient_id, date FROM measurements   WHERE patient_id = ANY(@ids)
        UNION ALL SELECT patient_id, date FROM routine_checks WHERE patient_id = ANY(@ids) AND done = 1
      ) AS tudo
@@ -404,9 +406,9 @@ export async function lastActivityDate(
 ): Promise<string | null> {
   const row = await db.get<{ date: string }>(
     `SELECT MAX(date) AS date FROM (
-       SELECT date FROM meal_logs      WHERE patient_id = @patientId
+       SELECT date FROM meal_logs      WHERE patient_id = @patientId AND deleted_at IS NULL
        UNION ALL SELECT date FROM meal_checks    WHERE patient_id = @patientId
-       UNION ALL SELECT date FROM weight_logs    WHERE patient_id = @patientId
+       UNION ALL SELECT date FROM weight_logs    WHERE patient_id = @patientId AND deleted_at IS NULL
        UNION ALL SELECT date FROM measurements   WHERE patient_id = @patientId
        UNION ALL SELECT date FROM routine_checks WHERE patient_id = @patientId AND done = 1
      ) AS tudo`,

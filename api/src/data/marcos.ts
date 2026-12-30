@@ -45,19 +45,19 @@ export async function contagemParaMarcos(
 ): Promise<ContagemParaMarcos> {
   const [refeicoes, datas, pesagens, ficha] = await Promise.all([
     db.get<{ total: string | number }>(
-      `SELECT (SELECT COUNT(*) FROM meal_logs   WHERE patient_id = @id)
+      `SELECT (SELECT COUNT(*) FROM meal_logs   WHERE patient_id = @id AND deleted_at IS NULL)
             + (SELECT COUNT(*) FROM meal_checks WHERE patient_id = @id) AS total`,
       { id: patientId },
     ),
     db.all<{ date: string }>(
-      `SELECT date FROM meal_logs      WHERE patient_id = @id
+      `SELECT date FROM meal_logs      WHERE patient_id = @id AND deleted_at IS NULL
        UNION SELECT date FROM meal_checks   WHERE patient_id = @id
        UNION SELECT date FROM routine_checks WHERE patient_id = @id
-       UNION SELECT date FROM weight_logs   WHERE patient_id = @id`,
+       UNION SELECT date FROM weight_logs   WHERE patient_id = @id AND deleted_at IS NULL`,
       { id: patientId },
     ),
     db.get<{ total: string | number }>(
-      'SELECT COUNT(*) AS total FROM weight_logs WHERE patient_id = @id',
+      'SELECT COUNT(*) AS total FROM weight_logs WHERE patient_id = @id AND deleted_at IS NULL',
       { id: patientId },
     ),
     db.get<{ created_at: string }>('SELECT created_at FROM patients WHERE id = @id', {

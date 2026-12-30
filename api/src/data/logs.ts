@@ -1,4 +1,5 @@
 import type { Db } from '../db/index.js';
+import { fecharRecibosSubstituidos } from './remocoes.js';
 import type {
   MealCommentRow,
   MealItem,
@@ -87,8 +88,15 @@ export async function createMealLog(db: Db, input: NewMealLog): Promise<MealLogR
   return row!;
 }
 
+/**
+ * A refeição VIVA. O que foi removido não é encontrado por aqui — nem para
+ * comentar, nem para editar, nem para remover de novo (migração 11).
+ */
 export async function findMealLog(db: Db, id: number): Promise<MealLogRow | undefined> {
-  return db.get<MealLogRow>('SELECT * FROM meal_logs WHERE id = @id', { id });
+  return db.get<MealLogRow>(
+    'SELECT * FROM meal_logs WHERE id = @id AND deleted_at IS NULL',
+    { id },
+  );
 }
 
 export async function listMealLogs(
@@ -100,6 +108,7 @@ export async function listMealLogs(
   return db.all<MealLogRow>(
     `SELECT * FROM meal_logs
      WHERE patient_id = @patientId AND date BETWEEN @from AND @to
+       AND deleted_at IS NULL
      ORDER BY date, COALESCE(time, '99:99'), id`,
     { patientId, from, to },
   );
@@ -168,13 +177,9 @@ export async function updateMealLog(
 
   if (sets.length === 0) return findMealLog(db, id);
   return db.get<MealLogRow>(
-    `UPDATE meal_logs SET ${sets.join(', ')} WHERE id = @id RETURNING *`,
+    `UPDATE meal_logs SET ${sets.join(', ')} WHERE id = @id AND deleted_at IS NULL RETURNING *`,
     params,
   );
-}
-
-export async function deleteMealLog(db: Db, id: number): Promise<void> {
-  await db.run('DELETE FROM meal_logs WHERE id = @id', { id });
 }
 
 /** Total do dia, em uma consulta. Usado pela aderência e pela tela "Hoje". */
@@ -195,7 +200,8 @@ export async function dayTotals(
             COALESCE(SUM(carb_g), 0)::float8    AS carb_g,
             COALESCE(SUM(fat_g), 0)::float8     AS fat_g,
             COUNT(*)::int                       AS meals
-     FROM meal_logs WHERE patient_id = @patientId AND date = @date`,
+     FROM meal_logs WHERE patient_id = @patientId AND date = @date
+       AND deleted_at IS NULL`,
     { patientId, date },
   );
   return row ?? { kcal: 0, protein_g: 0, carb_g: 0, fat_g: 0, meals: 0 };
@@ -204,17 +210,34 @@ export async function dayTotals(
 // ---------------------------------------------------------------------------
 // Peso e medidas
 
+/**
+ * Grava o peso do dia (um por data, `UNIQUE (patient_id, date)`).
+ *
+ * `deleted_at = NULL` no conflito não é detalhe: sem isso, registrar o peso de
+ * novo num dia cujo peso foi REMOVIDO atualizaria a linha removida e o número
+ * novo nasceria invisível. Como a linha removida volta por cima, o recibo
+ * daquela remoção deixa de poder ser desfeito e fecha como `substituido` — um
+ * "desfazer" que restaurasse o valor antigo por cima do novo seria pior do que
+ * não ter desfazer nenhum.
+ */
 export async function upsertWeight(
   db: Db,
   input: { patientId: number; date: string; weightKg: number },
 ): Promise<WeightLogRow> {
+  const anterior = await db.get<{ id: number }>(
+    `SELECT id FROM weight_logs
+      WHERE patient_id = @patientId AND date = @date AND deleted_at IS NOT NULL`,
+    { patientId: input.patientId, date: input.date },
+  );
   const row = await db.get<WeightLogRow>(
     `INSERT INTO weight_logs (patient_id, date, weight_kg)
      VALUES (@patientId, @date, @weightKg)
-     ON CONFLICT (patient_id, date) DO UPDATE SET weight_kg = excluded.weight_kg
+     ON CONFLICT (patient_id, date) DO UPDATE SET weight_kg = excluded.weight_kg,
+                                                 deleted_at = NULL
      RETURNING *`,
     input,
   );
+  if (anterior) await fecharRecibosSubstituidos(db, 'weight_log', anterior.id);
   return row!;
 }
 
@@ -228,19 +251,22 @@ export async function listWeights(
     return db.all<WeightLogRow>(
       `SELECT * FROM weight_logs
        WHERE patient_id = @patientId AND date BETWEEN @from AND @to
+         AND deleted_at IS NULL
        ORDER BY date`,
       { patientId, from, to },
     );
   }
   return db.all<WeightLogRow>(
-    'SELECT * FROM weight_logs WHERE patient_id = @patientId ORDER BY date',
+    `SELECT * FROM weight_logs WHERE patient_id = @patientId AND deleted_at IS NULL
+     ORDER BY date`,
     { patientId },
   );
 }
 
 export async function lastWeight(db: Db, patientId: number): Promise<WeightLogRow | undefined> {
   return db.get<WeightLogRow>(
-    'SELECT * FROM weight_logs WHERE patient_id = @patientId ORDER BY date DESC LIMIT 1',
+    `SELECT * FROM weight_logs WHERE patient_id = @patientId AND deleted_at IS NULL
+     ORDER BY date DESC LIMIT 1`,
     { patientId },
   );
 }
@@ -262,7 +288,7 @@ export async function lastWeightMany(
 
   const rows = await db.all<WeightLogRow>(
     `SELECT DISTINCT ON (patient_id) * FROM weight_logs
-     WHERE patient_id = ANY(@ids)
+     WHERE patient_id = ANY(@ids) AND deleted_at IS NULL
      ORDER BY patient_id, date DESC`,
     { ids },
   );

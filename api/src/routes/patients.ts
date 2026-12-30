@@ -56,6 +56,7 @@ import {
 } from '../data/plan.js';
 import { listIntakeAnswers } from '../data/intake.js';
 import { listarMarcos } from '../data/marcos.js';
+import { expurgarRemocoesVencidas } from '../data/remocoes.js';
 import { lerResumo, listarResumos, segundaDaSemana } from '../data/resumo-da-carteira.js';
 import { parseItems, type PatientWithUser } from '../data/types.js';
 import { PREFIRO_NAO_RESPONDER } from '../intake/perguntas.js';
@@ -65,6 +66,8 @@ import { addDays, ageFromBirthDate, isIsoDate, todayUtc } from '../lib/dates.js'
 import { ACTIVITY_LABELS, estimateEnergy, fatFreeMass } from '../lib/energy.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { generateTempPassword, hashPassword } from '../lib/password.js';
+import { deletePhoto } from '../lib/photos.js';
+import { esquecerFoto } from '../security/fotos.js';
 import { serieComTendencia } from '../lib/tendencia-de-peso.js';
 import { recursoDaRota, registrarAcesso } from '../security/auditoria.js';
 import { canAccessPatient, requireNutritionist } from './guards.js';
@@ -504,7 +507,31 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
       .object({ date: z.string().refine(isIsoDate, 'Data inválida.').optional() })
       .parse(request.body ?? {});
     const resultado = await rodarAutomacoes(app.db, request.auth.sub, body.date);
-    return resultado;
+
+    /**
+     * O expurgo das remoções vencidas pega carona aqui: é o único batimento
+     * regular que existe (não há processo vivo em função de borda). É ele que
+     * cumpre a promessa de que remover remove — sem ele, o registro que a
+     * paciente mandou apagar ficaria guardado para sempre, invisível.
+     *
+     * As fotos saem depois da linha, e uma falha no armazenamento não derruba
+     * a corrida: o pior caso é um arquivo órfão, que a limpeza seguinte não
+     * reencontra. Ficaria pior ao contrário — apagar a foto e manter a linha.
+     */
+    const expurgo = await expurgarRemocoesVencidas(app.db, { nutritionistId: request.auth.sub });
+    for (const arquivo of expurgo.fotos) {
+      try {
+        await deletePhoto(app.photos, arquivo);
+        await esquecerFoto(app.db, arquivo);
+      } catch (erro) {
+        request.log.error({ err: erro }, 'falha ao apagar foto de refeição expurgada');
+      }
+    }
+
+    return {
+      ...resultado,
+      expurgo: { refeicoes: expurgo.refeicoes, pesagens: expurgo.pesagens },
+    };
   });
 
   /**

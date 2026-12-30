@@ -98,7 +98,7 @@ export async function calcularResumoDaCarteira(
   // aí a tela mostra só os números, sem inventar problema nenhum.
   const antes = await db.get<{ total: string | number }>(
     `SELECT COUNT(*) AS total FROM meal_logs
-      WHERE patient_id = ANY(@ids) AND date < @inicio`,
+      WHERE patient_id = ANY(@ids) AND date < @inicio AND deleted_at IS NULL`,
     { ids, inicio: semanaComecaEm },
   );
 
@@ -119,9 +119,9 @@ async function registrosPorPaciente(
 ): Promise<Map<number, number>> {
   const linhas = await db.all<{ patient_id: number; total: string | number }>(
     `SELECT patient_id, COUNT(*) AS total FROM (
-       SELECT patient_id, date FROM meal_logs      WHERE patient_id = ANY(@ids) AND date BETWEEN @de AND @ate
+       SELECT patient_id, date FROM meal_logs      WHERE patient_id = ANY(@ids) AND date BETWEEN @de AND @ate AND deleted_at IS NULL
        UNION ALL SELECT patient_id, date FROM meal_checks    WHERE patient_id = ANY(@ids) AND date BETWEEN @de AND @ate
-       UNION ALL SELECT patient_id, date FROM weight_logs    WHERE patient_id = ANY(@ids) AND date BETWEEN @de AND @ate
+       UNION ALL SELECT patient_id, date FROM weight_logs    WHERE patient_id = ANY(@ids) AND date BETWEEN @de AND @ate AND deleted_at IS NULL
        UNION ALL SELECT patient_id, date FROM routine_checks WHERE patient_id = ANY(@ids) AND date BETWEEN @de AND @ate AND done = 1
      ) AS tudo GROUP BY patient_id`,
     { ids, de, ate },
@@ -139,7 +139,7 @@ async function retornosPorPaciente(
   const linhas = await db.all<{ patient_id: number; total: string | number }>(
     `SELECT patient_id, COUNT(*) AS total FROM (
        SELECT m.patient_id AS patient_id
-         FROM meal_comments c JOIN meal_logs m ON m.id = c.meal_log_id
+         FROM meal_comments c JOIN meal_logs m ON m.id = c.meal_log_id AND m.deleted_at IS NULL
         WHERE m.patient_id = ANY(@ids) AND c.author_role = 'nutritionist'
           AND c.created_at >= @de::date AND c.created_at < (@ate::date + 1)
        UNION ALL
@@ -159,7 +159,7 @@ async function ultimoRetornoPorPaciente(
   const linhas = await db.all<{ patient_id: number; dia: string | null }>(
     `SELECT patient_id, MAX(dia) AS dia FROM (
        SELECT m.patient_id AS patient_id, to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS dia
-         FROM meal_comments c JOIN meal_logs m ON m.id = c.meal_log_id
+         FROM meal_comments c JOIN meal_logs m ON m.id = c.meal_log_id AND m.deleted_at IS NULL
         WHERE m.patient_id = ANY(@ids) AND c.author_role = 'nutritionist'
        UNION ALL
        SELECT patient_id, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') FROM messages
@@ -191,7 +191,7 @@ async function soEmojiPorPaciente(
     `SELECT m.patient_id AS patient_id,
             COUNT(*) FILTER (WHERE c.body IS NOT NULL AND length(trim(c.body)) > 0) AS com_texto,
             COUNT(*) FILTER (WHERE c.emoji IS NOT NULL) AS com_emoji
-       FROM meal_comments c JOIN meal_logs m ON m.id = c.meal_log_id
+       FROM meal_comments c JOIN meal_logs m ON m.id = c.meal_log_id AND m.deleted_at IS NULL
       WHERE m.patient_id = ANY(@ids) AND c.author_role = 'nutritionist'
         AND c.created_at >= @de::date AND c.created_at < (@ate::date + 1)
       GROUP BY m.patient_id`,

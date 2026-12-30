@@ -60,7 +60,7 @@ export async function activityFeed(
        FROM meal_logs m
        JOIN patients p ON p.id = m.patient_id
        JOIN users u ON u.id = p.user_id
-       WHERE p.nutritionist_id = @nutritionistId
+       WHERE p.nutritionist_id = @nutritionistId AND m.deleted_at IS NULL
 
        UNION ALL
        SELECT 'weight', w.created_at, p.id, u.name, w.id,
@@ -69,7 +69,7 @@ export async function activityFeed(
        FROM weight_logs w
        JOIN patients p ON p.id = w.patient_id
        JOIN users u ON u.id = p.user_id
-       WHERE p.nutritionist_id = @nutritionistId
+       WHERE p.nutritionist_id = @nutritionistId AND w.deleted_at IS NULL
 
        UNION ALL
        SELECT 'message', msg.created_at, p.id, u.name, msg.id,

@@ -4,6 +4,7 @@ import { findPatientById } from '../data/patients.js';
 import { notFound } from '../lib/errors.js';
 import { contentTypeOf, isValidPhotoName } from '../lib/photos.js';
 import { registrarAcesso } from '../security/auditoria.js';
+import { fotoDeRefeicaoRemovida } from '../data/remocoes.js';
 import { donaDaFoto, fotoEhRascunho } from '../security/fotos.js';
 import { canAccessPatient, requireAuth } from './guards.js';
 
@@ -38,6 +39,22 @@ export async function photoRoutes(app: FastifyInstance): Promise<void> {
     // dela o vê. Era o comportamento anterior para a profissional, e a
     // correção de A2 não podia afrouxá-lo de caminho.
     if (request.auth.role !== 'patient' && (await fotoEhRascunho(app.db, params.file))) {
+      throw notFound('Foto não encontrada.');
+    }
+
+    /**
+     * Refeição REMOVIDA (migração 11): a foto fica inalcançável para TODO
+     * mundo, inclusive para a dona, até que ela desfaça — e o expurgo a apaga
+     * de verdade quando o prazo vence.
+     *
+     * Por que o arquivo continua no armazenamento durante o prazo: sem os
+     * bytes não há desfazer possível, e uma refeição que volta sem a foto é
+     * meio desfazer. Por que a dona também não o vê: removido é removido; a
+     * única coisa que a remoção deixa para trás é o recibo. O teste de
+     * segurança `test/security/fotos.test.ts` exige esse 404, e ele está
+     * certo em exigir.
+     */
+    if (await fotoDeRefeicaoRemovida(app.db, params.file)) {
       throw notFound('Foto não encontrada.');
     }
 

@@ -700,4 +700,104 @@ CREATE INDEX IF NOT EXISTS idx_digests_nutri
 ALTER TABLE nutritionist_weekly_digests ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 11,
+    name: 'desfazer_com_recibo',
+    sql: `
+-- DESFAZER COM RECIBO.
+--
+-- Até aqui, \`DELETE /me/meals/:id\` apagava a linha na hora: o registro sumia
+-- sem rastro, e nem o paciente nem ninguém tinha como voltar atrás. Em dado
+-- de saúde isso é grave pelos dois lados — some o que a pessoa não queria
+-- apagar, e some também a prova de que existiu.
+--
+-- A regra escolhida: REMOÇÃO LÓGICA COM PRAZO. A linha ganha \`deleted_at\` e
+-- desaparece de TODA leitura no mesmo instante (diário, aderência, feed do
+-- profissional, marcos, resumo da carteira, relatório). Durante a janela, e
+-- só durante ela, quem removeu pode desfazer; vencida a janela, o expurgo
+-- apaga a linha e a foto de verdade.
+--
+-- Por que não apagar na hora e guardar uma cópia: a refeição tem comentário
+-- do profissional pendurado (\`meal_comments ON DELETE CASCADE\`). Apagar
+-- levaria o comentário junto, e desfazer não o traria de volta — a conversa
+-- clínica sumiria para sempre por causa de um toque errado.
+CREATE TABLE IF NOT EXISTS removal_receipts (
+  id             bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id     bigint      NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  -- Quem apertou o botão. Hoje é sempre o próprio paciente (o profissional
+  -- não remove registro de paciente), e a coluna existe para que, no dia em
+  -- que isso mudar, o recibo diga de quem foi a mão.
+  actor_user_id  bigint      REFERENCES users(id) ON DELETE SET NULL,
+  actor_role     text        NOT NULL CHECK (actor_role IN ('patient', 'nutritionist')),
+  entity         text        NOT NULL CHECK (entity IN ('meal_log', 'weight_log')),
+  entity_id      bigint      NOT NULL,
+  -- O dia DO REGISTRO (não o da remoção): é o que o recibo mostra à pessoa.
+  entity_date    text        NOT NULL,
+  -- Uma linha curta descrevendo o que saiu ("Almoço"). Sem caloria e sem
+  -- peso: o recibo é lido por quem pode ter os números desligados.
+  summary        text        NOT NULL,
+  removed_at     timestamptz NOT NULL DEFAULT now(),
+  undo_until     timestamptz NOT NULL,
+  -- Fechado quando deixou de ser desfazível, com o motivo:
+  --   desfeito     = voltou atrás dentro da janela
+  --   vencido      = a janela passou e o expurgo apagou de verdade
+  --   substituido  = o registro foi regravado por cima (peso do mesmo dia)
+  closed_at      timestamptz,
+  closed_reason  text        CHECK (closed_reason IN ('desfeito', 'vencido', 'substituido')),
+  UNIQUE (entity, entity_id, removed_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_recibos_paciente
+  ON removal_receipts (patient_id, removed_at DESC);
+-- O expurgo procura por isto: recibo aberto e vencido.
+CREATE INDEX IF NOT EXISTS idx_recibos_abertos
+  ON removal_receipts (undo_until) WHERE closed_at IS NULL;
+
+ALTER TABLE removal_receipts ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE meal_logs   ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE weight_logs ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+-- Os índices são PARCIAIS: toda consulta de leitura pede
+-- \`deleted_at IS NULL\`, e o que está removido não precisa ser indexado.
+CREATE INDEX IF NOT EXISTS idx_meal_logs_vivos
+  ON meal_logs (patient_id, date) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_weight_logs_vivos
+  ON weight_logs (patient_id, date) WHERE deleted_at IS NULL;
+`,
+  },
+  {
+    version: 12,
+    name: 'lista_de_compras',
+    sql: `
+-- LISTA DE COMPRAS — só o que o aparelho não pode guardar sozinho.
+--
+-- A lista em si NÃO é armazenada: ela é derivada do plano a cada leitura. Se
+-- fosse uma cópia, o plano que o nutricionista muda na quarta-feira deixaria
+-- a lista desatualizada sem ninguém perceber — e lista de compras errada é
+-- pior do que lista nenhuma.
+--
+-- O que precisa de banco é o que a PESSOA marcou, porque ela marca no
+-- mercado, no celular, e precisa reencontrar no mesmo estado depois.
+--
+-- A marcação é POR SEMANA (\`week_start\`, a segunda-feira): compra é semanal,
+-- e sem isso a lista da semana que vem nasceria toda marcada.
+CREATE TABLE IF NOT EXISTS shopping_checks (
+  id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id bigint      NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  week_start text        NOT NULL,
+  -- A chave do item é o nome NORMALIZADO (sem acento, minúsculo, singular).
+  -- É o que sobrevive a o nutricionista reescrever "Arroz integral" como
+  -- "arroz integral" no meio da semana.
+  item_key   text        NOT NULL,
+  checked_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (patient_id, week_start, item_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_compras_semana
+  ON shopping_checks (patient_id, week_start);
+
+ALTER TABLE shopping_checks ENABLE ROW LEVEL SECURITY;
+`,
+  },
 ];

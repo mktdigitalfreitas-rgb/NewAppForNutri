@@ -9,7 +9,6 @@ import {
   createMealComment,
   createMealLog,
   dayTotals,
-  deleteMealLog,
   findMealLog,
   lastWeight,
   listMeasurements,
@@ -20,6 +19,15 @@ import {
   upsertWeight,
 } from '../data/logs.js';
 import { countUnread, createMessage, listMessages, markMessagesRead } from '../data/messages.js';
+import {
+  acharRecibo,
+  desfazerRemocao,
+  listarRecibos,
+  reciboPublico,
+  removerPeso,
+  removerRefeicao,
+  JANELA_DE_DESFAZER_HORAS,
+} from '../data/remocoes.js';
 import { deleteIntakeAnswers, listIntakeAnswers, saveIntakeAnswers } from '../data/intake.js';
 import { getSettings } from '../data/patients.js';
 import { marcosDoPaciente, marcarMarcoVisto } from '../data/marcos.js';
@@ -33,20 +41,19 @@ import {
   setMealCheck,
   upsertRoutineCheck,
 } from '../data/plan.js';
-import type { MealItem } from '../data/types.js';
+import type { MealItem, WeightLogRow } from '../data/types.js';
 import { proximoPassoDoPaciente } from '../intake/proximo-passo.js';
 import { config } from '../config.js';
 import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
 import { badRequest, forbidden, notFound, tooManyRequests } from '../lib/errors.js';
 import { serieComTendencia } from '../lib/tendencia-de-peso.js';
 import {
-  deletePhoto,
   isAcceptedMediaType,
   isValidPhotoName,
   readPhotoAsBase64,
   savePhoto,
 } from '../lib/photos.js';
-import { fotoJaEmRefeicao, esquecerFoto, pacientePodeUsarFoto, registrarUploadDeFoto } from '../security/fotos.js';
+import { fotoJaEmRefeicao, pacientePodeUsarFoto, registrarUploadDeFoto } from '../security/fotos.js';
 import { currentPatient, requirePatient } from './guards.js';
 import {
   commentPublic,
@@ -501,6 +508,19 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     return { meal: mealPublic(updated!, { showNutrients: settings.show_calories === 1 }) };
   });
 
+  /**
+   * Remove uma refeição do diário — com prazo para desfazer e um recibo.
+   *
+   * Até a migração 11 isto era um `DELETE` imediato: o registro sumia sem
+   * rastro e não havia volta. Agora a linha some de TODA leitura no mesmo
+   * instante (diário, aderência, feed do profissional, marcos, resumo da
+   * carteira, relatório) e, por `JANELA_DE_DESFAZER_HORAS`, quem removeu pode
+   * voltar atrás. Depois disso o expurgo apaga a linha e a foto de verdade.
+   *
+   * A foto NÃO é apagada aqui: desfazer precisa dela. Ver
+   * `src/data/remocoes.ts` para a regra inteira — é ela, e não este código,
+   * que é a parte difícil.
+   */
   app.delete('/me/meals/:id', { preHandler: requirePatient }, async (request) => {
     const params = z.object({ id: z.coerce.number().int().positive() }).parse(request.params);
     const patient = await me(request);
@@ -508,10 +528,91 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     if (!existing || existing.patient_id !== patient.id) {
       throw notFound('Refeição não encontrada.');
     }
-    await deletePhoto(app.photos, existing.photo_file);
-    await esquecerFoto(app.db, existing.photo_file);
-    await deleteMealLog(app.db, params.id);
-    return { ok: true };
+    const recibo = await removerRefeicao(app.db, {
+      refeicao: existing,
+      actorUserId: patient.user_id,
+      actorRole: 'patient',
+    });
+    return { ok: true, recibo };
+  });
+
+  /**
+   * Remove a pesagem de um dia, pelas mesmas regras.
+   *
+   * A chave é a DATA, não o id: é assim que o peso existe para o paciente
+   * ("meu peso de terça"), e é assim que ele é gravado (`UNIQUE` por dia).
+   */
+  app.delete('/me/weights/:date', { preHandler: requirePatient }, async (request) => {
+    const params = z.object({ date: isoDate }).parse(request.params);
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    // Mesma porta do registro de peso: quem não vê peso também não o remove.
+    if (settings.show_weight !== 1) {
+      throw forbidden('O registro de peso está desativado na sua conta.');
+    }
+
+    const pesagem = await app.db.get<WeightLogRow>(
+      `SELECT * FROM weight_logs
+        WHERE patient_id = @patientId AND date = @date AND deleted_at IS NULL`,
+      { patientId: patient.id, date: params.date },
+    );
+    if (!pesagem) throw notFound('Não há pesagem registrada nesse dia.');
+
+    const recibo = await removerPeso(app.db, {
+      pesagem,
+      actorUserId: patient.user_id,
+      actorRole: 'patient',
+    });
+    return { ok: true, recibo };
+  });
+
+  /**
+   * Os recibos: o que foi removido, quando, e o que ainda dá para desfazer.
+   *
+   * Inclui os já fechados de propósito — o recibo existe para dizer o que foi
+   * desfeito e quando, e essa resposta não pode sumir no instante em que a
+   * pessoa toca "desfazer".
+   */
+  app.get('/me/removals', { preHandler: requirePatient }, async (request) => {
+    const patient = await me(request);
+    const agora = new Date();
+    return {
+      janelaDeDesfazerHoras: JANELA_DE_DESFAZER_HORAS,
+      recibos: (await listarRecibos(app.db, patient.id)).map((linha) =>
+        reciboPublico(linha, agora),
+      ),
+    };
+  });
+
+  /**
+   * Desfaz uma remoção dentro do prazo.
+   *
+   * Três portas: o recibo é DESTE paciente, foi ESTA pessoa que removeu, e o
+   * prazo não passou. A primeira responde 404 (quem não é dono não descobre
+   * que o recibo existe); a segunda também, pelo mesmo motivo; a terceira
+   * responde com a explicação, porque aí a pessoa precisa entender.
+   */
+  app.post('/me/removals/:id/undo', { preHandler: requirePatient }, async (request) => {
+    const params = z.object({ id: z.coerce.number().int().positive() }).parse(request.params);
+    const patient = await me(request);
+    const linha = await acharRecibo(app.db, params.id);
+    if (!linha || linha.patient_id !== patient.id) throw notFound('Recibo não encontrado.');
+    if (linha.actor_user_id !== patient.user_id) throw notFound('Recibo não encontrado.');
+
+    const resultado = await desfazerRemocao(app.db, linha);
+    if (resultado.ok) return { ok: true, recibo: resultado.recibo };
+
+    if (resultado.motivo === 'ja_desfeito') {
+      // Não é erro: o estado final é o que a pessoa queria.
+      return { ok: true, recibo: reciboPublico(linha) };
+    }
+    if (resultado.motivo === 'substituido') {
+      throw badRequest('Você registrou outro valor nesse dia depois de remover este.');
+    }
+    throw badRequest(
+      `O prazo para desfazer já passou (${JANELA_DE_DESFAZER_HORAS} horas). ` +
+        'Você pode registrar de novo quando quiser.',
+    );
   });
 
   /** Diário por período. */
