@@ -39,3 +39,6 @@ api-bundle.mjs
 # A chave privada de assinatura das atualizações pelo ar. Mora FORA do
 # repositório (~/.chaves-nutriapp/); esta linha é a segunda tranca.
 *private-key.pem
+
+# Cópias isoladas dos agentes (worktrees): nunca entram no histórico.
+.claude/worktrees/
