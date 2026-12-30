@@ -485,3 +485,86 @@ As permissões de contador de ícone (`*.permission.*BADGE*`, dos lançadores
 Samsung, Huawei, Sony…) vêm do `expo-notifications`, são de nível normal, não
 aparecem como aviso para o usuário e **bloqueá-las apagaria o contador** — por
 isso ficam.
+
+## A abertura do app, medida etapa por etapa (30/12/2026)
+
+O dono diz que **o app demora a abrir**. Duas rodadas tentaram responder a
+isso pela lateral — a partida a frio da API e o peso do pacote — e as duas
+melhoraram de verdade sem mudar o que ele sente. A razão está escrita abaixo
+em números: **nenhuma das duas estava no caminho da primeira tela.**
+
+### Como foi medido
+
+`scripts/medir-abertura.mjs` (atalho: `npm run medir:abertura`). Ele exporta o
+app para a web, serve o resultado junto de uma API de mentira com atraso
+controlado, abre no Chrome sem janela e lê as marcas que
+`app/src/estado/abertura.ts` imprime. O marco que interessa é
+`primeira-tela`: o quadro em que há **conteúdo** na frente da pessoa — não o
+"Abrindo…", que é espera.
+
+O que esta régua **não** mede: o aparelho. Não há partida do Hermes nem splash
+nativa na web, então o número absoluto é menor que o do celular. O que vale é
+a comparação antes/depois na mesma régua, porque o código é o mesmo.
+
+### O que estava na frente da primeira tela
+
+| API responde em | antes | depois |
+| --- | --- | --- |
+| 1,5 s | **2.003 ms** | **410 ms** |
+| 6 s | **6.429 ms** | **400 ms** |
+
+Antes, o tempo até o conteúdo **acompanhava a rede**: tudo o que a API
+demorasse, a pessoa olhava. Depois, ele parou de depender dela — 400 ms nos
+dois casos. A conta é simples: o app já sabia quem a pessoa era e estava
+esperando o servidor dizer de novo.
+
+### Três causas, e o que se fez com cada uma
+
+**1. A sessão ia à rede antes de qualquer tela** (a grande). `ProvedorDeSessao`
+segurava a árvore inteira até `/auth/me` responder, contra uma função com
+partida a frio e teto de 20 s. Agora o app **guarda a identidade** junto do
+token (`src/estado/hidratacao.ts`), mostra a tela com o que está no aparelho e
+usa `/auth/me` para **confirmar depois**. 401 derruba a sessão na hora; falha
+de rede não derruba nada. O preço é um instante de dado velho na primeira
+abertura; o preço anterior era a abertura inteira. Quem tem token mas não tem
+identidade guardada (atualizou o app com a sessão aberta) continua no caminho
+antigo — adivinhar o papel da pessoa seria mandá-la para a área errada.
+
+**O que NÃO mudou, de propósito:** a árvore continua segurada enquanto a
+sessão não resolve. É isso que impede tela protegida de aparecer antes da
+hora. O que encurtou foi o que "resolver" significa: ler o disco, não falar
+com o servidor. `hidratacao.test.ts` amarra as duas metades, inclusive a porta
+da troca obrigatória de senha atravessando o disco.
+
+**2. Ninguém segurava a splash.** A sequência real era splash → **tela
+vazia** → "Abrindo…" → conteúdo, e o vazio do meio é o que parece travamento.
+`SplashScreen.preventAutoHideAsync()` entrou no escopo do módulo de
+`app/_layout.tsx`, e a splash sai quando há conteúdo — com um teto de 2,5 s
+para que ela nunca fique presa se a sessão travar.
+
+**3. A fonte dos ícones bloqueava o primeiro pixel.** 389.724 B de
+`Ionicons.ttf` na frente de tudo. **A escolha foi carregar sem bloquear**, e
+ainda **embutir** a fonte no binário pelo plugin `expo-font` (`app.json`,
+conferido: o `prebuild` grava `android/app/src/main/assets/fonts/Ionicons.ttf`).
+Com o embutido, o intervalo sem ícone é zero no celular; o `loadAsync` fica
+como rede de segurança para a web e para o caso de o embutido não pegar. O que
+se perde: 389 KB a mais no APK (a fonte passa a existir duas vezes, no binário
+e nos recursos do pacote) e, se o embutido falhar, um piscar sem ícone na
+primeira abertura.
+
+**Onde a medição contradiz o relatório do fiscal:** na régua da web, a fonte
+custou de 0 a 6 ms — ela estava no caminho crítico pela estrutura, mas não era
+ela que o dono sentia. Na web o arquivo vem do mesmo servidor e já decodificado
+pelo navegador; no celular é leitura e decodificação de 389 KB, que custa mais,
+mas não há como eu medir isso sem aparelho. **A causa dominante, medida, é a
+sessão esperando a rede.**
+
+### O teto de 20 segundos
+
+`chamarApi` tinha `tempoLimite = 20` como padrão. Ninguém olha uma tela parada
+por 20 s antes de concluir que o app travou: numa rede ruim, acertar em 18 s e
+falhar em 12 s dão no mesmo para quem está olhando, e falhar ao menos mostra o
+aviso com "Tentar de novo". O padrão caiu para **12 s**. A confirmação da
+sessão na abertura usa **8 s**, porque ninguém está esperando por ela — se não
+vier, o app segue com o que está guardado. A análise de foto continua com os
+90 s dela, que são pedidos explicitamente.

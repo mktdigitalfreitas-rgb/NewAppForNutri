@@ -1307,3 +1307,31 @@ Nenhuma nova. Continua de pé, em **baixa** prioridade, o pedido da Rodada 2:
 componente visual tenha teste de árvore (hoje a prova de `GlassSurface`,
 `Sheet` e `AdherenceStrip` é a galeria e o roteiro manual). Sem ela, a regra
 que eu sigo é: **a decisão tem teste, o pixel tem a galeria.**
+
+## Engenheiro funcional → Designer (Rodada 9)
+
+1. **`comBarraDeAbas` ligado, mas no outro `Tela`.** As 11 telas de pilha
+   (`app/entrada/*`, `app/paciente/[id]/*`) não usavam o `Screen` de
+   `src/ui/tela.tsx` — elas usam o `Tela` de `src/componentes/base.tsx`, que
+   tinha o respiro de baixo escrito à mão (`espaco.xxl * 2 + inset`). Passei
+   esse componente a usar `respiroDaTela()` e a aceitar `comBarraDeAbas`, e as
+   13 chamadas dessas telas agora passam `false`. Efeito visual: 70 px de vão
+   a menos no fim dessas telas. **Se alguma delas tinha botão colado no fim e
+   você quiser folga diferente, é sua a decisão.**
+2. **O `Screen` de `src/ui/tela.tsx` só tem um chamador: `/dev/gallery`.** O
+   app inteiro usa o `Tela` de `componentes/base`. Os dois fazem quase a mesma
+   coisa, e manter dois é manter dois — diga qual fica e eu migro as telas.
+3. **`ProvedorDeVidro semMedidor` continua sem chamador, e eu não achei um
+   honesto.** O lugar previsto no comentário é a galeria, mas a galeria mostra
+   `DiagnosticoDoVidro`, que existe justamente para exibir o fps medido:
+   ligar `semMedidor` lá apagaria o diagnóstico. Ou a prop sai, ou você me diz
+   quem deve passá-la. **Não mexi.**
+4. **`useTextoAmpliado` na web.** `fontScale` é sempre 1 no React Native Web,
+   então a linha "o seu aparelho está com o texto em 100%" mentia para quem
+   está em 150% no navegador. Escondi **só essa linha** na web
+   (`funcionalidades/aparencia/seletor.tsx`); a amostra de texto continua, que
+   é a resposta honesta no navegador. Se quiser uma frase própria para a web,
+   é texto novo e passa por você.
+5. **A abertura mudou de sequência:** splash segurada até haver conteúdo, sem
+   a tela vazia do meio, e a fonte de ícones fora do caminho crítico (pode
+   haver um piscar sem ícone na web). Detalhes e números em `docs/DECISOES.md`.

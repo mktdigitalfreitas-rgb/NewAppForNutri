@@ -553,3 +553,74 @@ vezes**.
 - **Build de loja**: o APK atual é gerado à mão; a configuração de tela de
   abertura (splash) entrou depois do APK que está instalado e só aparece no
   próximo.
+
+---
+
+## 19. A Rodada 9: a abertura do app (é a queixa do dono)
+
+Tudo aqui se testa **abrindo o app**, e o que se cronometra é uma coisa só:
+**quanto tempo até aparecer conteúdo** — número, nome, botão. Não vale contar
+o "Abrindo…": ele é espera, não conteúdo.
+
+### 19.1 A sequência não tem mais tela vazia no meio
+
+1. Feche o app de verdade (passe nos recentes e arraste para cima).
+2. Abra e **olhe a sequência**, sem pressa de tocar em nada.
+3. *Tem de acontecer:* tela de abertura com a marca → **conteúdo**. Duas
+   etapas. Se você vir um retângulo em branco entre uma e outra, o conserto
+   não pegou neste aparelho — me diga.
+
+### 19.2 Abrir sem internet, já tendo entrado antes
+
+1. Entre no app normalmente, uma vez, com internet.
+2. Feche o app. **Ligue o modo avião.**
+3. Abra o app e conte os segundos.
+4. *Tem de acontecer:* a sua tela inicial aparece em cerca de **um segundo**,
+   com o seu nome e o que estava lá na última vez. O que depende de rede (uma
+   lista que se atualiza) mostra o aviso de falta de conexão **dentro** da
+   tela — a tela em si não espera.
+5. *Não pode acontecer:* "Abrindo…" parado, e muito menos cair na tela de
+   entrada. Modo avião não é sessão expirada.
+
+### 19.3 Abrir com internet ruim
+
+1. Mesma coisa, mas em vez do modo avião use uma rede ruim de verdade (dados
+   móveis com uma barra, ou o wi-fi do elevador).
+2. *Tem de acontecer:* o conteúdo aparece na mesma hora, igual ao teste
+   anterior. A confirmação com o servidor acontece atrás, e você só percebe se
+   algo mudou do outro lado (o nutricionista desligou uma chave, por exemplo):
+   aí a tela se ajusta sozinha alguns segundos depois.
+
+### 19.4 A sessão que caiu de verdade continua caindo
+
+1. Peça para o nutricionista excluir/desativar a sua conta (ou troque a sua
+   senha em outro aparelho).
+2. Abra o app **com internet**.
+3. *Tem de acontecer:* a tela aparece por um instante com o que estava
+   guardado e, assim que a confirmação volta, o app leva você para a entrada.
+   Esse instante é o preço de a tela não esperar pela rede; ele só existe para
+   quem já tinha entrado neste aparelho.
+
+### 19.5 Os ícones
+
+1. Abra o app e olhe a barra de abas no primeiro segundo.
+2. *Tem de acontecer:* os ícones estão lá. A fonte deles agora vai embutida no
+   app (Android e iPhone).
+3. *Se você vir o espaço do ícone vazio por um piscar* — e só no primeiro
+   segundo da primeira abertura — está dentro do esperado, e é o que se trocou
+   pelo app abrir antes. Se o ícone **não voltar**, é defeito: me diga.
+
+### 19.6 O vão embaixo das telas de entrada e da ficha do paciente
+
+1. Abra "Entrar", "Entrar com código" e a ficha de um paciente.
+2. *Tem de acontecer:* o conteúdo termina perto do fim da tela. Antes havia
+   70 px de vazio reservados para uma barra de abas que não existe nessas
+   telas.
+
+### 19.7 No computador (opcional, 2 minutos)
+
+`npm run medir:abertura` constrói a versão web e mede a abertura três vezes
+(com sessão guardada, com sessão pela metade e sem sessão), com uma API de
+mentira que responde no tempo que você mandar: `--atraso 6000` finge uma rede
+ruim. O número que importa na saída é `primeira-tela`. Não é o celular, mas é
+a mesma régua antes e depois.
