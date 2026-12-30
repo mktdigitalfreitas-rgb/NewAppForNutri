@@ -498,24 +498,38 @@ em números: **nenhuma das duas estava no caminho da primeira tela.**
 `scripts/medir-abertura.mjs` (atalho: `npm run medir:abertura`). Ele exporta o
 app para a web, serve o resultado junto de uma API de mentira com atraso
 controlado, abre no Chrome sem janela e lê as marcas que
-`app/src/estado/abertura.ts` imprime. O marco que interessa é
-`primeira-tela`: o quadro em que há **conteúdo** na frente da pessoa — não o
-"Abrindo…", que é espera.
+`app/src/estado/abertura.ts` imprime.
+
+**Correção (30/12/2026), e ela importa.** Esta frase dizia que o marco
+`primeira-tela` é "o quadro em que há conteúdo na frente da pessoa". **Não
+é**, e o fiscal provou: `primeira-tela` é a MOLDURA — com a API em 1,5 s ela
+saía aos 468 ms e, meio segundo depois, a tela ainda dizia "Abrindo…"; o nome
+da pessoa e os números do dia só apareciam aos 2.288 ms. A tabela que vem
+abaixo foi publicada com o número da moldura, e eu repassei esse número como
+se fosse o do conteúdo. As duas pontas foram consertadas: existe agora a marca
+`primeiro-conteudo`, cravada pela própria tela quando ela tem o que mostrar, e
+o script **lê o texto da tela a cada 40 ms** para conferir a marca. Quando as
+duas discordarem, o relatório mostra a discordância. A tabela antiga fica
+abaixo como está, com o rótulo honesto, e a tabela do conteúdo está na seção
+seguinte.
 
 O que esta régua **não** mede: o aparelho. Não há partida do Hermes nem splash
 nativa na web, então o número absoluto é menor que o do celular. O que vale é
 a comparação antes/depois na mesma régua, porque o código é o mesmo.
 
-### O que estava na frente da primeira tela
+### O que estava na frente da primeira tela (a MOLDURA)
 
 | API responde em | antes | depois |
 | --- | --- | --- |
 | 1,5 s | **2.003 ms** | **410 ms** |
 | 6 s | **6.429 ms** | **400 ms** |
 
-Antes, o tempo até o conteúdo **acompanhava a rede**: tudo o que a API
-demorasse, a pessoa olhava. Depois, ele parou de depender dela — 400 ms nos
-dois casos. A conta é simples: o app já sabia quem a pessoa era e estava
+Estes números são verdadeiros para o que medem: o quadro em que a moldura do
+app aparece. Não são o tempo até a pessoa ver o seu dia — ver a seção "O
+conteúdo, medido de verdade".
+
+Antes, a moldura **acompanhava a rede**: tudo o que a API demorasse, a pessoa
+olhava. Depois, ela parou de depender dela — 400 ms nos dois casos. A conta é simples: o app já sabia quem a pessoa era e estava
 esperando o servidor dizer de novo.
 
 ### Três causas, e o que se fez com cada uma
@@ -568,3 +582,77 @@ aviso com "Tentar de novo". O padrão caiu para **12 s**. A confirmação da
 sessão na abertura usa **8 s**, porque ninguém está esperando por ela — se não
 vier, o app segue com o que está guardado. A análise de foto continua com os
 90 s dela, que são pedidos explicitamente.
+
+## O conteúdo, medido de verdade — e a tela "Hoje" sai da rede (30/12/2026)
+
+A rodada anterior mediu a **moldura** e chamou o número de conteúdo. Esta
+rodada mede o conteúdo e conserta a causa de ele ser lento.
+
+### A régua agora tem duas testemunhas
+
+1. **A marca `primeiro-conteudo`**, cravada pela própria tela quando ela tem o
+   que mostrar (`useMarcoDeConteudo`, em `app/src/estado/abertura.ts`): a tela
+   "Hoje" a crava quando `dados` existe, a lista do nutricionista quando a
+   lista existe, a tela de entrada assim que o formulário monta.
+2. **A sonda**, injetada pelo `scripts/medir-abertura.mjs` na página servida:
+   lê `document.body.innerText` **a cada 40 ms** e anuncia o instante em que o
+   texto "Seu dia" aparece. Ela não acredita em nada que o app diga sobre si
+   mesmo.
+
+Nas medições abaixo as duas nunca discordaram em mais de 3 ms. A máquina em
+que isto roda varia uns ±150 ms entre repetições; diferenças desse tamanho na
+tabela não significam nada, as de segundos significam. Quando
+discordarem, as duas linhas saem no relatório, lado a lado.
+
+A régua passou a medir também a **segunda** abertura — a do dono, que já usou
+o app antes e tem coisas guardadas no aparelho. A primeira abertura da vida do
+app continua medida à parte, porque nela não há o que o disco adiante.
+
+### O conteúdo na tela (sonda, mesma régua antes e depois)
+
+| Abertura | API responde em | antes | depois |
+| --- | --- | --- | --- |
+| 2ª, com sessão e dia guardados | 1,5 s | **1.746 ms** | **267 ms** (repetição: 166 ms) |
+| 2ª, com sessão e dia guardados | 6 s | **6.191 ms** | **169 ms** |
+| 1ª, nada guardado além da sessão | 1,5 s | 2.036 ms | 2.050 ms |
+| 1ª, nada guardado além da sessão | 6 s | 6.539 ms | 6.525 ms |
+| token sem identidade guardada | 6 s | 12.480 ms | 12.550 ms |
+
+Lê-se assim: **para quem já usou o app, o conteúdo deixou de acompanhar a
+rede** — 169 ms com a API em 6 s, contra 6,2 s antes. Na primeiríssima
+abertura nada muda, e não tinha como mudar: não existe o que mostrar antes de
+a primeira resposta chegar. O caminho "token sem identidade" (quem atualizou o
+app com a sessão aberta) também não muda, de propósito: adivinhar o papel da
+pessoa mandaria gente para a área errada.
+
+### A causa, e o conserto
+
+`app/app/(paciente)/index.tsx` usava `useRecurso` — sem disco. A sessão já
+abria sem rede desde a rodada anterior, mas a tela que ela abre continuava
+presa ao servidor, então o ganho parava na moldura. Agora "Hoje" usa
+`useRecursoComCache`, a mesma fundação do "Meu plano" (spec 02): mostra o que
+está no aparelho, busca por cima, e sem internet fica o conteúdo com a tarja
+"Sem internet. Mostrando o seu dia como estava em …". A chave leva a data, que
+o dia 12 não pode ser mostrado com o conteúdo do dia 11.
+
+**O que se perde.** Um instante de dado velho: se o nutricionista mudou o
+plano ou desligou uma chave, a tela mostra o antigo até a resposta chegar — e
+então se corrige sozinha. Em troca, o roteiro §19.2 passa a ser verdade: sem
+internet, a tela inicial aparece com o nome e com o que estava lá. Antes dessa
+mudança, o que aparecia ali era cartão de erro.
+
+**O que NÃO ganhou cache, de propósito:** a lista de pacientes do
+nutricionista. São dados de várias pessoas, e o aparelho dele circula em
+consultório; manter isso no disco amplia o estrago de um celular perdido sem
+resolver uma dor que ele relatou.
+
+### Ressalvas honestas desta régua
+
+- É navegador, não celular. Não há partida do Hermes nem splash nativa; o
+  número absoluto do aparelho é maior. **O custo real dos 389 KB da fonte de
+  ícones no Hermes continua sem medição** — não há aparelho aqui para medir.
+- A segunda abertura é uma recarga da página no mesmo Chrome (é o único jeito
+  de o que o app guardou sobreviver ao fim do navegador). O JS é servido com
+  `no-store`, mas parte do trabalho do navegador continua quente: a moldura
+  sai em ~150 ms, mais rápido do que sairia a frio. O que vale, de novo, é a
+  comparação antes/depois na mesma régua.

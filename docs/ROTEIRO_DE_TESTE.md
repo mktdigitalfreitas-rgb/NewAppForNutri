@@ -576,11 +576,18 @@ o "Abrindo…": ele é espera, não conteúdo.
 2. Feche o app. **Ligue o modo avião.**
 3. Abra o app e conte os segundos.
 4. *Tem de acontecer:* a sua tela inicial aparece em cerca de **um segundo**,
-   com o seu nome e o que estava lá na última vez. O que depende de rede (uma
-   lista que se atualiza) mostra o aviso de falta de conexão **dentro** da
-   tela — a tela em si não espera.
-5. *Não pode acontecer:* "Abrindo…" parado, e muito menos cair na tela de
-   entrada. Modo avião não é sessão expirada.
+   com o seu nome e com o seu dia como ele estava na última vez — o anel, o
+   plano do dia, tudo. No alto da tela há uma tarja amarela dizendo "Sem
+   internet. Mostrando o seu dia como estava em …", com a data e a hora.
+   É essa tarja que diz a verdade; ela não é defeito.
+5. *Não pode acontecer:* "Abrindo…" parado, cartão de erro no lugar do seu
+   dia, ou cair na tela de entrada. Modo avião não é sessão expirada.
+   (Até a rodada 10 o que aparecia aqui era **cartão de erro**: este
+   documento prometia o que o app não fazia. Agora faz — e se no seu aparelho
+   ainda aparecer erro, me diga, porque aí a promessa continua falsa.)
+6. **Só na primeiríssima vez** — aparelho novo, app recém-instalado, nunca
+   aberto com internet — não há o que mostrar, e a tela diz "Ainda não
+   baixamos o seu dia" com um botão de tentar de novo. É o esperado.
 
 ### 19.3 Abrir com internet ruim
 
@@ -601,7 +608,28 @@ o "Abrindo…": ele é espera, não conteúdo.
    Esse instante é o preço de a tela não esperar pela rede; ele só existe para
    quem já tinha entrado neste aparelho.
 
-### 19.5 Os ícones
+### 19.5 Sair da conta enquanto o app ainda está confirmando (30 segundos)
+
+1. Modo avião **desligado**, mas numa rede ruim (ou peça para alguém tirar o
+   wi-fi no meio) — o que se quer é que a confirmação com o servidor demore.
+2. Abra o app e, **nos primeiros segundos**, vá em Perfil → "Sair da conta".
+3. *Tem de acontecer:* você volta para a tela de entrada e **fica** nela.
+4. *Não pode acontecer:* a tela do paciente voltar sozinha alguns segundos
+   depois, como se você não tivesse saído. Isso acontecia: a resposta atrasada
+   do servidor ressuscitava a sessão e regravava os seus dados no aparelho.
+
+### 19.6 Conta encerrada limpa o aparelho (precisa da nutricionista)
+
+1. Entre no app, use-o um pouco (abra "Hoje" e "Meu plano"), e ligue os
+   lembretes.
+2. Peça para a nutricionista desativar a sua conta.
+3. Abra o app com internet: ele leva você para a entrada (teste 19.4).
+4. *Tem de acontecer:* **nenhum lembrete do app toca depois disso**, e ao
+   entrar com outra conta no mesmo aparelho não aparece nada da conta
+   anterior. Antes, só o botão "Sair" limpava; a conta encerrada deixava para
+   trás o plano guardado e os lembretes agendados.
+
+### 19.7 Os ícones
 
 1. Abra o app e olhe a barra de abas no primeiro segundo.
 2. *Tem de acontecer:* os ícones estão lá. A fonte deles agora vai embutida no
@@ -610,17 +638,23 @@ o "Abrindo…": ele é espera, não conteúdo.
    segundo da primeira abertura — está dentro do esperado, e é o que se trocou
    pelo app abrir antes. Se o ícone **não voltar**, é defeito: me diga.
 
-### 19.6 O vão embaixo das telas de entrada e da ficha do paciente
+### 19.8 O vão embaixo das telas de entrada e da ficha do paciente
 
 1. Abra "Entrar", "Entrar com código" e a ficha de um paciente.
 2. *Tem de acontecer:* o conteúdo termina perto do fim da tela. Antes havia
    70 px de vazio reservados para uma barra de abas que não existe nessas
    telas.
 
-### 19.7 No computador (opcional, 2 minutos)
+### 19.9 No computador (opcional, 3 minutos)
 
-`npm run medir:abertura` constrói a versão web e mede a abertura três vezes
-(com sessão guardada, com sessão pela metade e sem sessão), com uma API de
-mentira que responde no tempo que você mandar: `--atraso 6000` finge uma rede
-ruim. O número que importa na saída é `primeira-tela`. Não é o celular, mas é
-a mesma régua antes e depois.
+`npm run medir:abertura` constrói a versão web e mede quatro aberturas (a
+segunda abertura de quem já usou o app, a primeira, a de quem tem meia sessão
+guardada e a de quem nunca entrou), com uma API de mentira que responde no
+tempo que você mandar: `--atraso 6000` finge uma rede ruim.
+
+O número que importa é **`primeiro-conteudo`** — o instante em que a tela tem
+o que você veio ver. A linha `ABERTURA-SONDA texto-na-tela=` ao lado dele é a
+conferência independente: o medidor lê o texto da tela a cada 40 ms e diz
+quando "Seu dia" apareceu. Se as duas discordarem, acredite na sonda.
+`primeira-tela` é outra coisa: é a moldura, que pode ainda estar dizendo
+"Abrindo…". Não é o celular, mas é a mesma régua antes e depois.
