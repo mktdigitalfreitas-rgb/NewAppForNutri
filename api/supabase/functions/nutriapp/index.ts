@@ -90,12 +90,30 @@ function paraBase64(bytes: Uint8Array): string {
  * sempre as mesmas três chaves, então vão juntas num `in`.
  */
 async function segredos(chaves: string[]): Promise<Map<string, string>> {
-  const { data, error } = await supabase.from('app_config').select('key,value').in('key', chaves);
-  if (error) throw new Error(`sem a configuração: ${error.message}`);
   const mapa = new Map<string, string>();
-  for (const linha of (data ?? []) as Array<{ key: string; value: unknown }>) {
-    if (linha.value === null || linha.value === undefined) continue;
-    mapa.set(linha.key, String(linha.value));
+  const { data, error } = await supabase.from('app_config').select('key,value').in('key', chaves);
+  if (!error) {
+    for (const linha of (data ?? []) as Array<{ key: string; value: unknown }>) {
+      if (linha.value === null || linha.value === undefined) continue;
+      mapa.set(linha.key, String(linha.value));
+    }
+  }
+  if (mapa.size === chaves.length) return mapa;
+
+  // Rede de segurança: uma chave a cada consulta, do jeito antigo — mas as
+  // três ao mesmo tempo, que é o que importa aqui. Só chega neste ponto se a
+  // consulta em bloco falhar ou vier incompleta; `cors_origin` ausente, por
+  // exemplo, é caso legítimo e cai aqui uma vez por partida. O custo é o de
+  // UMA espera, e assim nenhuma surpresa do PostgREST derruba a partida.
+  const linhas = await Promise.all(
+    chaves.map(async (chave) => {
+      const r = await supabase.from('app_config').select('value').eq('key', chave).maybeSingle();
+      return [chave, r.data?.value] as const;
+    }),
+  );
+  for (const [chave, valor] of linhas) {
+    if (valor === null || valor === undefined) continue;
+    mapa.set(chave, String(valor));
   }
   return mapa;
 }
