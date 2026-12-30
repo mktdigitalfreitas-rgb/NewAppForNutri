@@ -5,7 +5,14 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import './types.js';
 import { config } from './config.js';
-import { avisoDeEsquema, conferirEsquema, openDatabase, type Db } from './db/index.js';
+import {
+  avisoDeEsquema,
+  conferirEsquema,
+  openDatabase,
+  type Db,
+  type EstadoDoEsquema,
+} from './db/index.js';
+import { motivoDoDefeito } from './lib/diagnostico.js';
 import { AppError } from './lib/errors.js';
 import { createPhotoStorage, type PhotoStorage } from './lib/photos.js';
 import { authRoutes } from './routes/auth.js';
@@ -85,14 +92,6 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
   for (const aviso of avisosDeCors) app.log.warn(`[cors] ${aviso}`);
 
   /**
-   * O esquema conferido na SUBIDA, e gritado como ERRO.
-   *
-   * Um banco atrás do código não deixa nenhuma tela funcionar, então isto não
-   * é aviso: é erro no log, no primeiro lugar em que alguém olha. Não derruba
-   * a subida porque um processo que não sobe não responde o `/health`, e é
-   * justamente o `/health` que precisa explicar o que está faltando.
-   */
-  /**
    * O BATIMENTO DA MANUTENÇÃO.
    *
    * O expurgo das remoções vencidas tinha um chamador só — a nutricionista
@@ -114,27 +113,88 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     // nada perto de uma por requisição.
     const folgaEntrePerguntas = Math.min(60_000, opcoesDaManutencao.intervaloMinutos * 60_000);
     let proximaPergunta = 0;
+    /** Uma corrida por processo. Sem isto, soltar o `await` soltaria N. */
+    let correndo = false;
+    /**
+     * A corrida em voo, para quem PRECISA esperá-la — que são os testes, e
+     * só eles. Nenhuma requisição a espera: é exatamente esse o conserto.
+     * Sem esta alça, provar o expurgo automático viraria `setTimeout` em
+     * teste, que é como se compra instabilidade a prazo.
+     */
+    let emCurso: Promise<void> = Promise.resolve();
+    app.decorate('manutencaoEmCurso', () => emCurso);
+
+    /**
+     * A manutenção NÃO é esperada pela requisição que a dispara.
+     *
+     * Era, e o fiscal mediu o preço: `GET /health` levando **6.085 ms** com
+     * 20 fotos na fila a 300 ms cada. Quem pagava era um usuário qualquer,
+     * escolhido por azar — e o candidato mais provável é justamente o
+     * monitor de disponibilidade, que bate de hora em hora, que é o mesmo
+     * intervalo do expurgo. O instrumento que existe para dizer se a API
+     * está de pé seria o que mais a veria lenta.
+     *
+     * Soltar o `await` é o conserto certo e não o atalho: nada na resposta
+     * depende do resultado do expurgo, e o estado dele mora no banco
+     * (`maintenance_jobs`), não nesta requisição. Se o runtime congelar o
+     * processo no meio — é serverless, acontece —, a tomada do serviço
+     * expira em `MANUTENCAO_EXPIRACAO_MINUTOS` e a próxima requisição
+     * recomeça de onde deu; a fila de fotos só perde uma entrada depois que
+     * o armazenamento confirma. Ver `src/automations/manutencao.ts`.
+     */
     app.addHook('onRequest', async () => {
       const agora = Date.now();
-      if (agora < proximaPergunta) return;
+      if (correndo || agora < proximaPergunta) return;
       proximaPergunta = agora + folgaEntrePerguntas;
-      try {
-        const resultado = await rodarManutencao(db, app.photos, opcoesDaManutencao, (_file, erro) =>
-          // O NOME DO ARQUIVO não entra no log: ele é a chave que dá acesso à
-          // imagem (§4/A2). Só o motivo.
-          app.log.error({ err: erro }, 'falha ao apagar foto expurgada do armazenamento'),
-        );
-        if (resultado.rodou && (resultado.refeicoes || resultado.pesagens || resultado.fotosApagadas)) {
-          app.log.info({ expurgo: resultado }, 'manutenção: remoções vencidas apagadas');
-        }
-      } catch (erro) {
-        // Manutenção que falha não pode derrubar a requisição de ninguém.
-        app.log.error({ err: erro }, 'manutenção periódica falhou');
-      }
+      correndo = true;
+      const comeco = Date.now();
+      emCurso = rodarManutencao(db, app.photos, opcoesDaManutencao, (_file, erro) =>
+        // O NOME DO ARQUIVO não entra no log: ele é a chave que dá acesso à
+        // imagem (§4/A2). Só o motivo.
+        app.log.error({ err: erro }, 'falha ao apagar foto expurgada do armazenamento'),
+      )
+        .then((resultado) => {
+          if (
+            resultado.rodou &&
+            (resultado.refeicoes || resultado.pesagens || resultado.fotosApagadas)
+          ) {
+            app.log.info(
+              { expurgo: resultado, ms: Date.now() - comeco },
+              'manutenção: remoções vencidas apagadas',
+            );
+          }
+        })
+        .catch((erro: unknown) => {
+          // Manutenção que falha não pode derrubar a requisição de ninguém —
+          // e agora nem poderia, porque ninguém está esperando por ela.
+          app.log.error({ err: erroParaLog(erro) }, 'manutenção periódica falhou');
+        })
+        .finally(() => {
+          correndo = false;
+        });
+      void emCurso;
     });
   }
 
-  const esquemaNaSubida = await conferirEsquema(db).catch(() => null);
+  /**
+   * O esquema conferido na SUBIDA, e gritado como ERRO.
+   *
+   * Um banco atrás do código não deixa nenhuma tela funcionar, então isto não
+   * é aviso: é erro no log, no primeiro lugar em que alguém olha. Não derruba
+   * a subida porque um processo que não sobe não responde o `/health`, e é
+   * justamente o `/health` que precisa explicar o que está faltando.
+   *
+   * O `catch` NÃO é mais mudo. Ele engolia a exceção do pacote publicado
+   * (`loadMigrations()` sem o SQL) e por isso a subida não deixava nenhum
+   * rastro do que o `/health` ia reclamar logo em seguida. Ver
+   * `src/db/migrations.ts`.
+   */
+  const esquemaNaSubida = await conferirEsquema(db).catch((erro: unknown) => {
+    const motivo = motivoDoDefeito(erro);
+    app.log.error({ err: erroParaLog(erro) }, 'não consegui conferir o esquema na subida');
+    if (!config.isTest) console.error('[esquema] não consegui conferir o esquema na subida', motivo);
+    return null;
+  });
   const avisoDoEsquema = esquemaNaSubida ? avisoDeEsquema(esquemaNaSubida) : null;
   if (avisoDoEsquema) app.log.error(`[esquema] ${avisoDoEsquema}`);
 
@@ -276,26 +336,72 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
    */
   app.get('/health', async () => {
     /**
-     * Três estados, não dois. `esquema-desatualizado` é o banco que responde
-     * mas está atrás do código: antes isso dava `database: "ok"` e
-     * `ok: true` — saúde verde num banco que não serve nenhuma tela (achado
-     * do fiscal sobre a migração 11). O esquema é CONSULTADO a cada chamada,
-     * e não guardado da subida: as migrações podem ser aplicadas com a API no
-     * ar, e aí o `/health` tem de ficar verde sem precisar reiniciar nada.
+     * DUAS perguntas, dois `try` — e é aqui que estava o defeito.
+     *
+     * Antes era um `try` só, cobrindo o `SELECT 1` e a conferência do
+     * esquema, com um `catch` que escrevia `database: 'erro'` e
+     * `esquema: null`. Em produção o pacote publicado viaja SEM o SQL das
+     * migrações, e `conferirEsquema()` pedia a lista a `loadMigrations()`,
+     * que nesse estado lança. Resultado: `{"ok":false,"database":"erro"}`
+     * com o banco perfeitamente são, atendendo login e `/patients` ao lado.
+     * Um defeito que nenhuma rota normal dispara, porque nenhuma outra chama
+     * `conferirEsquema()` — e que não aparecia no log porque o `app.log`
+     * daquele runtime não chega a lugar nenhum que alguém leia.
+     *
+     * As duas falhas agora são separadas: "o banco não respondeu" e "não
+     * consegui conferir o esquema" são coisas diferentes e passaram a ter
+     * nomes diferentes. E o MOTIVO sai no corpo, higienizado
+     * (`src/lib/diagnostico.ts`): o instrumento de diagnóstico não pode ser
+     * o único lugar onde a informação se perde.
      */
-    let database: 'ok' | 'erro' | 'esquema-desatualizado' = 'ok';
-    let esquema: Awaited<ReturnType<typeof conferirEsquema>> | null = null;
+    let database: 'ok' | 'erro' | 'esquema-desatualizado' | 'esquema-a-frente' = 'ok';
+    let esquema: EstadoDoEsquema | null = null;
+    const problemas: Array<{ onde: string; classe: string; codigo: string | null; resumo: string }> =
+      [];
+
+    const anotar = (onde: string, erro: unknown, mensagem: string): void => {
+      const motivo = motivoDoDefeito(erro);
+      problemas.push({ onde, ...motivo });
+      app.log.error({ err: erroParaLog(erro) }, mensagem);
+      // `console.error` ALÉM do logger, de propósito. Na função de borda o
+      // pino não aparece no painel de logs; o `console` aparece. Sem esta
+      // linha o motivo some exatamente onde ele é mais caro de achar.
+      if (!config.isTest) console.error(`[health] ${mensagem}`, motivo);
+    };
+
     try {
       await app.db.all('SELECT 1');
-      esquema = await conferirEsquema(app.db);
-      if (!esquema.ok) database = 'esquema-desatualizado';
-    } catch (error) {
+    } catch (erro) {
       database = 'erro';
-      app.log.error({ error }, 'o banco não respondeu no /health');
+      anotar('banco', erro, 'o banco não respondeu no /health');
     }
+
+    if (database === 'ok') {
+      try {
+        /**
+         * O esquema é CONSULTADO a cada chamada, e não guardado da subida:
+         * as migrações podem ser aplicadas com a API no ar, e aí o `/health`
+         * tem de ficar verde sem precisar reiniciar nada.
+         */
+        esquema = await conferirEsquema(app.db);
+        if (!esquema.ok) database = 'esquema-desatualizado';
+        else if (esquema.adiante.length > 0) database = 'esquema-a-frente';
+      } catch (erro) {
+        anotar('esquema', erro, 'não consegui conferir o esquema no /health');
+      }
+    }
+
     const avisoDeEsquemaAgora = esquema ? avisoDeEsquema(esquema) : null;
     return {
-      ok: database === 'ok',
+      /**
+       * `ok` responde UMA pergunta: esta API serve as telas agora?
+       *
+       * Banco à frente do código responde que sim — as migrações deste
+       * sistema só acrescentam, e quem voltou o código atrás continua com o
+       * app funcionando. O aviso vai em `esquemaAvisos`, que é onde se lê o
+       * que precisa de atenção sem precisar de plantão.
+       */
+      ok: database === 'ok' || database === 'esquema-a-frente',
       env: config.env,
       database,
       /**
@@ -308,9 +414,19 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
             exigida: esquema.exigida,
             aplicada: esquema.aplicada,
             faltando: esquema.faltando,
+            adiante: esquema.adiante,
           }
         : null,
       esquemaAvisos: avisoDeEsquemaAgora ? [avisoDeEsquemaAgora] : [],
+      /**
+       * O QUE deu errado, higienizado. Lista vazia é o estado normal.
+       *
+       * Fica fora de `esquemaAvisos` porque são coisas de natureza
+       * diferente: aquilo é um recado para a pessoa, isto é a evidência que
+       * sobrou do erro. Sem máquina, sem usuário, sem caminho, sem valor de
+       * linha — ver `src/lib/diagnostico.ts`.
+       */
+      problemas,
       aiEnabled: config.analysis.apiKey.length > 0,
       photos: app.photos.kind,
       /**

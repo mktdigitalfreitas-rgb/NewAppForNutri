@@ -17,6 +17,9 @@
  *     atropelam.
  *  4. Uma corrida que morreu no meio é retomada.
  *  5. A FOTO nunca fica órfã: falhou no armazenamento, continua na fila.
+ *  6. **A requisição NÃO espera pela manutenção** (achado P2 do fiscal: um
+ *     `GET /health` de 6.085 ms com 20 fotos na fila, pago por um usuário
+ *     qualquer — provavelmente o próprio monitor de disponibilidade).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -90,6 +93,19 @@ async function removidaEVencida(c: Cenario, p: Paciente = c.paciente): Promise<n
   return id;
 }
 
+/**
+ * Uma requisição qualquer, e a espera pela manutenção que ela SOLTOU.
+ *
+ * A espera é do teste, não da requisição: em produção ninguém espera. Sem
+ * esta alça (`app.manutencaoEmCurso`), provar o expurgo automático exigiria
+ * `setTimeout`, que é instabilidade comprada a prazo.
+ */
+async function requisicaoQualquer(app: FastifyInstance): Promise<number> {
+  const resposta = await app.inject({ method: 'GET', url: '/health' });
+  await app.manutencaoEmCurso?.();
+  return resposta.statusCode;
+}
+
 const existe = async (db: Db, id: number): Promise<boolean> =>
   (await db.get('SELECT id FROM meal_logs WHERE id = @id', { id })) !== undefined;
 
@@ -101,8 +117,7 @@ describe('ninguém precisa abrir tela', () => {
 
     // `/health` é o que um monitor de disponibilidade bate sozinho — mas
     // serve QUALQUER requisição: a do próprio aplicativo também.
-    const resposta = await c.app.inject({ method: 'GET', url: '/health' });
-    expect(resposta.statusCode).toBe(200);
+    expect(await requisicaoQualquer(c.app)).toBe(200);
 
     expect(await existe(c.db, id)).toBe(false);
   });
@@ -110,7 +125,7 @@ describe('ninguém precisa abrir tela', () => {
   it('com a manutenção desligada, nada acontece sozinho', async () => {
     const c = await cenario({ manutencaoAutomatica: false });
     const id = await removidaEVencida(c);
-    await c.app.inject({ method: 'GET', url: '/health' });
+    await requisicaoQualquer(c.app);
     expect(await existe(c.db, id)).toBe(true);
   });
 
@@ -127,7 +142,7 @@ describe('ninguém precisa abrir tela', () => {
     const meu = await removidaEVencida(c);
     const delaId = await removidaEVencida(c, dela);
 
-    await c.app.inject({ method: 'GET', url: '/health' });
+    await requisicaoQualquer(c.app);
 
     expect(await existe(c.db, meu)).toBe(false);
     expect(await existe(c.db, delaId)).toBe(false);
@@ -142,7 +157,7 @@ describe('ninguém precisa abrir tela', () => {
     await chamar(c.app, 'DELETE', `/me/meals/${criada.body.meal.id}`, {
       token: c.paciente.token,
     });
-    await c.app.inject({ method: 'GET', url: '/health' });
+    await requisicaoQualquer(c.app);
     expect(await existe(c.db, criada.body.meal.id)).toBe(true);
   });
 });
@@ -226,7 +241,7 @@ describe('a foto nunca fica órfã', () => {
     const foto = await comFotoVencida(c);
     expect(await c.photos.get(foto)).not.toBeNull();
 
-    await c.app.inject({ method: 'GET', url: '/health' });
+    await requisicaoQualquer(c.app);
 
     expect(await c.photos.get(foto)).toBeNull();
     expect(await tamanhoDaFilaDeFotos(c.db)).toBe(0);
@@ -297,5 +312,101 @@ describe('a foto nunca fica órfã', () => {
     });
     expect(segunda.fotosApagadas).toBe(1);
     expect(await tamanhoDaFilaDeFotos(c.db)).toBe(0);
+  });
+});
+
+/**
+ * O achado P2 do fiscal, em teste.
+ *
+ * **O defeito.** A manutenção era `await`ada dentro do gancho `onRequest`.
+ * Com 20 fotos na fila a 300 ms cada no armazenamento, ele mediu
+ * `GET /health` levando **6.085 ms** — e quem pagava era um usuário
+ * qualquer, escolhido por azar de ser o primeiro depois da hora. A vítima
+ * mais provável é o monitor de disponibilidade, que bate de hora em hora,
+ * exatamente o intervalo do expurgo: o instrumento que existe para dizer se
+ * a API está de pé seria o que mais a veria lenta.
+ */
+describe('a requisição não paga a manutenção', () => {
+  /** Um armazenamento que demora de propósito ao apagar. */
+  function lerdo(msPorFoto: number): PhotoStorage {
+    const memoria = createMemoryStorage();
+    return {
+      kind: 'memoria',
+      put: (f, b, m) => memoria.put(f, b, m),
+      get: (f) => memoria.get(f),
+      remove: async (f) => {
+        await new Promise((pronto) => setTimeout(pronto, msPorFoto));
+        await memoria.remove(f);
+      },
+    };
+  }
+
+  it('responde em milissegundos mesmo com a fila cheia e lenta', async () => {
+    const c = await cenario({ manutencaoAutomatica: true, photos: lerdo(60) });
+
+    // Seis fotos vencidas na fila: 6 × 60 ms = 360 ms de expurgo, no mínimo.
+    const fotos: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const analise = await chamar(c.app, 'POST', '/me/analyze-photo', {
+        token: c.paciente.token,
+        body: { imageBase64: PNG_1X1, mediaType: 'image/png' },
+      });
+      const foto = analise.body.photoFile as string;
+      const criada = await chamar(c.app, 'POST', '/me/meals/from-analysis', {
+        token: c.paciente.token,
+        body: { title: 'Café', photoFile: foto, estimatedItems: [], items: [] },
+      });
+      const removida = await chamar(c.app, 'DELETE', `/me/meals/${criada.body.meal.id}`, {
+        token: c.paciente.token,
+      });
+      await c.db.run(
+        `UPDATE removal_receipts SET undo_until = now() - interval '1 minute' WHERE id = @id`,
+        { id: removida.body.recibo.id },
+      );
+      fotos.push(foto);
+    }
+
+    const comeco = Date.now();
+    const resposta = await c.app.inject({ method: 'GET', url: '/health' });
+    const duracao = Date.now() - comeco;
+
+    expect(resposta.statusCode).toBe(200);
+    // O teto é generoso de propósito: o que se prova aqui é que a resposta
+    // NÃO contém os 360 ms do expurgo, não quanto o `/health` custa.
+    expect(duracao).toBeLessThan(300);
+
+    // E o expurgo acontece mesmo assim, logo atrás. A corrida em voo pode
+    // ter pegado só parte da fila (várias requisições, uma corrida por vez
+    // — que é o comportamento certo), então aqui se drena o resto de forma
+    // determinística, com o relógio adiantado.
+    await c.app.manutencaoEmCurso?.();
+    for (let volta = 0; volta < 4; volta += 1) {
+      const corrida = await rodarManutencao(c.db, c.photos, {
+        ...OPCOES,
+        agora: new Date(Date.now() + (volta + 1) * 61 * 60_000),
+      });
+      if (corrida.rodou && corrida.fotosNaFila === 0 && corrida.refeicoes === 0) break;
+    }
+    expect(await tamanhoDaFilaDeFotos(c.db)).toBe(0);
+    for (const foto of fotos) expect(await c.photos.get(foto)).toBeNull();
+  });
+
+  it('duas requisições seguidas não disparam duas corridas', async () => {
+    const c = await cenario({ manutencaoAutomatica: true, photos: lerdo(40) });
+    await removidaEVencida(c);
+
+    // Com `intervaloMinutos: 0` toda requisição confere; o que segura a
+    // segunda é a corrida em voo, não o relógio.
+    await Promise.all([
+      c.app.inject({ method: 'GET', url: '/health' }),
+      c.app.inject({ method: 'GET', url: '/health' }),
+    ]);
+    await c.app.manutencaoEmCurso?.();
+
+    const servico = await c.db.get<{ last_error: string | null }>(
+      'SELECT last_error FROM maintenance_jobs WHERE job = @job',
+      { job: SERVICO_DE_EXPURGO },
+    );
+    expect(servico?.last_error).toBeNull();
   });
 });

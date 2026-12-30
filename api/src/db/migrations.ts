@@ -852,3 +852,25 @@ ALTER TABLE photo_deletions ENABLE ROW LEVEL SECURITY;
 `,
   },
 ];
+
+/**
+ * As versões que ESTE código exige, e só os números.
+ *
+ * **O defeito que isto conserta, e que custou vinte minutos de caça.** O
+ * pacote publicado (`scripts/empacotar-para-supabase.mjs`) viaja sem o SQL:
+ * o esquema já está no banco e `RUN_MIGRATIONS` fica desligado lá, então os
+ * 16 KB de DDL não têm por que acompanhar. Só que `conferirEsquema()` pedia
+ * a lista a `loadMigrations()`, que com `MIGRATIONS` vazio **lança**. Em
+ * produção o `/health` respondia `{"ok":false,"database":"erro"}` com o
+ * banco perfeitamente são, atendendo todas as outras rotas — um alarme falso
+ * no único instrumento que existe para saber se a implantação está de pé, e
+ * um que nenhuma rota normal dispara porque nenhuma outra chama
+ * `conferirEsquema()`.
+ *
+ * A lista de NÚMEROS sobrevive ao empacotamento (o script a reescreve com os
+ * valores de verdade); o SQL, não. São duas perguntas diferentes — "o que
+ * este código exige" e "qual é o DDL" — e só a primeira o `/health` precisa.
+ */
+export const VERSOES_EXIGIDAS: number[] = MIGRATIONS.map((migracao) => migracao.version).sort(
+  (a, b) => a - b,
+);
