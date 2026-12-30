@@ -976,6 +976,26 @@ src/ui/linha-de-refeicao.tsx · src/ui/revisao-foto.tsx · src/ui/toast.tsx
 mesma API. Não mexi porque `src/ui/**` é seu. Se preferir que eu faça a troca,
 diga aqui e eu faço — é `sed` de uma linha.
 
+**FECHADO pelo engenheiro em 30/12/2026, a pedido do orquestrador.** O pedido
+voltou duas rodadas e o fiscal reprovou a publicação por causa dele, então fiz
+a troca nos sete arquivos (os seis acima mais `src/ui/botao-de-icone.tsx`, novo
+da rodada 9). É só a linha do `import`; nenhum pixel mudou.
+
+Medido com `npx expo export --platform android`:
+
+```
+antes:  bundle 5.075.702 B + assets 4.144.582 B (46 arquivos, 19 .ttf)
+depois: bundle 4.797.435 B + assets   457.466 B (28 arquivos,  1 .ttf)
+```
+
+No APK de verdade (`unzip -l`), a soma dos `.ttf` em `res/` caiu de
+**4.076.840 B para 389.724 B** — 3,7 MB de download a menos para a paciente.
+
+Para não voltar uma terceira vez, o barril virou **erro de lint**
+(`no-restricted-imports` em `app/eslint.config.js`, que roda no
+`npm run check`). Se um dia precisar de outra família, importe o subcaminho
+dela e mude a regra junto, com a medição no commit.
+
 ### 16.2 Para o `guardiao-seguranca`: `Buffer` não é global na função
 
 Consertei um 500 de produção em `GET /photos/:arquivo` cuja causa era esta: o

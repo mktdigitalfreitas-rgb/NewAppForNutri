@@ -1,4 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { t } from '@/i18n';
 import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, {
@@ -47,7 +48,7 @@ export function Toast({
   aoFechar,
   duracaoMs = 3200,
   persistente = false,
-  rotuloFechar = 'Fechar aviso',
+  rotuloFechar = t('comum.fecharAviso'),
 }: {
   texto: string;
   tom?: TomDeToast;

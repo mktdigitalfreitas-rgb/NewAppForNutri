@@ -23,7 +23,30 @@ const expo = require('eslint-config-expo/flat');
  * Se um dia for preciso mesmo: sanitize o SVG no servidor, meça o `domutils`
  * no bundle de novo e **mude esta regra junto**, com o motivo no commit.
  */
+/**
+ * Por que o barril `@expo/vector-icons` é proibido aqui.
+ *
+ * O pacote traz 19 famílias de ícones. Importar do barril faz o Metro incluir
+ * os 19 `.ttf` no app (4,1 MB de fonte), mesmo que o arquivo use uma só.
+ * O app usa **apenas Ionicons**. Medido pelo fiscal e refeito na rodada 9:
+ *
+ *   com o barril em 7 arquivos: bundle 5.140.625 B + assets 4,1 MB
+ *   importando direto:          bundle 4.797.435 B + assets  548 kB
+ *
+ * São ~3,9 MB de download a mais para a paciente, por um `import`. O pedido
+ * já tinha sido feito duas vezes no BOARD e voltou as duas; por isso virou
+ * regra de lint, que roda no `npm run check`.
+ *
+ * Use sempre `import Ionicons from '@expo/vector-icons/Ionicons'`. Se um dia
+ * for preciso outra família, importe o subcaminho dela (um `.ttf` a mais) e
+ * meça o `npx expo export` antes e depois.
+ */
 const IMPORTS_PROIBIDOS = [
+  {
+    name: '@expo/vector-icons',
+    message:
+      "Proibido: o barril empacota as 19 familias de icones (4,1 MB de .ttf) e o app usa so a Ionicons. Importe direto: import Ionicons from '@expo/vector-icons/Ionicons'.",
+  },
   {
     name: 'react-native-svg/css',
     message:
