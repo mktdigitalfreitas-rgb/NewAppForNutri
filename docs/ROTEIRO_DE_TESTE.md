@@ -396,6 +396,56 @@ o **Diário**.
 
 ---
 
+## 16. A Rodada 8: o peso em tendência
+
+**16.1 A tendência como leitura principal (conta do paciente).** Entre como um
+paciente que tenha peso ligado (na demonstração, Mariana) e abra **Progresso**.
+
+- *Tem de acontecer:* o número grande do cartão de peso agora tem a palavra
+  **"tendência"** embaixo, e a última pesagem aparece menor, com a data
+  ("última pesagem em 28 dez: 91,4 kg"). Abaixo do gráfico, duas variações:
+  **nos 7 dias** e **nos 30 dias**, cada uma com sinal (+ ou −) e em kg.
+- *No gráfico:* a linha grossa é a tendência; os pesos crus viraram **pontinhos
+  pequenos e apagados**. A linha da meta continua pontilhada.
+- *Anote se:* aparecer percentual, seta, cor verde/vermelha ou qualquer palavra
+  de elogio ou cobrança sobre o resultado. Nada disso pode existir ali.
+
+**16.2 O susto que não acontece mais.** Registre, hoje, um peso **1,5 kg acima**
+do último.
+
+- *Tem de acontecer:* o pontinho do gráfico sobe bastante, e o número grande
+  (a tendência) sobe **pouco** — algo em torno de 100 a 200 g. Esse é o ponto
+  inteiro da função: um dia de sal não vira um resultado.
+- *Depois:* registre de novo o peso anterior no dia seguinte, se quiser ver a
+  linha voltar devagar.
+
+**16.3 Quem tem pouca pesagem.** Num paciente com **uma ou duas** pesagens só.
+
+- *Tem de acontecer:* o número grande é o peso cru, e logo abaixo: "Ainda
+  calculando a tendência…". Sem gráfico de tendência e sem variação de 7/30.
+
+**16.4 Quem não vê peso (o caso que importa).** Entre como o paciente que está
+com **peso desligado** na ficha (na produção, o paciente 7, com calorias e peso
+em `false`).
+
+- *Tem de acontecer:* a tela de Progresso **não tem cartão de peso nenhum** —
+  nem número, nem gráfico, nem campo para registrar, nem a palavra
+  "tendência". Só o calendário de dias registrados e, se houver, as medidas.
+- *Anote se:* aparecer qualquer peso ou tendência. Isso é defeito grave.
+
+**16.5 O lado do profissional.** Abra a ficha desse mesmo paciente (o de peso
+desligado) → **Progresso**.
+
+- *Tem de acontecer:* você, como profissional, vê o gráfico completo —
+  tendência, pontinhos crus e a linha da meta — e os números "tendência hoje",
+  "última pesagem", "tendência nos 7 dias" e "nos 30 dias". A chave poupa o
+  paciente, não cega quem acompanha.
+- *Lacuna longa:* se o paciente passou mais de 21 dias sem pesar, a linha de
+  tendência **para** antes do vazio e recomeça depois. Isso é proposital: a
+  média de um peso de dois meses atrás com o de hoje não diria nada.
+
+---
+
 ## O que este roteiro NÃO cobre
 
 - **Push remoto** (notificação enviada pelo servidor): depende de uma conta

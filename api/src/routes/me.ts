@@ -37,6 +37,7 @@ import { proximoPassoDoPaciente } from '../intake/proximo-passo.js';
 import { config } from '../config.js';
 import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
 import { badRequest, forbidden, notFound, tooManyRequests } from '../lib/errors.js';
+import { serieComTendencia } from '../lib/tendencia-de-peso.js';
 import {
   deletePhoto,
   isAcceptedMediaType,
@@ -777,10 +778,20 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       ).map((day) => dayAdherencePublic(day, settings.show_calories === 1)),
     };
     if (settings.show_weight === 1) {
-      response.weights = (await listWeights(app.db, patient.id, from, query.to)).map((row) => ({
-        date: row.date,
-        weightKg: row.weight_kg,
-      }));
+      /**
+       * A tendência é calculada sobre uma janela MAIOR que a pedida: a média
+       * móvel de hoje depende do que veio antes, e cortar a série no primeiro
+       * dia do gráfico faria a linha "recomeçar" a cada abertura da tela.
+       * Depois do cálculo, devolvemos só o período pedido.
+       */
+      const inicioDoCalculo = addDays(from, -90);
+      const serie = serieComTendencia(
+        (await listWeights(app.db, patient.id, inicioDoCalculo, query.to)).map((row) => ({
+          date: row.date,
+          weightKg: row.weight_kg,
+        })),
+      );
+      response.weights = serie.filter((ponto) => ponto.date >= from);
       response.targetWeightKg = patient.target_weight_kg;
     }
     if (settings.measurements_enabled === 1) {

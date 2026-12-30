@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
-import type { DiaDeAderencia, Medida } from '@/api/tipos';
+import type { DiaDeAderencia, Medida, Peso } from '@/api/tipos';
 import {
   Aviso,
   Botao,
@@ -15,6 +15,7 @@ import {
   Vazio,
 } from '@/componentes/base';
 import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
+import { leituraDePeso, variacaoDaTendencia } from '@/funcionalidades/peso/tendencia';
 import { useRecurso } from '@/estado/recurso';
 import { t, type Chave } from '@/i18n';
 import { useToken } from '@/estado/sessao';
@@ -26,7 +27,7 @@ interface RespostaDoProgresso {
   to: string;
   startWeightKg: number | null;
   targetWeightKg: number | null;
-  weights: { date: string; weightKg: number }[];
+  weights: Peso[];
   measurements: Medida[];
   adherence: DiaDeAderencia[];
 }
@@ -58,6 +59,14 @@ export default function ProgressoDoPaciente() {
   const pesos = dados?.weights ?? [];
   const primeiro = pesos[0];
   const ultimo = pesos[pesos.length - 1];
+  /**
+   * A tendência é a MESMA conta do lado do paciente (spec 09), e aqui ela
+   * aparece sempre: a chave `show_weight` poupa o paciente de números, não
+   * cega quem acompanha.
+   */
+  const leitura = leituraDePeso(pesos);
+  const tendencia7 = variacaoDaTendencia(pesos, 7);
+  const tendencia30 = variacaoDaTendencia(pesos, 30);
   const medidas = [...(dados?.measurements ?? [])].sort((a, b) => b.date.localeCompare(a.date));
   const ultimaMedida = medidas[0];
   const penultimaMedida = medidas[1];
@@ -113,6 +122,32 @@ export default function ProgressoDoPaciente() {
           ) : (
             <>
               <GraficoDePeso pesos={pesos} meta={dados?.targetWeightKg} />
+              {leitura.tendenciaKg != null ? (
+                <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
+                  <View style={{ gap: 2 }}>
+                    <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.tendenciaAtual')}</Txt>
+                    <Txt tipo="corpoForte">{numero(leitura.tendenciaKg, 1)} kg</Txt>
+                  </View>
+                  {leitura.ultimoPesoKg != null ? (
+                    <View style={{ gap: 2 }}>
+                      <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.ultimaPesagem')}</Txt>
+                      <Txt tipo="corpoForte">{numero(leitura.ultimoPesoKg, 1)} kg</Txt>
+                    </View>
+                  ) : null}
+                  {tendencia7 != null ? (
+                    <View style={{ gap: 2 }}>
+                      <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.tendencia7')}</Txt>
+                      <Txt tipo="corpoForte">{variacao(tendencia7)}</Txt>
+                    </View>
+                  ) : null}
+                  {tendencia30 != null ? (
+                    <View style={{ gap: 2 }}>
+                      <Txt tipo="legenda" cor="apagado">{t('fichaProgresso.tendencia30')}</Txt>
+                      <Txt tipo="corpoForte">{variacao(tendencia30)}</Txt>
+                    </View>
+                  ) : null}
+                </Linha>
+              ) : null}
               {primeiro && ultimo && pesos.length > 1 ? (
                 <Linha style={{ gap: espaco.xl, flexWrap: 'wrap' }}>
                   <View style={{ gap: 2 }}>

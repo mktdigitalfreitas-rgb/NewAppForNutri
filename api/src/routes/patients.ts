@@ -63,6 +63,7 @@ import { addDays, ageFromBirthDate, isIsoDate, todayUtc } from '../lib/dates.js'
 import { ACTIVITY_LABELS, estimateEnergy, fatFreeMass } from '../lib/energy.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { generateTempPassword, hashPassword } from '../lib/password.js';
+import { serieComTendencia } from '../lib/tendencia-de-peso.js';
 import { recursoDaRota, registrarAcesso } from '../security/auditoria.js';
 import { canAccessPatient, requireNutritionist } from './guards.js';
 import { commentPublic, mealPublic, patientForNutritionist, settingsPublic } from './presenters.js';
@@ -711,7 +712,9 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
     const from = addDays(query.to, -(query.days - 1));
 
     const [weights, measurements, adherence] = await Promise.all([
-      listWeights(app.db, patient.id, from, query.to),
+      // Janela maior que a pedida pelo mesmo motivo do lado do paciente: a
+      // tendência de hoje depende das pesagens anteriores ao gráfico.
+      listWeights(app.db, patient.id, addDays(from, -90), query.to),
       listMeasurements(app.db, patient.id),
       adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal),
     ]);
@@ -721,7 +724,9 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
       to: query.to,
       startWeightKg: patient.start_weight_kg,
       targetWeightKg: patient.target_weight_kg,
-      weights: weights.map((row) => ({ date: row.date, weightKg: row.weight_kg })),
+      weights: serieComTendencia(
+        weights.map((row) => ({ date: row.date, weightKg: row.weight_kg })),
+      ).filter((ponto) => ponto.date >= from),
       measurements,
       adherence,
     };

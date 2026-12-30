@@ -387,6 +387,13 @@ export const ptBR = {
     voce: 'você',
   },
 
+  /** Textos do gráfico de peso (spec 09: a tendência é a leitura principal). */
+  grafico: {
+    meta: 'meta {valor} kg',
+    legendaTendencia: 'A linha mostra a tendência; os pontinhos são as pesagens.',
+    umRegistroSo: 'em {data} — registre de novo para ver a linha do tempo',
+  },
+
   progresso: {
     titulo: 'Progresso',
     ultimos30: 'Últimos 30 dias',
@@ -397,6 +404,22 @@ export const ptBR = {
     pesoInvalido: 'Informe o peso em quilos, por exemplo 72,4.',
     agora: 'agora',
     noPeriodo: 'no período',
+    /**
+     * Peso em tendência (spec 09). O número grande é a tendência; o peso cru
+     * continua logo abaixo, menor, porque esconder o valor real pareceria
+     * que o app está maquiando a balança. Nenhuma destas frases julga o
+     * resultado: não há seta, cor nem adjetivo.
+     */
+    tendencia: 'tendência',
+    pesoDeHoje: 'última pesagem: {valor} kg',
+    pesoEm: 'última pesagem em {data}: {valor} kg',
+    tendenciaCalculando:
+      'Ainda calculando a tendência. Com algumas pesagens o app mostra para onde o seu peso está indo, sem o sobe e desce do dia a dia.',
+    tendencia7: 'nos 7 dias',
+    tendencia30: 'nos 30 dias',
+    porQueTendencia: 'Por que tendência?',
+    porQueTendenciaTexto:
+      'O peso de um dia muda com sal, água e horário da balança. A tendência é a média dos seus últimos dias: ela se move devagar e mostra o caminho, não o susto.',
     registrarPesoDeHoje: 'Registrar o peso de hoje',
     ajudaPeso: 'Se você já registrou hoje, o novo valor substitui o anterior.',
     salvarPeso: 'Salvar peso',
@@ -695,6 +718,11 @@ export const ptBR = {
     noPeriodo: 'no período',
     desdeOInicio: 'desde o início',
     registros: 'registros',
+    /** Tendência (spec 09): o mesmo dado do paciente, sem filtro de chave. */
+    tendenciaAtual: 'tendência hoje',
+    tendencia7: 'tendência nos 7 dias',
+    tendencia30: 'tendência nos 30 dias',
+    ultimaPesagem: 'última pesagem',
     medidas: 'Medidas',
     semMedidas: 'Nenhuma medida registrada.',
     ultimaEm: 'última em {data}',

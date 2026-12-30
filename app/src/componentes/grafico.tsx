@@ -1,22 +1,31 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import type { Peso } from '@/api/tipos';
+import { trechosDaTendencia } from '@/funcionalidades/peso/tendencia';
 import { dataCurta, numero } from '@/formato';
+import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 import { Linha, Txt } from './base';
 
 /**
- * Gráfico de linha do peso.
+ * Gráfico de peso: a TENDÊNCIA em destaque, os pontos crus ao fundo.
  *
  * Desenhado à mão em SVG, sem biblioteca de gráficos: é uma linha com pontos,
  * e trazer uma dependência inteira para isso custaria mais em tamanho do app
  * do que resolve.
  *
- * Duas escolhas que importam num app de nutrição:
+ * Quatro escolhas que importam num app de nutrição:
  *
  *  - O eixo NÃO começa em zero. Numa faixa de 88 a 92 kg, começar no zero
  *    achata a linha num traço reto e esconde justamente a variação que o
  *    paciente quer ver.
+ *  - A linha grossa é a tendência (média móvel, spec 09), e não o peso cru:
+ *    é ela que diz para onde a coisa vai. Os pesos crus viram pontinhos
+ *    discretos — continuam visíveis, porque esconder o número real seria
+ *    pior, mas não são mais a leitura principal.
+ *  - A linha de tendência é INTERROMPIDA depois de uma lacuna longa entre
+ *    pesagens (`trendReset` vem da API): nada é desenhado sobre o vazio.
  *  - A linha da meta aparece pontilhada, sem seta nem cor de alarme. O
  *    gráfico informa; não cobra.
  */
@@ -25,7 +34,7 @@ export function GraficoDePeso({
   meta,
   altura = 180,
 }: {
-  pesos: { date: string; weightKg: number }[];
+  pesos: Peso[];
   meta?: number | null;
   altura?: number;
 }) {
@@ -40,7 +49,7 @@ export function GraficoDePeso({
       <View style={{ gap: espaco.xs }}>
         <Txt tipo="numero">{numero(unico.weightKg, 1)} kg</Txt>
         <Txt tipo="legenda" cor="apagado">
-          em {dataCurta(unico.date)} — registre de novo para ver a linha do tempo
+          {t('grafico.umRegistroSo', { data: dataCurta(unico.date) })}
         </Txt>
       </View>
     );
@@ -50,7 +59,11 @@ export function GraficoDePeso({
   const larguraDoDesenho = Math.max(0, largura - margem.esquerda - margem.direita);
   const alturaDoDesenho = altura - margem.cima - margem.baixo;
 
+  const trechos = trechosDaTendencia(pesos);
   const valores = pesos.map((p) => p.weightKg);
+  for (const trecho of trechos) {
+    for (const ponto of trecho) valores.push(ponto.trendKg!);
+  }
   if (meta != null) valores.push(meta);
   const minimo = Math.min(...valores);
   const maximo = Math.max(...valores);
@@ -65,9 +78,19 @@ export function GraficoDePeso({
   const y = (valor: number) =>
     margem.cima + alturaDoDesenho - ((valor - piso) / faixa) * alturaDoDesenho;
 
-  const caminho = pesos
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)} ${y(p.weightKg).toFixed(1)}`)
-    .join(' ');
+  /** O índice de cada data no eixo, para a tendência cair no mesmo lugar. */
+  const indiceDaData = new Map(pesos.map((p, i) => [p.date, i]));
+  const caminhosDaTendencia = trechos
+    .filter((trecho) => trecho.length > 1)
+    .map((trecho) =>
+      trecho
+        .map((ponto, i) => {
+          const indice = indiceDaData.get(ponto.date) ?? 0;
+          return `${i === 0 ? 'M' : 'L'} ${x(indice).toFixed(1)} ${y(ponto.trendKg!).toFixed(1)}`;
+        })
+        .join(' '),
+    );
+  const temTendencia = caminhosDaTendencia.length > 0;
 
   const primeiro = pesos[0]!;
   const ultimo = pesos[pesos.length - 1]!;
@@ -114,15 +137,39 @@ export function GraficoDePeso({
             />
           ) : null}
 
-          <Path d={caminho} stroke={cores.principal} strokeWidth={2.5} fill="none" />
-
+          {/* Os pesos crus: pequenos, ao fundo, sem linha ligando um ao outro */}
           {pesos.map((p, i) => (
             <Circle
               key={p.date}
               cx={x(i)}
               cy={y(p.weightKg)}
-              r={i === pesos.length - 1 ? 5 : 3}
-              fill={cores.principal}
+              r={temTendencia ? 2.5 : i === pesos.length - 1 ? 5 : 3}
+              fill={temTendencia ? cores.textoApagado : cores.principal}
+              opacity={temTendencia ? 0.55 : 1}
+            />
+          ))}
+
+          {/* Sem tendência ainda (uma ou duas pesagens): liga os crus */}
+          {!temTendencia ? (
+            <Path
+              d={pesos
+                .map((p, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)} ${y(p.weightKg).toFixed(1)}`)
+                .join(' ')}
+              stroke={cores.principal}
+              strokeWidth={2.5}
+              fill="none"
+            />
+          ) : null}
+
+          {/* A tendência, um traço por trecho: a lacuna fica vazia mesmo */}
+          {caminhosDaTendencia.map((caminho, i) => (
+            <Path
+              key={`tendencia-${i}`}
+              d={caminho}
+              stroke={cores.principal}
+              strokeWidth={3}
+              strokeLinecap="round"
+              fill="none"
             />
           ))}
         </Svg>
@@ -133,10 +180,14 @@ export function GraficoDePeso({
       <Linha style={{ justifyContent: 'space-between' }}>
         <Txt tipo="legenda" cor="apagado">{dataCurta(primeiro.date)}</Txt>
         {meta != null ? (
-          <Txt tipo="legenda" cor="principal">meta {numero(meta, 1)} kg</Txt>
+          <Txt tipo="legenda" cor="principal">{t('grafico.meta', { valor: numero(meta, 1) })}</Txt>
         ) : null}
         <Txt tipo="legenda" cor="apagado">{dataCurta(ultimo.date)}</Txt>
       </Linha>
+
+      {temTendencia ? (
+        <Txt tipo="legenda" cor="apagado">{t('grafico.legendaTendencia')}</Txt>
+      ) : null}
     </View>
   );
 }

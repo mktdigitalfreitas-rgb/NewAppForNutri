@@ -17,9 +17,10 @@ import {
   Vazio,
 } from '@/componentes/base';
 import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
+import { leituraDePeso, variacaoDaTendencia } from '@/funcionalidades/peso/tendencia';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
-import { dataRelativa, hoje, numero, plural, variacao } from '@/formato';
+import { dataCurta, dataRelativa, hoje, numero, plural, variacao } from '@/formato';
 import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
@@ -84,8 +85,9 @@ export default function Progresso() {
   if (carregando) return <Carregando />;
 
   const pesos = dados?.weights ?? [];
-  const primeiro = pesos[0];
-  const ultimo = pesos[pesos.length - 1];
+  const leitura = leituraDePeso(pesos);
+  const variacao7 = variacaoDaTendencia(pesos, 7);
+  const variacao30 = variacaoDaTendencia(pesos, 30);
   const comRegistro = (dados?.adherence ?? []).filter((d) => d.hasAnyRecord).length;
 
   return (
@@ -112,20 +114,64 @@ export default function Progresso() {
               <Txt cor="fraco">{t('progresso.semPeso')}</Txt>
             ) : (
               <>
-                <GraficoDePeso pesos={pesos} meta={dados.targetWeightKg ?? null} />
-                {primeiro && ultimo && pesos.length > 1 ? (
-                  <Linha gap={espaco.xl}>
-                    <View style={{ gap: 2 }}>
-                      <Txt tipo="corpoForte">{numero(ultimo.weightKg, 1)} kg</Txt>
-                      <Txt tipo="legenda" cor="apagado">{t('progresso.agora')}</Txt>
-                    </View>
-                    <View style={{ gap: 2 }}>
-                      <Txt tipo="corpoForte">
-                        {variacao(ultimo.weightKg - primeiro.weightKg)}
+                {/*
+                  A leitura principal é a TENDÊNCIA (spec 09). O peso cru não
+                  some: fica logo abaixo, em corpo menor, com a data. Quem
+                  comeu sal ontem vê o pico no pontinho do gráfico, não no
+                  número grande da tela.
+                */}
+                {leitura.estado === 'pronta' && leitura.tendenciaKg != null ? (
+                  <View style={{ gap: 2 }}>
+                    <Txt tipo="numero">{numero(leitura.tendenciaKg, 1)} kg</Txt>
+                    <Txt tipo="legenda" cor="apagado">{t('progresso.tendencia')}</Txt>
+                    {leitura.ultimoPesoKg != null && leitura.ultimaData ? (
+                      <Txt tipo="legenda" cor="fraco">
+                        {t('progresso.pesoEm', {
+                          data: dataCurta(leitura.ultimaData),
+                          valor: numero(leitura.ultimoPesoKg, 1),
+                        })}
                       </Txt>
-                      <Txt tipo="legenda" cor="apagado">{t('progresso.noPeriodo')}</Txt>
-                    </View>
+                    ) : null}
+                  </View>
+                ) : (
+                  <View style={{ gap: espaco.xs }}>
+                    {leitura.ultimoPesoKg != null ? (
+                      <Txt tipo="numero">{numero(leitura.ultimoPesoKg, 1)} kg</Txt>
+                    ) : null}
+                    <Txt tipo="legenda" cor="fraco">
+                      {t('progresso.tendenciaCalculando')}
+                    </Txt>
+                  </View>
+                )}
+
+                <GraficoDePeso pesos={pesos} meta={dados.targetWeightKg ?? null} />
+
+                {/*
+                  Variação da tendência, só o número com sinal: sem
+                  percentual, sem seta e sem cor de julgamento (spec 09).
+                */}
+                {variacao7 != null || variacao30 != null ? (
+                  <Linha gap={espaco.xl}>
+                    {variacao7 != null ? (
+                      <View style={{ gap: 2 }}>
+                        <Txt tipo="corpoForte">{variacao(variacao7)}</Txt>
+                        <Txt tipo="legenda" cor="apagado">{t('progresso.tendencia7')}</Txt>
+                      </View>
+                    ) : null}
+                    {variacao30 != null ? (
+                      <View style={{ gap: 2 }}>
+                        <Txt tipo="corpoForte">{variacao(variacao30)}</Txt>
+                        <Txt tipo="legenda" cor="apagado">{t('progresso.tendencia30')}</Txt>
+                      </View>
+                    ) : null}
                   </Linha>
+                ) : null}
+
+                {leitura.estado === 'pronta' ? (
+                  <View style={{ gap: 2 }}>
+                    <Txt tipo="corpoForte">{t('progresso.porQueTendencia')}</Txt>
+                    <Txt tipo="legenda" cor="fraco">{t('progresso.porQueTendenciaTexto')}</Txt>
+                  </View>
                 ) : null}
               </>
             )}

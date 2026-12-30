@@ -191,6 +191,17 @@ export interface DiaDeAderencia {
 export interface Peso {
   date: string;
   weightKg: number;
+  /**
+   * A tendência (média móvel) naquele dia, derivada pela API. `null` enquanto
+   * há menos de três pesagens — aí a tela mostra o valor cru e diz que ainda
+   * está calculando.
+   */
+  trendKg?: number | null;
+  /**
+   * Primeiro ponto depois de uma lacuna longa entre pesagens: a linha de
+   * tendência recomeça aqui e não atravessa o vazio.
+   */
+  trendReset?: boolean;
 }
 
 export interface Medida {

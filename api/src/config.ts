@@ -169,6 +169,22 @@ export const config = {
     inactivityAlertDays: int(env.ADHERENCE_INACTIVITY_DAYS, 3),
   },
 
+  /**
+   * Peso em tendência (spec 09).
+   *
+   * Média móvel exponencial sobre as pesagens. A meia-vida é uma escolha
+   * arbitrária dentro de uma faixa razoável — fica aqui, num lugar só, para
+   * o nutricionista ajustar depois de ver dados reais, sem publicar código.
+   */
+  weightTrend: {
+    /** Dias para uma pesagem perder metade do seu peso no cálculo. */
+    halfLifeDays: float(env.WEIGHT_TREND_HALF_LIFE_DAYS, 7),
+    /** Intervalo entre pesagens que REINICIA a tendência. */
+    resetGapDays: int(env.WEIGHT_TREND_RESET_GAP_DAYS, 21),
+    /** Abaixo disto não há tendência: a tela mostra o valor cru. */
+    minPoints: int(env.WEIGHT_TREND_MIN_POINTS, 3),
+  },
+
   energy: {
     /**
      * Libera fórmulas de gasto energético cujos coeficientes NÃO foram

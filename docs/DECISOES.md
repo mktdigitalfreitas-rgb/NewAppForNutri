@@ -239,3 +239,40 @@ pacote ser carregado.
 (`api/test/fotos-no-storage.test.ts`), com um duble que devolve o que o Deno
 devolve, e a leitura rodando **com `globalThis.Buffer` apagado**. Sem o
 conserto, esse teste falha com o mesmo `ReferenceError` da produção.
+
+## A tendência de peso tem meia-vida de 7 dias, e não é guardada (30/12/2026)
+
+**O que mudou.** A tela de Progresso passou a mostrar a **tendência** como
+leitura principal (spec 09), com o peso cru logo abaixo, menor. O gráfico ganhou
+duas camadas: a linha da tendência em destaque e os pesos crus como pontinhos
+discretos ao fundo.
+
+**A escolha da meia-vida.** 7 dias: uma pesagem perde metade do seu peso no
+cálculo a cada semana. Com leituras diárias, um pico isolado de 1,5 kg move a
+linha ~0,14 kg — ruído filtrado, mudança real preservada. O valor é arbitrário
+dentro de uma faixa razoável, e por isso mora em `config.weightTrend`
+(`WEIGHT_TREND_HALF_LIFE_DAYS`), junto do limite de reinício (21 dias) e do
+mínimo de pesagens (3). Um arquivo só, como o PRD §2.2.3 pede para a aderência.
+
+**Nada é armazenado.** A tendência é derivada na consulta, a partir de
+`weight_logs` (PRD §3: não armazenar o que dá para derivar). As rotas de
+progresso calculam sobre uma janela 90 dias maior que a pedida e devolvem só o
+período do gráfico — sem isso a linha "recomeçaria" toda vez que o paciente
+abrisse a tela.
+
+**Dias sem pesagem não viram valor inventado.** O que muda é o peso da leitura
+seguinte, proporcional ao tempo decorrido. E uma lacuna maior que 21 dias
+reinicia a conta: a API marca o ponto com `trendReset`, e a tela **interrompe**
+a linha ali em vez de atravessar o vazio. Esse campo extra na resposta existe
+justamente para o app não precisar de uma cópia da constante de 21 dias.
+
+**A chave `show_weight` continua mandando.** Desligada, `GET /me/progress` não
+devolve `weights`, nem `targetWeightKg`, nem `trendKg` — quem não vê peso não vê
+tendência de peso. O profissional continua vendo tudo. Há teste para os dois
+lados.
+
+**O que não foi feito.** Os eventos de analytics que a spec lista
+(`weight_trend_shown`, etc.) não existem: o app ainda não tem coletor de
+eventos nenhum, e nenhuma das specs anteriores criou um. Criar um só para esta
+função seria decidir sozinho o assunto mais sensível do produto (o que se mede
+sobre o paciente). Fica registrado como pendência de produto, não de código.
