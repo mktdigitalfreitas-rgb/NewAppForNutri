@@ -5,6 +5,473 @@ copiado: cada linha tem o comando que eu rodei e a saída que eu vi.
 
 ---
 
+# PORTÃO 11 — Rodada 10 (30/12/2026) · o portão da API
+
+Commits auditados: **`a57c47f..df2b694`** (6 commits do engenheiro + 1 do
+designer, sobre os 7 que eu já tinha auditado). Nenhuma dependência nova
+(uma removida: `@expo-google-fonts/inter`). `app/app.json` intocado.
+
+Contexto irreversível quando eu peguei o portão: o conserto do app **já estava
+publicado** (manifesto `5a448fa6`, site `ba2b43a`) e as migrações **11, 12 e 13
+já estavam aplicadas no banco de produção**. Só a API não foi publicada.
+
+## Veredito
+
+**APROVADA COM RESSALVAS. Publicar a API: LIBERADO.** Nenhum ❌ em item [M];
+`npm run check` verde; nada de segurança crítico ou alto aberto. Três
+ressalvas para a rodada seguinte (P1 abaixo é a única que eu cobro antes de
+mais código novo).
+
+- `npm run check` **VERDE** (os 2 avisos conhecidos), do zero, por mim.
+- `npx expo export` limpo nos dois alvos: **android** `entry-7bc1f302….hbc`,
+  4.933.286 B; **web** 200 no `index.html`.
+- API de verdade subida (`tsx src/server.ts`, porta 4311), semeada
+  (`seed` + `import:foods`, 597 alimentos) e exercitada por `curl`.
+- **Reprodução do P1 refeita no navegador de verdade** (Chrome 158 por CDP,
+  320 px, nos dois papéis, sem recarregar): **o conserto do designer
+  funciona.** §1.
+- **P5 confere no número**: mutante 1 derruba 2 testes, mutante 2 derruba 1. §4.
+- **P7 e P8 conferem.** Não consegui mais fazer o texto livre errar calado. §6.
+- **O achado que ninguém pediu: as 5 rotas novas não têm UM consumidor no
+  app.** §8. É o que mais pesa nesta rodada.
+
+## O quadro que eu rodei
+
+```
+api:testes ok (572 testes, 39 arquivos) · api:tipos ok · api:build ok
+borda:{tipos,fumaca} ok · api:semente ok · api:eval ok
+app:testes ok · app:tipos ok · app:lint ok · app:textos ok
+api:automacoes ok · app:marca ok · api:documento ok · api:alimentos ok
+atualizacoes:{testes,tipos,apk} ok · api:auditoria ok
+app:expo-doctor AVISO (18/20; as 2 exigem exp.host)
+app:auditoria AVISO (domutils alto, minimatch moderado)  → VERDE (2 avisos)
+```
+
+Nenhum `TODO`, nenhum `console.log`, nenhum `skip`/`only`, nenhum
+`@ts-ignore`, nenhum segredo nos 7 commits. Nada editado fora da área do dono.
+
+---
+
+## §1 · P1 — a reprodução, refeita (✅ VERIFICADO)
+
+Chrome 158 por CDP, viewport 320×780, build web real apontando para a API
+real, cliques de mouse de verdade (`Input.dispatchMouseEvent`), lendo
+`getComputedStyle` e `scrollWidth`/`clientWidth` do DOM.
+
+**Nutricionista, 320 px** — engrenagem → Acessibilidade → "Muito maior" →
+tocar a aba Ferramentas, **sem recarregar**:
+
+```
+1. como estava           Pacientes   fs=14px maxW=66px  textoW=66    CORTADO=false
+   escolhi "Muito maior"             Tamanho em vigor: 1,30× o normal
+3. depois de TOCAR a aba Ferramentas fs=18px maxW=110px textoW=109,8 CORTADO=false
+4. depois de RECARREGAR  Ferramentas fs=18px maxW=110px textoW=109,8 CORTADO=false
+```
+
+Compare com o que eu li no build publicado da Rodada 9:
+`fs=18px maxWidth=85px texto=85 CORTADO (110/85)`. **A catraca morreu**, e o
+passo 3 agora é idêntico ao passo 4 — recarregar deixou de ser necessário.
+A volta (1,30 → 1,00) também propaga no mesmo gesto.
+
+### O insumo que muda o leiaute e NÃO entra na assinatura (🟡 P1 da rodada)
+
+Ataquei a construção nova pedindo exatamente o que o orquestrador pediu, e
+achei um:
+
+> **A escala de fonte do APARELHO (`fontScale`) não entra na chave.**
+
+A chave guarda `tamanhoDaFonte = useFonteEscalada(14, 1.3)`, que é
+`round(14 × fatorDoTextoDoApp)` — o fator que o **app** acrescenta. Mas o
+`<Text>` multiplica esse valor **de novo** pelo `fontScale` do sistema
+(limitado por `maxFontSizeMultiplier={1.3}`). O que é desenhado é
+`tamanhoDaFonte × min(fontScale; 1,3)`, e só o primeiro fator está na chave.
+
+Com a chave do app em **"Do aparelho"** (que é o padrão,
+`ACESSIBILIDADE_PADRAO.texto = 'sistema'`), `fatorDoTextoDoApp` devolve 1 para
+**qualquer** `fontScale`, e `planoDaPilula` não usa escala nenhuma no cálculo
+de `espacoParaORotulo`. Medido por sonda, com os módulos de produção:
+
+```
+sistema=1.00 escolha=sistema -> fonte=14 DESENHADO=14.00 espaco=147 chave igual a 1.0? SIM
+sistema=1.15 escolha=sistema -> fonte=14 DESENHADO=16.10 espaco=147 chave igual a 1.0? SIM
+sistema=1.25 escolha=sistema -> fonte=14 DESENHADO=17.50 espaco=147 chave igual a 1.0? SIM
+sistema=1.30 escolha=sistema -> fonte=14 DESENHADO=18.20 espaco=147 chave igual a 1.0? SIM
+sistema=2.00 escolha=sistema -> fonte=14 DESENHADO=18.20 espaco=147 chave igual a 1.0? SIM
+```
+
+`chaveDaMedicao` devolve **a mesma string** para 14 px desenhados e para 18,2 px
+desenhados. São as condições exatas da catraca publicada — teto velho, texto
+cortado dentro dele, `onLayout` devolvendo o próprio teto —, só que pela
+chave do APARELHO em vez da chave do app.
+
+**O que eu NÃO afirmo:** que isso aparece no Android. Não há `app/android/`
+(fluxo gerenciado) e o modelo do Expo não lista `fontScale` em
+`configChanges`, então o Android provavelmente recria a Activity e remonta a
+árvore, mascarando o defeito; na web o `fontScale` do RN é sempre 1. **O caso
+vivo é o iOS** (Dynamic Type muda em tempo real, sem remontar) — e é
+exatamente o aparelho que eu não tenho aqui. **Não verificado em aparelho.**
+
+O conserto é de uma linha e é o que o próprio comentário do módulo já diz que
+está fazendo ("o `fontSize` em pixels já resolvido… é ele que o `Text`
+recebe" — recebe, e multiplica de novo): pôr na chave o tamanho **aplicado**,
+`tamanhoDoRotulo × min(fontScale; tetoDeMoldura.aba)`. Dono: designer. P1.
+
+### A catraca que sobrou, na direção de encolher (🟡 P3)
+
+No papel do paciente, 320 px, "Muito maior", tocando Progresso:
+
+```
+3. SEM recarregar       Progresso fs=18px maxW=77px textoW=77 CORTADO=true
+4. depois de RECARREGAR Progresso fs=18px maxW=73px textoW=73 CORTADO=true
+```
+
+Duas coisas. A primeira é o defeito do §2. A segunda é que **o mesmo mundo dá
+77 px ao vivo e 73 px depois de recarregar**: com o texto cortado, o
+`onLayout` reporta a largura do texto JÁ com reticências (73), `aplicarMedicao`
+guarda esse 73 e `tetoDoRotulo` passa a devolver `min(73; 77) = 73`. A caixa
+só encolhe, nunca volta, e a medição guardada deixa de ser função só do mundo
+— há dependência de caminho, que é justamente o que a assinatura existe para
+eliminar. Cosmético hoje (4 px num rótulo que já estava truncado), mas é o
+mesmo mecanismo. Dono: designer. P3.
+
+---
+
+## §2 · A divergência dos 85 px — JULGADA, e é ele que erra (❌)
+
+Ele registrou contra mim que eu li `maxWidth=85px` em "320 px" enquanto o
+`planoDaPilula` dá 77 px nessa largura, e suspeitou de pixels da moldura do meu
+iframe. **Não são pixels de iframe: ele usou o número de destinos errado.**
+
+```
+destinos=3 (nutricionista) largura=320 -> espacoParaORotulo=121
+destinos=4 (paciente)      largura=320 -> espacoParaORotulo= 77
+PIOR_ROTULO = { nutricionista: 85 ("Ferramentas"), paciente: 69 ("Progresso") }
+```
+
+"Ferramentas" é rótulo da barra da **nutricionista**, que tem **3** destinos
+(`destinosDoNutricionista()`: Pacientes, Atividade, Ferramentas) e portanto
+**121 px** de espaço em 320. `min(85; 121) = 85` — o 85 que eu li é a medição
+do texto, não o espaço, e bate exatamente. Os 77 px dele são a barra do
+**paciente**, de 4 destinos. E o Chrome de agora confirma sem iframe nenhum,
+em 320 px limpos: `Pacientes maxW=66px`, `Ferramentas maxW=85px`,
+`Ferramentas (1,30×) maxW=110px`. **Nenhum pixel sobrando em lugar nenhum.**
+
+Consequência: **a afirmação dele de que "num 320 px real 'Ferramentas' já sai
+com reticências na letra normal" é falsa.** Eu medi: `CORTADO=false`. O mesmo
+vale para "Progresso" na letra normal (`69 ≤ 77`).
+
+**O defeito existe, mas é outro, e é no papel do paciente:** 320 px +
+"Muito maior" → `Progresso` cortado (§1). E aí ele tem razão no essencial:
+**o caminho é o piso, não a catraca.** A conta: `soIcones` exige
+`espaco < PISO_DO_ROTULO × 1,3`, isto é `77 < 72,8` → falso por 4,2 px. Subir
+`PISO_DO_ROTULO` de 56 para **60** faz a barra do paciente virar só-ícones
+nesse caso (`77 < 78` → verdadeiro) e **não mexe em mais nada** que eu tenha
+conseguido encontrar: na letra normal o piso é 60 contra 77 e 121 de espaço, e
+em 360 px o paciente tem 117. Dono: designer. P2.
+
+---
+
+## §3 · A recusa da biblioteca de renderização — o fato é verdadeiro, o
+## argumento só fica de pé pela segunda metade (✅/🟡)
+
+Conferido, não aceito de relatório:
+
+```
+expo 58.1.2 · expo/bundledNativeModules.json: 124 entradas
+entradas que casam com testing/test-renderer/jest: ['jest-expo']
+```
+
+**O fato é exato**: não há `@testing-library/*` nem `react-test-renderer`.
+Mas ausência do `bundledNativeModules.json` não é proibição — `vitest`, que o
+app usa hoje, também não está lá. O que sustenta a escolha é a **segunda**
+metade do argumento dele, que eu confirmo: os testes do app rodam em vitest,
+ambiente `node`, `include: ['src/**/*.test.ts']`; trazer a biblioteca pediria
+`react-test-renderer` + transformação de `.tsx` + um segundo runner ou ponte
+jest→vitest. **Escolha aprovada**, com o motivo certo.
+
+### A trava dos campos: funciona, mas quem morde é o `tsc`, não o teste
+
+Ataquei acrescentando um campo, como pedido:
+
+| o que eu fiz | `vitest` | `tsc` |
+|---|---|---|
+| campo **obrigatório** `negrito: boolean` no tipo | **17/17 PASSA** | **falha**, 6 erros |
+| …e depois acertei os fixtures para compilar | **FALHA** (`toHaveLength(5)` → 6) | ok |
+| campo **opcional** `negrito?: boolean` no tipo | **17/17 passa** | **passa** |
+
+Duas conclusões honestas. (a) A trava **existe e fecha** para campo
+obrigatório — mas o primeiro a morder é o typecheck, e o teste só morde depois
+que alguém conserta os fixtures; quem ler o commit ("um teste percorre os
+campos do próprio tipo") vai achar que é o teste. Na prática `npm run check`
+roda os dois, então o portão fecha. (b) **Campo opcional passa calado pelos
+dois.** Como o insumo novo que faltou é precisamente o que eu achei no §1 — e
+seria opcional se alguém o acrescentasse com cuidado —, vale fechar:
+`campos` deveria vir de uma lista derivada do tipo com
+`satisfies Record<keyof InsumosDaMedicao, …>`, que quebra também no opcional.
+Dono: designer. P3.
+
+E o buraco de fundo continua lá: **a função é testada, o ponto de chamada
+não.** O §1 é um defeito do ponto de chamada (qual lista de campos a
+`barra-de-abas.tsx` monta), e nenhum dos 17 casos podia pegá-lo.
+
+---
+
+## §4 · P5 — as duas portas do desfazer (✅ VERIFICADO, os números batem)
+
+Base: **572 testes, 39 arquivos, todos verdes.** Apaguei cada linha e rodei a
+suíte INTEIRA:
+
+```
+mutante 1 — apaga `if (!linha || linha.patient_id !== patient.id) …`  (me.ts:607)
+  → 2 falhas: "recibo que não existe responde 404"
+              "recibo de OUTRO paciente não se desfaz nem quando fui eu quem removeu"
+mutante 2 — apaga `if (linha.actor_user_id !== patient.user_id) …`    (me.ts:608)
+  → 1 falha: "recibo MEU removido por OUTRA pessoa não se desfaz pela minha mão"
+```
+
+**2 e 1, exatamente como ele declarou.** Confirmei também a variante
+intermediária (tirar só a comparação de `patient_id`, mantendo `!linha`):
+1 falha. Cada uma das duas condições independentes está coberta por pelo menos
+um teste que morre sem ela. O P5 está **fechado**.
+
+---
+
+## §5 · O `/health` — ataquei os três estados e achei um quarto que falta (🟡)
+
+Rodado contra a API de verdade e contra bancos montados à mão.
+
+| estado | resposta | veredito |
+|---|---|---|
+| banco em dia (13/13) | `ok:true`, `database:"ok"`, `esquema{13,13,[]}` | ✅ |
+| banco atrás (10, código 13) | `ok:false`, `database:"esquema-desatualizado"`, `faltando:[11,12,13]`, aviso em português com `npm run migrate` | ✅ |
+| migrar com a API no ar | fica verde sozinho, sem reiniciar | ✅ |
+| **buraco no meio** (12 ausente, 13 presente) | `ok:false`, `aplicada:13`, `faltando:[12]` | ✅ usa pertinência, não `max` — robusto |
+| **banco À FRENTE** (99 aplicada, código exige 13) | `ok:true`, `database:"ok"`, `esquema{exigida:13, aplicada:99, faltando:[]}`, **sem aviso** | 🟡 **falta o quarto estado** |
+
+O `curl` real, agora:
+
+```
+{"ok":true,"env":"development","database":"ok",
+ "esquema":{"exigida":13,"aplicada":13,"faltando":[]},"esquemaAvisos":[], …}
+```
+
+**Sobre o caso de agora (código velho × banco 13):** o bundle que está no ar
+não tem `conferirEsquema` — o `/health` dele devolve o formato antigo, sem a
+chave `esquema`. Então, hoje, **a ausência do campo `esquema` na resposta é a
+prova de que a API nova não subiu**, e é assim que dá para conferir sem
+adivinhar. Acerta por omissão, não por desenho.
+
+O que falta: `aplicada > exigida` é relatado como verde e sem aviso. É o
+estado de um **rollback** da API (voltar o bundle com o banco adiantado), que é
+justamente a manobra de emergência em que o `/health` precisaria falar. Os
+números aparecem (dá para ver 99 > 13 a olho), então é diagnosticável — mas não
+é gritado. Dono: engenheiro. P3.
+
+Dois detalhes menores: (a) `conferirEsquema` engole qualquer erro do `SELECT`
+e devolve "falta tudo", então uma queda transitória do banco nessa consulta
+vira "esquema-desatualizado" em vez de `database:"erro"` — erra para o lado
+seguro, mas mente sobre a causa; (b) o `/health` passou a custar uma consulta
+a mais por chamada.
+
+---
+
+## §6 · P6 — o expurgo de carona: o desenho está certo e a conta de latência
+## está errada (🟡 P2)
+
+O que eu confirmo: `tomarOServico` é um `UPDATE` condicionado sem `SELECT`
+antes, e as três condições se sustentam — processo que morre no meio não é
+retomado antes dos 15 min (`started_at` recente e `finished_at` anterior a ele
+reprovam as duas tentativas), e dois processos simultâneos resolvem-se pelo
+bloqueio de linha do Postgres. A fila de fotos tem a ordem certa (apaga no
+balde → só então sai da fila) e **não sofre bloqueio de cabeça de fila**:
+`ORDER BY attempts ASC, queued_at ASC` manda a foto problemática para o fim.
+O balde que recusa para sempre insiste em vez de desistir, com o motivo
+guardado e **sem o nome do arquivo no log** (§4/A2 respeitado). Ele tem razão
+em dizer que não precisa de `pg_cron` nem de nada no painel.
+
+**O que eu ataquei e quebrou:** o gancho é `await`ado dentro do `onRequest`.
+Medido, com um balde que leva 300 ms por arquivo e 20 fotos na fila
+(`MANUTENCAO_MAX_FOTOS=20`, o padrão), apagando em série:
+
+```
+GET /health  →  200, mas a requisição levou 6.085 ms
+```
+
+Uma requisição por hora e por processo **paga a manutenção inteira**. Com um
+balde a 500 ms por arquivo são 10 s, que é o teto de função de borda em várias
+hospedagens: aí não é "manutenção que falha não derruba ninguém" — é a
+requisição de uma pessoa estourando. E a vítima mais provável é o próprio
+`/health`, que é o que um monitor de disponibilidade bate: **o monitor pode
+acusar a API de fora do ar por causa da manutenção que ele mesmo disparou.**
+Conserto: não esperar pelo gancho (disparar e `.catch`), ou cercá-lo com um
+`Promise.race` de timeout, ou baixar `maxFotos` para 3. Dono: engenheiro. P2.
+
+**O risco do consultório parado: real e não mitigado.** O desenho depende de
+tráfego existir. O próprio módulo manda o leitor para
+`docs/OPERACAO.md` — **esse arquivo não existe** (`find . -name 'OPERACAO*'`
+não devolve nada, e `PUBLICAR.md` não fala em `pg_cron` nem em ping externo).
+A mitigação documentada é vapor. Na prática, um consultório sem nenhuma
+requisição por semanas guarda dado que a titular mandou apagar — que é
+exatamente a promessa da LGPD que esta rodada existe para cumprir. Para o
+risco acabar basta uma linha no `PUBLICAR.md`: um `cron-job.org` batendo
+`/health` de hora em hora. Dono: engenheiro. P2.
+
+Detalhe: `idx_fotos_a_apagar` indexa só `queued_at`, mas a consulta ordena por
+`attempts, queued_at`. Irrelevante nesta escala.
+
+---
+
+## §7 · P7 e P8 — exercitados por `curl` na API de verdade (✅)
+
+**P7, a frase de hoje** (`POST /me/analyze-text`, base TACO com 597
+alimentos):
+
+```
+"pão, manteiga, café e leite"
+  ITEM 'pão'      -> 'Pão, trigo, francês'  100g  escore=1     incerto=false
+  ITEM 'manteiga' -> 'Manteiga, com sal'     10g  escore=1     incerto=false
+  ITEM 'café'     -> 'Café, infusão 10%'    200g  escore=1     incerto=false
+  ITEM 'leite'    -> 'Chocolate, ao leite'   30g  escore=0,78  incerto=TRUE
+      "O nome casou por pouco com Chocolate, ao leite. Confira se é isso."
+```
+
+Os quatro voltam, e o erro que era o meu achado — "leite" virando chocolate
+**calado** — agora vem marcado, com a frase pronta e `confidence` baixo.
+**Tentei de novo fazê-lo errar calado e não consegui.** 25 frases: nenhum
+pedaço do texto sumiu sem aparecer como item ou como `naoReconhecido`; todo
+casamento duvidoso veio marcado (`doce`→Batata doce, `sal`→Manteiga com sal,
+`queijo`→Omelete de queijo, `salada`→Alface, `água`→Coco água de, `massa`→
+Pastel massa, `carne`, `mel`, `chá`, `biscoito`, `verde`, `molho` — todos
+`incerto=true`); os casamentos com escore 1 que passam sem marca são
+defensáveis (`óleo`→Óleo de soja, `açúcar`→Açúcar cristal, `refrigerante`→
+Refrigerante tipo cola, `suco de laranja`→Laranja baía suco, `2 ovos`,
+`uma banana`). O que não existe na base sai como não reconhecido e fora de
+conta nenhuma (`granola`, `pizza de calabresa`, `macarrão à bolonhesa`,
+`bolo de chocolate`, `um copo de leite`). **P7 fechado.**
+
+Ressalva de cadeia, não da rota: o `incerto` é uma marca que **alguma tela tem
+de respeitar**, e o servidor não impede que `POST /me/meals/from-analysis`
+grave um item marcado. Hoje é teórico, porque não há tela (§8).
+
+**P8, os tetos** — todos medidos no limite e um passo além:
+
+| teto | no limite | um passo além |
+|---|---|---|
+| chave do item | 80 → **200** | 81 → **400** |
+| semana para trás | −26 → **200** | −27 → **400** "fora do período" |
+| semana para frente | +8 → **200** | +9 → **400** "fora do período" |
+| marcações na semana | 199 → 200 | a 200ª → **400** "é o limite" |
+
+E a porta de saída funciona: **no teto, desmarcar ainda responde 200**, e
+depois de desmarcar dá para marcar outro. Exatamente como descrito.
+
+Um detalhe para a tela: a chave de 81 caracteres responde em **inglês cru do
+Zod** — `"Too big: expected string to have <=80 characters"` —, ao contrário
+de todo o resto da API. Vale ver se o tratador de erro vaza isso em qualquer
+validação com campo. Dono: engenheiro. P3.
+
+---
+
+## §8 · O que eu achei sem ninguém pedir: a API desta rodada não tem
+## consumidor (❌ — o achado principal)
+
+As cinco rotas novas de paciente, cruzadas contra `app/src` e `app/app`:
+
+```
+GET  /me/removals             → 0 chamadas no app
+POST /me/removals/:id/undo    → 0 chamadas no app
+POST /me/analyze-text         → 0 chamadas no app
+GET  /me/shopping-list        → 0 chamadas no app
+POST /me/shopping-list/check  → 0 chamadas no app
+```
+
+Zero. `grep` por `removals`, `shopping-list`, `analyze-text`, `incerto`,
+`motivoDaIncerteza`, `naoReconhecidos` em todo o app: **nenhuma ocorrência**.
+Não há tela de registro por texto (`registrar.tsx` é busca na base, à mão),
+não há tela de lista de compras, não há "desfazer" em lugar nenhum. O desfazer
+com recibo (o assunto do P5), a lista de compras (o P8) e o texto livre (o P7)
+existem só no servidor.
+
+Isso muda duas coisas. (a) **O portão não deve ser lido como "a rodada está
+pronta":** o paciente não ganha nada de novo ao subir isto. (b) Paradoxalmente,
+**reduz o risco de publicar a API a quase zero** — ver §9.
+
+A única mudança de comportamento que o app **no ar** vai sentir é
+`DELETE /me/meals/:id`, que deixa de apagar na hora e passa a ser remoção
+lógica com recibo de 72 h. Para o usuário, igual (some da tela); por baixo, a
+linha fica guardada 72 h e depois é expurgada — se houver tráfego (§6).
+
+Para a rodada seguinte, com dono: **a cadeia de entrega parou no servidor.**
+Ou entram as telas, ou as rotas ficam declaradas como "não publicadas" para
+ninguém contar com elas. Dono: orquestrador decide; designer + engenheiro
+executam. P2.
+
+---
+
+## §9 · A pergunta que decide a publicação
+
+> Posso subir o bundle novo com o banco já em 13?
+
+**Pode. Risco baixo, e é a opção melhor das duas.**
+
+As três migrações são **puramente aditivas** — li o DDL: duas colunas
+`timestamptz` **nulas** (`meal_logs.deleted_at`, `weight_logs.deleted_at`),
+quatro tabelas novas (`removal_receipts`, `shopping_checks`,
+`maintenance_jobs`, `photo_deletions`), índices e `ENABLE ROW LEVEL SECURITY`
+sem políticas (o padrão das outras 30 tabelas). Nenhum `DROP`, nenhum
+`RENAME`, nenhum `NOT NULL` em tabela existente.
+
+**Se você SUBIR:** `/health` fica `{"ok":true,"database":"ok","esquema":
+{"exigida":13,"aplicada":13,"faltando":[]}}` — foi o que eu vi no `curl`. O
+app no ar não chama nenhuma rota nova (§8), então não há superfície nova
+exposta a ele. Muda: remoção de refeição vira lógica com recibo, e a
+manutenção começa a rodar de carona — com o custo de latência do §6, que é a
+razão de eu pedir P2 e não P3 nele. Conferir depois de subir, nesta ordem:
+`esquema.faltando` vazio; uma requisição qualquer e, no log, nenhum
+`manutenção periódica falhou`; o tempo de resposta do `/health` na primeira
+chamada depois de uma hora parada.
+
+**Se você NÃO subir:** nada quebra. O código velho não conhece `deleted_at`,
+`DELETE` continua apagando de verdade, e as tabelas novas ficam vazias. Mas:
+a LGPD continua como estava (o expurgo não existe no bundle no ar), o
+`/health` continua mentindo "tudo bem" se um dia o banco ficar atrás, e você
+fica com banco e código divergindo — que é o estado em que eu encontrei isto e
+é o estado que custa caro na próxima emergência. **Não subir é o risco maior,
+e ele é cumulativo.**
+
+Recomendação: **suba**, com `MANUTENCAO_MAX_FOTOS=3` no painel até o P2 do §6
+ser consertado. É uma variável de ambiente, não é código.
+
+---
+
+## Lista de problemas desta rodada
+
+| # | o quê | onde | dono | prio |
+|---|---|---|---|---|
+| 1 | `fontScale` do aparelho não entra na `chaveDaMedicao`: a catraca continua possível pela chave do APARELHO | `app/src/ui/barra-de-abas.tsx:303-310`, `app/src/tema/medicao-do-rotulo.ts:70-93` | designer | **P1** |
+| 2 | 320 px + "Muito maior", papel do paciente: `Progresso` sai cortado. O piso resolve (56 → 60) | `app/src/tema/pilula.ts` (`PISO_DO_ROTULO`) | designer | P2 |
+| 3 | Manutenção `await`ada no `onRequest`: 6,085 s medidos numa requisição comum, balde a 300 ms × 20 fotos | `api/src/app.ts:118-134` | engenheiro | P2 |
+| 4 | `docs/OPERACAO.md` não existe, e é onde o módulo diz estar a mitigação do consultório sem tráfego | `api/src/automations/manutencao.ts:30` | engenheiro | P2 |
+| 5 | As 5 rotas novas não têm consumidor no app | §8 | orquestrador | P2 |
+| 6 | Medição guardada encolhe com o texto já cortado e não volta: 77 px ao vivo × 73 px recarregado, mesmo mundo | `app/src/tema/medicao-do-rotulo.ts` (`aplicarMedicao`/`tetoDoRotulo`) | designer | P3 |
+| 7 | Campo **opcional** novo em `InsumosDaMedicao` passa calado pelos 17 testes e pelo `tsc` | `app/src/tema/medicao-do-rotulo.test.ts:51` | designer | P3 |
+| 8 | `/health` não tem estado para "banco à frente do código" (cenário de rollback) | `api/src/db/index.ts` (`conferirEsquema`) | engenheiro | P3 |
+| 9 | Erro de validação com campo vaza mensagem do Zod em inglês | `api/src/app.ts` (tratador) + `/me/shopping-list/check` | engenheiro | P3 |
+| 10 | Comentário "O esquema conferido na SUBIDA" ficou 50 linhas longe do código que documenta, com o bloco da manutenção inserido no meio | `api/src/app.ts:88-94` | engenheiro | P3 |
+
+## O que eu NÃO verifiquei (e não vou chamar de ok)
+
+- **iOS / Dynamic Type ao vivo.** É onde o P1 do §1 morde. Sem aparelho.
+- **Android de verdade**: se a Activity é recriada em mudança de `fontScale`
+  (o que mascararia o P1). Não há `app/android/` para eu ler o manifesto.
+- **`app/+not-found.tsx`**: na web, rota desconhecida cai na tela inicial — a
+  tela não chega a aparecer. No nativo, **não verificado**.
+- **Balde do Supabase de verdade** (usei disco e memória), push, câmera.
+- **Concorrência real de duas réplicas** do servidor: provei o `UPDATE`
+  condicionado por leitura do SQL e pelos testes, não com dois processos
+  disputando um Postgres de produção.
+
+
 # PORTÃO 8 — Rodadas 12 e 13 (30/12/2026) · portão de publicação
 
 Commits auditados: **`625d882..b16d122`** (9 commits, 55 arquivos, +4.260/−513).
