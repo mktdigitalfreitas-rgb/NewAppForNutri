@@ -41,6 +41,22 @@ export const TEXTOS = {
     'Obrigado por continuar por aqui — cada registro ajuda sua nutricionista a ' +
     'ajustar o plano ao seu dia real.',
 
+  /**
+   * Aniversário.
+   *
+   * Três coisas que o texto NÃO faz, e que não são escrúpulo de redator:
+   *
+   *  - não fala de peso, de meta nem de dieta. É o aniversário da pessoa,
+   *    não uma oportunidade de cobrar adesão;
+   *  - não libera nada ("hoje pode!"), porque quem decide o que a pessoa
+   *    come é ela e a nutricionista dela, não um texto automático;
+   *  - não cita o nome na notificação (ver `src/automations/index.ts`): a
+   *    tela de bloqueio é lida por quem passa perto do celular.
+   */
+  feliz_aniversario: (primeiroNome: string | null) =>
+    `${primeiroNome ? `Feliz aniversário, ${primeiroNome}!` : 'Feliz aniversário!'} ` +
+    'Que o seu dia seja do jeito que você gosta. Estamos por aqui quando precisar.',
+
   /** Sumiu há dias. Porta aberta, nunca cobrança. */
   voltandoAoApp: () =>
     'Que bom te ver por aqui de novo quando você puder. ' +

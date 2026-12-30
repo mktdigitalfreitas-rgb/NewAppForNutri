@@ -1,0 +1,642 @@
+/**
+ * Importar o plano alimentar de um PDF.
+ *
+ * ===========================================================================
+ * O que estes testes seguram, em ordem de gravidade
+ * ===========================================================================
+ *
+ *  1. **O rascunho nunca entra em vigor sozinho.** Enviar o PDF não muda o
+ *     plano de ninguém. Só a aprovação muda, e ela é um segundo pedido,
+ *     depois de alguém olhar. Este formato é de um consultório; o próximo
+ *     será diferente, e errar calado aqui é errar na comida de um paciente.
+ *  2. **O PDF de OUTRA PESSOA não contamina o cadastro.** O arquivo traz
+ *     nome e idade de quem o plano era, e os arquivos se chamam todos
+ *     "plano.pdf". Nada do cabeçalho pode escrever na ficha, e quando o nome
+ *     não bate a resposta avisa.
+ *  3. **As duas colunas não se misturam.** Ler na ordem do arquivo entrega o
+ *     café da manhã de uma variante com o almoço de outra — duas dietas
+ *     diferentes no mesmo prato.
+ *  4. **O conjunto de equivalentes sobrevive.** "arroz (170 g) ou batata
+ *     (240 g) ou macarrão (110 g)" é UM item com três opções. Perder isso é
+ *     perder o plano.
+ *  5. **PDF de imagem é recusado com uma frase honesta**, nunca transcrito
+ *     como plano vazio.
+ *  6. **O formato não é decorado.** Tudo acima vale para dois consultórios
+ *     diferentes — marcas, horários, recuos e número de variantes
+ *     distintos. Um exemplo só provaria que eu decorei o exemplo.
+ *
+ * Os PDFs são gerados por `scripts/gerar-pdfs-de-exemplo.mjs` e são todos
+ * INVENTADOS. Os dois arquivos reais que motivaram esta função trazem nome,
+ * foto e idade de um paciente real, mais o contato do nutricionista, e este
+ * repositório é público.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  chamar,
+  criarApp,
+  criarNutricionista,
+  criarPaciente,
+  type Harness,
+  type Nutricionista,
+  type Paciente,
+} from './apoio.js';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PDFS = path.join(RAIZ, 'test', 'pdfs');
+
+beforeAll(() => {
+  if (existsSync(path.join(PDFS, 'plano-consultorio-a.pdf'))) return;
+  execFileSync('node', [path.join(RAIZ, 'scripts', 'gerar-pdfs-de-exemplo.mjs')], {
+    cwd: RAIZ,
+    stdio: 'pipe',
+  });
+});
+
+const base64 = (nome: string): string => readFileSync(path.join(PDFS, nome)).toString('base64');
+
+interface Cenario {
+  h: Harness;
+  nutri: Nutricionista;
+  paciente: Paciente;
+}
+
+async function cenario(opcoes: { nome?: string; nascimento?: string } = {}): Promise<Cenario> {
+  const h = await criarApp();
+  const nutri = await criarNutricionista(h.app, `ana.import.${Math.random()}@exemplo.com`);
+  const paciente = await criarPaciente(h.app, nutri, {
+    email: `p.import.${Math.random()}@exemplo.com`,
+    name: opcoes.nome ?? 'Joana Ribeiro da Silva',
+    birthDate: opcoes.nascimento,
+  });
+  return { h, nutri, paciente };
+}
+
+async function enviar(
+  c: Cenario,
+  arquivo: string,
+  kind: 'plano' | 'explicacao' = 'plano',
+): Promise<{ status: number; body: any }> {
+  return chamar(c.h.app, 'POST', `/patients/${c.paciente.id}/plan-imports`, {
+    token: c.nutri.token,
+    body: { fileName: arquivo, fileBase64: base64(arquivo), kind },
+  });
+}
+
+// ---------------------------------------------------------------------------
+
+describe('o PDF vira RASCUNHO, e rascunho não alimenta ninguém', () => {
+  it('enviar o plano não muda o plano do paciente', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      expect(enviado.status).toBe(201);
+      expect(enviado.body.importacao.status).toBe('rascunho');
+      expect(enviado.body.importacao.rascunho.variantes.length).toBeGreaterThan(0);
+
+      // O plano do paciente continua exatamente como estava: vazio.
+      const plano = await chamar(c.h.app, 'GET', '/me/plan', { token: c.paciente.token });
+      expect(plano.body.variantes).toEqual([]);
+      expect(plano.body.meals).toEqual([]);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('só a aprovação põe o plano em vigor', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      const id = enviado.body.importacao.id;
+
+      const aprovado = await chamar(
+        c.h.app,
+        'POST',
+        `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`,
+        { token: c.nutri.token, body: {} },
+      );
+      expect(aprovado.status).toBe(200);
+      expect(aprovado.body.variantes).toHaveLength(4);
+
+      const plano = await chamar(c.h.app, 'GET', '/me/plan', { token: c.paciente.token });
+      expect(plano.body.variantes.map((v: any) => v.nome)).toEqual([
+        'DIA A DIA OPÇÃO 1',
+        'DIA A DIA OPÇÃO 2',
+        '2 REFS (JEJUM)',
+        'DIA DE REF LIVRE',
+      ]);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('aprovar duas vezes a mesma importação não passa', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      const rota = `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`;
+      expect((await chamar(c.h.app, 'POST', rota, { token: c.nutri.token, body: {} })).status).toBe(
+        200,
+      );
+      const segunda = await chamar(c.h.app, 'POST', rota, { token: c.nutri.token, body: {} });
+      expect(segunda.status).toBe(400);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('descartado não vira plano', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      const fora = await chamar(
+        c.h.app,
+        'DELETE',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token },
+      );
+      expect(fora.status).toBe(200);
+      const aprovar = await chamar(
+        c.h.app,
+        'POST',
+        `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`,
+        { token: c.nutri.token, body: {} },
+      );
+      expect(aprovar.status).toBe(400);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('o PDF é de outra pessoa: avisa, e NÃO escreve no cadastro', () => {
+  it('avisa quando o nome do PDF não parece o do paciente', async () => {
+    const c = await cenario({ nome: 'Helena Martins Duarte' });
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      const avisos = enviado.body.importacao.avisos;
+      expect(avisos.some((a: any) => a.codigo === 'nome-diferente')).toBe(true);
+      expect(avisos[0].mensagem).toContain('Joana Ribeiro da Silva');
+      expect(avisos[0].mensagem).toContain('Helena Martins Duarte');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('não avisa quando bate (um prenome e um sobrenome bastam)', async () => {
+    const c = await cenario({ nome: 'Joana R. da Silva' });
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      const avisos = enviado.body.importacao.avisos;
+      expect(avisos.filter((a: any) => a.codigo === 'nome-diferente')).toHaveLength(0);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  /**
+   * O ponto mais grave do arquivo inteiro: o PDF diz "Joana Ribeiro da
+   * Silva, 34 anos" e a ficha é da Helena, de outra idade. Depois de
+   * importar E APROVAR, a ficha da Helena tem de estar intacta.
+   */
+  it('nem o nome nem a data de nascimento do cadastro são tocados', async () => {
+    const c = await cenario({ nome: 'Helena Martins Duarte', nascimento: '1990-05-09' });
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      await chamar(c.h.app, 'POST', `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`, {
+        token: c.nutri.token,
+        body: {},
+      });
+
+      const ficha = await chamar(c.h.app, 'GET', `/patients/${c.paciente.id}`, {
+        token: c.nutri.token,
+      });
+      expect(ficha.body.patient.name).toBe('Helena Martins Duarte');
+      expect(ficha.body.patient.birthDate).toBe('1990-05-09');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  /**
+   * O profissional que assina o PDF não é o do app. O campo do perfil é
+   * quem CADASTROU; a autoria do documento fica na importação, com outro
+   * nome e sem se misturar.
+   */
+  it('o nutricionista do PDF não vira o responsável pelo cadastro', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      expect(enviado.body.importacao.documento.profissionalQueAssina).toContain('Helena Prado');
+
+      const ficha = await chamar(c.h.app, 'GET', `/patients/${c.paciente.id}`, {
+        token: c.nutri.token,
+      });
+      expect(ficha.body.patient.registeredBy.name).toBe('Dra. Ana Souza');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('o documento é devolvido para conferência, com nome e idade', async () => {
+    const c = await cenario();
+    try {
+      const documento = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.documento;
+      expect(documento.pacienteNoDocumento).toBe('Joana Ribeiro da Silva');
+      expect(documento.idadeNoDocumento).toBe(34);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('as duas colunas não se misturam', () => {
+  /**
+   * Na ordem do arquivo, a primeira página entrega
+   * "DIA A DIA OPÇÃO 1 DIA A DIA OPÇÃO 2" numa linha só, e os itens das duas
+   * dietas intercalados. É o primeiro lugar onde a importação quebra.
+   */
+  it('cada variante fica com o seu próprio café da manhã', async () => {
+    const c = await cenario();
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.rascunho;
+      const um = rascunho.variantes.find((v: any) => v.nome === 'DIA A DIA OPÇÃO 1');
+      const dois = rascunho.variantes.find((v: any) => v.nome === 'DIA A DIA OPÇÃO 2');
+
+      expect(um.refeicoes[0].horario).toBe('07:30');
+      expect(dois.refeicoes[0].horario).toBe('07:00');
+
+      const textoDoUm = JSON.stringify(um.refeicoes[0]);
+      const textoDoDois = JSON.stringify(dois.refeicoes[0]);
+      // A aveia é só da opção 2; o pão francês é só da opção 1.
+      expect(textoDoUm).toContain('pao frances');
+      expect(textoDoUm).not.toContain('aveia em flocos');
+      expect(textoDoDois).toContain('aveia em flocos');
+      expect(textoDoDois).not.toContain('pao frances');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('nenhum título de variante sai grudado no da coluna ao lado', async () => {
+    const c = await cenario();
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.rascunho;
+      for (const variante of rascunho.variantes) {
+        expect(variante.nome).not.toMatch(/OPÇÃO 1.*OPÇÃO 2/);
+      }
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('o conjunto de equivalentes, que é o coração do plano', () => {
+  it('um item com três "ou" vira um item com quatro opções, com as gramas', async () => {
+    const c = await cenario();
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.rascunho;
+      const almoco = rascunho.variantes[0].refeicoes.find((r: any) => r.nome === 'ALMOÇO');
+      const entrada = almoco.secoes.find((s: any) => s.nome === 'ENTRADA');
+      const arroz = entrada.itens[0];
+
+      expect(arroz.opcoes).toHaveLength(4);
+      expect(arroz.opcoes.map((o: any) => o.gramas)).toEqual([170, 240, 280, 110]);
+      expect(arroz.opcoes[0].medida).toBe('2 escumadeiras médias cheias');
+      expect(arroz.opcoes[3].descricao).toContain('macarrão');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  /**
+   * "(acém OU musculo OU file mignon OU patinho)" é o MESMO equivalente
+   * dito de outro jeito, não quatro escolhas a mais. Tratá-lo como
+   * equivalente inventaria comida que o plano não deu.
+   */
+  it('o "OU" de dentro dos parênteses é variação, não equivalente novo', async () => {
+    const c = await cenario();
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.rascunho;
+      const almoco = rascunho.variantes[0].refeicoes.find((r: any) => r.nome === 'ALMOÇO');
+      const entrada = almoco.secoes.find((s: any) => s.nome === 'ENTRADA');
+      const carne = entrada.itens.find((i: any) => i.original.includes('peito de frango'));
+
+      expect(carne.opcoes).toHaveLength(2);
+      expect(carne.opcoes[1].variacoes).toEqual(['acém', 'musculo', 'file mignon', 'patinho']);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('item sem quantidade é marcado, e não vira "não entendi"', async () => {
+    const c = await cenario();
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.rascunho;
+      const texto = JSON.stringify(rascunho);
+      expect(texto).toContain('SALADA A VONTADE');
+      const salada = rascunho.variantes[0].refeicoes
+        .flatMap((r: any) => r.secoes.flatMap((s: any) => s.itens))
+        .find((i: any) => i.original === 'SALADA A VONTADE');
+      expect(salada.semQuantidade).toBe(true);
+      expect(salada.entendido).toBe(true);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('as seções e o bloco de notas chegam inteiros', async () => {
+    const c = await cenario();
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.rascunho;
+      const jejum = rascunho.variantes.find((v: any) => v.nome === '2 REFS (JEJUM)');
+      const lanche = jejum.refeicoes.find((r: any) => r.nome === 'LANCHE DA TARDE');
+      expect(lanche.notas.join(' ')).toContain('Pode comer 3 pães com ovo');
+
+      const almoco = jejum.refeicoes.find((r: any) => r.nome === 'ALMOÇO');
+      expect(almoco.secoes.map((s: any) => s.nome)).toContain('ENTRADA');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('depois de aprovado, o paciente recebe as opções como estrutura', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      await chamar(c.h.app, 'POST', `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`, {
+        token: c.nutri.token,
+        body: {},
+      });
+
+      const plano = await chamar(c.h.app, 'GET', '/me/plan', { token: c.paciente.token });
+      const variante = plano.body.variantes[0];
+      const almoco = variante.refeicoes.find((r: any) => r.nome === 'ALMOÇO');
+      const arroz = almoco.itens.find((i: any) => i.secao === 'ENTRADA');
+      expect(arroz.opcoes).toHaveLength(4);
+      expect(arroz.opcoes[0].gramas).toBe(170);
+      expect(arroz.opcoes[0].medida).toBe('2 escumadeiras médias cheias');
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('não decorei o exemplo: outro consultório', () => {
+  /**
+   * Marca, profissional, paciente, horários, recuos e número de variantes
+   * diferentes — e nenhuma palavra do primeiro arquivo serve de âncora.
+   */
+  it('lê um plano de outra clínica, com duas variantes em vez de quatro', async () => {
+    const c = await cenario({ nome: 'Marcos Antunes de Lima' });
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-b.pdf');
+      expect(enviado.status).toBe(201);
+      const rascunho = enviado.body.importacao.rascunho;
+      expect(rascunho.variantes.map((v: any) => v.nome)).toEqual([
+        'PLANO DIA COMUM',
+        'PLANO DIA DE TREINO',
+      ]);
+
+      const comum = rascunho.variantes[0];
+      expect(comum.refeicoes.map((r: any) => r.horario)).toEqual(['06:45', '11:30', '19:40']);
+      expect(comum.refeicoes[1].secoes[0].nome).toBe('PRATO PRINCIPAL');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('e o cabeçalho da outra clínica também é lido, sem nenhuma marca no código', async () => {
+    const c = await cenario({ nome: 'Marcos Antunes de Lima' });
+    try {
+      const documento = (await enviar(c, 'plano-consultorio-b.pdf')).body.importacao.documento;
+      expect(documento.pacienteNoDocumento).toBe('Marcos Antunes de Lima');
+      expect(documento.idadeNoDocumento).toBe(41);
+      expect(documento.profissionalQueAssina).toContain('Caio Nogueira');
+      expect(documento.contatos.join(' ')).toContain('caio@nutrivida.exemplo');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('os equivalentes também funcionam lá', async () => {
+    const c = await cenario({ nome: 'Marcos Antunes de Lima' });
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-b.pdf')).body.importacao.rascunho;
+      const almoco = rascunho.variantes[0].refeicoes.find((r: any) => r.nome === 'ALMOÇO');
+      const arroz = almoco.secoes[0].itens[0];
+      expect(arroz.opcoes).toHaveLength(2);
+      expect(arroz.opcoes.map((o: any) => o.gramas)).toEqual([150, 210]);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('o que não foi entendido APARECE', () => {
+  it('a linha que não virou item vai para a revisão com o trecho original', async () => {
+    const c = await cenario({ nome: 'Marcos Antunes de Lima' });
+    try {
+      const importacao = (await enviar(c, 'plano-consultorio-b.pdf')).body.importacao;
+      const naoEntendido = importacao.naoEntendido;
+      expect(naoEntendido.length).toBeGreaterThan(0);
+      const instrucao = naoEntendido.find((n: any) => n.trecho.includes('bater tudo com gelo'));
+      expect(instrucao).toBeTruthy();
+      expect(instrucao.motivo).toContain('quantidade');
+      expect(instrucao.pagina).toBe(1);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('PDF que não dá para ler: recusa honesta, nunca plano vazio', () => {
+  /**
+   * É o estado dos DOIS exemplos reais que motivaram esta função: feitos em
+   * programa de desenho e exportados com o miolo rasterizado. Devolver um
+   * rascunho com as duas palavras do título e chamar de plano seria o pior
+   * resultado possível — alguém aprovaria num dia corrido.
+   */
+  it('miolo em imagem: 422, com o motivo e o que fazer', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await enviar(c, 'plano-em-imagem.pdf');
+      expect(enviado.status).toBe(422);
+      expect(enviado.body.error).toBe('pdf_sem_texto');
+      expect(enviado.body.message).toContain('imagens');
+      expect(enviado.body.message).toContain('selecionável');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('e não deixa importação nenhuma para trás', async () => {
+    const c = await cenario();
+    try {
+      await enviar(c, 'plano-em-imagem.pdf');
+      const lista = await chamar(c.h.app, 'GET', `/patients/${c.paciente.id}/plan-imports`, {
+        token: c.nutri.token,
+      });
+      expect(lista.body.importacoes).toEqual([]);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('arquivo que não é PDF: 422, sem pilha de erro na cara de ninguém', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await chamar(
+        c.h.app,
+        'POST',
+        `/patients/${c.paciente.id}/plan-imports`,
+        {
+          token: c.nutri.token,
+          body: {
+            fileName: 'foto.jpg',
+            fileBase64: Buffer.from('isto não é um pdf, é um texto').toString('base64'),
+          },
+        },
+      );
+      expect(enviado.status).toBe(422);
+      expect(enviado.body.message).toContain('não é um PDF');
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('o PDF original fica guardado', () => {
+  it('dá para baixar o arquivo exatamente como veio', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      const resposta = await c.h.app.inject({
+        method: 'GET',
+        url: `/patients/${c.paciente.id}/plan-imports/${id}/arquivo`,
+        headers: { authorization: `Bearer ${c.nutri.token}` },
+      });
+      expect(resposta.statusCode).toBe(200);
+      expect(resposta.headers['content-type']).toContain('application/pdf');
+      const original = readFileSync(path.join(PDFS, 'plano-consultorio-a.pdf'));
+      expect(Buffer.from(resposta.rawPayload).equals(original)).toBe(true);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  /**
+   * O arquivo veio de outro consultório, por um caminho que ninguém
+   * controla, e PDF é formato que executa JavaScript. É o único lugar da
+   * API que devolve documento de terceiro para um visualizador abrir.
+   */
+  it('e vem com a política mais fechada que existe', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      const resposta = await c.h.app.inject({
+        method: 'GET',
+        url: `/patients/${c.paciente.id}/plan-imports/${id}/arquivo`,
+        headers: { authorization: `Bearer ${c.nutri.token}` },
+      });
+      expect(resposta.headers['content-security-policy']).toContain('sandbox');
+      expect(resposta.headers['x-content-type-options']).toBe('nosniff');
+      expect(resposta.headers['cache-control']).toContain('no-store');
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('a revisão da nutricionista ganha da transcrição', () => {
+  it('corrigir o rascunho e aprovar grava o CORRIGIDO', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      const id = enviado.body.importacao.id;
+      const rascunho = enviado.body.importacao.rascunho;
+      rascunho.variantes[0].nome = 'Dia comum (revisado)';
+      rascunho.variantes[0].refeicoes[0].secoes[0].itens[0].opcoes[0].gramas = 55;
+
+      const salvo = await chamar(
+        c.h.app,
+        'PATCH',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token, body: { rascunho } },
+      );
+      expect(salvo.status).toBe(200);
+      expect(salvo.body.importacao.rascunho.variantes[0].nome).toBe('Dia comum (revisado)');
+
+      await chamar(c.h.app, 'POST', `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`, {
+        token: c.nutri.token,
+        body: {},
+      });
+      const plano = await chamar(c.h.app, 'GET', '/me/plan', { token: c.paciente.token });
+      expect(plano.body.variantes[0].nome).toBe('Dia comum (revisado)');
+      expect(plano.body.variantes[0].refeicoes[0].itens[0].opcoes[0].gramas).toBe(55);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('importação já aprovada não aceita mais edição', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      const id = enviado.body.importacao.id;
+      await chamar(c.h.app, 'POST', `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`, {
+        token: c.nutri.token,
+        body: {},
+      });
+      const tarde = await chamar(
+        c.h.app,
+        'PATCH',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token, body: { rascunho: enviado.body.importacao.rascunho } },
+      );
+      expect(tarde.status).toBe(404);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('quem pode importar', () => {
+  it('o paciente não importa plano para si mesmo', async () => {
+    const c = await cenario();
+    try {
+      const tentativa = await chamar(
+        c.h.app,
+        'POST',
+        `/patients/${c.paciente.id}/plan-imports`,
+        {
+          token: c.paciente.token,
+          body: { fileName: 'x.pdf', fileBase64: base64('plano-consultorio-a.pdf') },
+        },
+      );
+      expect(tentativa.status).toBe(403);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('nutricionista de outro consultório não enxerga a importação', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      const outra = await criarNutricionista(c.h.app, 'intrusa.import@exemplo.com');
+      const tentativa = await chamar(
+        c.h.app,
+        'GET',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: outra.token },
+      );
+      expect(tentativa.status).toBe(404);
+    } finally {
+      await c.h.close();
+    }
+  });
+});

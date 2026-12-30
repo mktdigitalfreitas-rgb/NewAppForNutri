@@ -25,6 +25,8 @@ export interface NewPatient {
   sex?: Sex | null;
   activityLevel?: ActivityLevel | null;
   energyFormula?: string | null;
+  /** Quem abriu a ficha. Omitido, é o próprio nutricionista. */
+  registeredByUserId?: number | null;
 }
 
 /** Colunas da ficha que o nutricionista pode alterar, e seus nomes no banco. */
@@ -50,11 +52,11 @@ export async function createPatient(db: Db, input: NewPatient): Promise<PatientR
     `INSERT INTO patients (
        user_id, nutritionist_id, status, birth_date, height_cm, start_weight_kg,
        target_weight_kg, goal, kcal_goal, protein_goal_g, carb_goal_g, fat_goal_g,
-       sex, activity_level, energy_formula
+       sex, activity_level, energy_formula, registered_by_user_id
      ) VALUES (
        @userId, @nutritionistId, @status, @birthDate, @heightCm, @startWeightKg,
        @targetWeightKg, @goal, @kcalGoal, @proteinGoalG, @carbGoalG, @fatGoalG,
-       @sex, @activityLevel, @energyFormula
+       @sex, @activityLevel, @energyFormula, @registeredBy
      ) RETURNING *`,
     {
       userId: input.userId,
@@ -72,6 +74,17 @@ export async function createPatient(db: Db, input: NewPatient): Promise<PatientR
       sex: input.sex ?? null,
       activityLevel: input.activityLevel ?? null,
       energyFormula: input.energyFormula ?? null,
+      /**
+       * Quem CADASTROU, que por padrão é o profissional que criou a ficha.
+       *
+       * Nunca vem de documento importado. O nutricionista que assina um PDF
+       * de plano é outra pessoa e outra coisa: ele fica em
+       * `plan_imports.header_json`, como autoria do documento, e não sobe
+       * para cá. Num consultório com mais de um profissional,
+       * `nutritionist_id` pode trocar de dono ao longo do acompanhamento;
+       * esta coluna guarda quem abriu a ficha.
+       */
+      registeredBy: input.registeredByUserId ?? input.nutritionistId,
     },
   );
   // Toda ficha nasce com as chaves no padrão, para nenhuma tela encontrar
@@ -84,8 +97,11 @@ export async function createPatient(db: Db, input: NewPatient): Promise<PatientR
 
 export async function findPatientById(db: Db, id: number): Promise<PatientWithUser | undefined> {
   return db.get<PatientWithUser>(
-    `SELECT p.*, u.name, u.email, u.must_change_password
-     FROM patients p JOIN users u ON u.id = p.user_id
+    `SELECT p.*, u.name, u.email, u.must_change_password,
+            cad.name AS registered_by_name
+     FROM patients p
+     JOIN users u ON u.id = p.user_id
+     LEFT JOIN users cad ON cad.id = p.registered_by_user_id
      WHERE p.id = @id`,
     { id },
   );

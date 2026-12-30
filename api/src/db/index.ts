@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { config } from '../config.js';
-import { MIGRATIONS, type Migration } from './migrations.js';
+import { MIGRATIONS, VERSOES_EXIGIDAS, type Migration } from './migrations.js';
 
 /**
  * Acesso ao PostgreSQL.
@@ -297,7 +297,7 @@ export async function openDatabase(connectionString?: string): Promise<Db> {
 // O esquema que o código EXIGE
 
 export interface EstadoDoEsquema {
-  /** Todas as migrações que o código traz estão registradas no banco. */
+  /** Todas as migrações que o código exige estão registradas no banco. */
   ok: boolean;
   /** A maior versão que este código exige. */
   exigida: number;
@@ -305,6 +305,18 @@ export interface EstadoDoEsquema {
   aplicada: number | null;
   /** As versões que faltam, em ordem. */
   faltando: number[];
+  /**
+   * As versões que o BANCO registra e este código não conhece.
+   *
+   * É o caso de VOLTAR ATRÁS: publica-se a versão nova, ela dá problema,
+   * reverte-se o código — e o banco fica à frente. As telas continuam
+   * funcionando (as migrações deste sistema só acrescentam), mas quem está
+   * depurando precisa saber que o banco não é o que este código escreveu, ou
+   * procura o defeito no lugar errado. Antes não havia como distinguir isso
+   * de "tudo em dia": `faltando` ficava vazio e o `/health` dizia verde,
+   * calado.
+   */
+  adiante: number[];
 }
 
 /**
@@ -324,7 +336,20 @@ export interface EstadoDoEsquema {
  * discordassem, a migração automática também estaria errada.
  */
 export async function conferirEsquema(db: Db): Promise<EstadoDoEsquema> {
-  const exigidas = loadMigrations().map((migration) => migration.version);
+  /**
+   * A lista vem de `VERSOES_EXIGIDAS`, e NÃO de `loadMigrations()`.
+   *
+   * No pacote publicado o SQL não viaja junto e `loadMigrations()` lança de
+   * propósito — era essa exceção que o `/health` vestia de "o banco não
+   * respondeu". Ver o comentário de `VERSOES_EXIGIDAS` em
+   * `src/db/migrations.ts`.
+   */
+  const exigidas = VERSOES_EXIGIDAS;
+  if (exigidas.length === 0) {
+    throw new Error(
+      'Este código não declara nenhuma versão de esquema — foi empacotado errado.',
+    );
+  }
   const exigida = Math.max(...exigidas);
 
   let aplicadas: Set<number>;
@@ -337,27 +362,47 @@ export async function conferirEsquema(db: Db): Promise<EstadoDoEsquema> {
   } catch {
     // Nem a tabela de controle existe: banco vazio, ou apontando para outro
     // esquema. Tudo falta.
-    return { ok: false, exigida, aplicada: null, faltando: [...exigidas].sort((a, b) => a - b) };
+    return {
+      ok: false,
+      exigida,
+      aplicada: null,
+      faltando: [...exigidas].sort((a, b) => a - b),
+      adiante: [],
+    };
   }
 
   const faltando = exigidas.filter((versao) => !aplicadas.has(versao)).sort((a, b) => a - b);
+  const adiante = [...aplicadas].filter((versao) => versao > exigida).sort((a, b) => a - b);
   const registradas = [...aplicadas];
   return {
     ok: faltando.length === 0,
     exigida,
     aplicada: registradas.length > 0 ? Math.max(...registradas) : null,
     faltando,
+    adiante,
   };
 }
 
 /** O aviso em português, para o log da subida e para o `/health`. */
 export function avisoDeEsquema(estado: EstadoDoEsquema): string | null {
-  if (estado.ok) return null;
-  const lista = estado.faltando.join(', ');
-  return (
-    `O banco está atrás do código: faltam as migrações ${lista} ` +
-    `(o código exige até a ${estado.exigida}; o banco registra ` +
-    `${estado.aplicada === null ? 'nenhuma' : `a ${estado.aplicada}`}). ` +
-    'As telas que dependem delas vão falhar. Aplique com `npm run migrate`.'
-  );
+  if (!estado.ok) {
+    const lista = estado.faltando.join(', ');
+    return (
+      `O banco está atrás do código: faltam as migrações ${lista} ` +
+      `(o código exige até a ${estado.exigida}; o banco registra ` +
+      `${estado.aplicada === null ? 'nenhuma' : `a ${estado.aplicada}`}). ` +
+      'As telas que dependem delas vão falhar. Aplique com `npm run migrate`.'
+    );
+  }
+  if (estado.adiante.length > 0) {
+    const lista = estado.adiante.join(', ');
+    return (
+      `O banco está À FRENTE do código: ele registra as migrações ${lista}, ` +
+      `que esta versão não conhece (ela exige até a ${estado.exigida}). ` +
+      'As telas funcionam — as migrações deste sistema só acrescentam —, mas ' +
+      'alguém voltou o código atrás sem voltar o banco. Confira se é isso ' +
+      'mesmo antes de procurar defeito em outro lugar.'
+    );
+  }
+  return null;
 }

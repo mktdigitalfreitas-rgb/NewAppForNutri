@@ -1,5 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { lerConclusaoDoPaciente } from '../data/plano-importado.js';
+import { textoSemNumeros } from '../plano-importado/conclusao.js';
+import { variantesParaOApp } from './presenters.js';
 import { analyzeMealPhoto } from '../analysis/index.js';
 import { analisarTexto } from '../analysis/texto.js';
 import { hasQuotaLeft, recordFeedback, registerAnalysis } from '../data/analysis.js';
@@ -336,6 +339,68 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         ...(settings.show_calories === 1 ? { kcal: meal.kcal } : {}),
       })),
       routine: tasks,
+      /**
+       * As VARIANTES do plano — os dias inteiros alternativos que vieram da
+       * importação ("DIA A DIA OPÇÃO 1", "2 REFS (JEJUM)"…).
+       *
+       * Lista vazia é o estado de quem tem plano montado à mão, que é todo
+       * paciente que já existia: para ele nada muda, e `meals` continua
+       * sendo o plano inteiro. Com variantes, `meals` traz as refeições sem
+       * variante (se houver) e cada variante traz as suas.
+       */
+      variantes: await variantesParaOApp(app.db, patient.id, settings.show_calories === 1),
+    };
+  });
+
+  /**
+   * A "Conclusão": a explicação do plano, SEPARADA das refeições.
+   *
+   * O dono pediu assim, e a razão se sustenta sozinha: o plano se consulta
+   * todo dia com fome e pressa; a explicação se lê uma vez e se relê quando
+   * bate a dúvida de por que a dieta é assim. Misturar as duas atrapalha as
+   * duas leituras. Na tela, fica atrás de um botão.
+   *
+   * `null` quando não há — e aí o botão não aparece, em vez de abrir vazio.
+   */
+  app.get('/me/plan/conclusao', { preHandler: requirePatient }, async (request) => {
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    const conclusao = await lerConclusaoDoPaciente(app.db, patient.id);
+    if (!conclusao) return { conclusao: null };
+    /**
+     * A chave `show_calories` vale aqui também. Com ela desligada, NENHUM
+     * valor de caloria ou macro sai desta API para aquele paciente — a
+     * conclusão importada não é uma porta dos fundos para o número que a
+     * nutricionista decidiu não mostrar.
+     */
+    const mostraNumeros = settings.show_calories === 1;
+    /**
+     * E o TEXTO também passa pelo filtro, não só os campos.
+     *
+     * Os macros estão escritos no corpo do documento ("Valor energético:
+     * 2450 kcal"). Esconder o campo e devolver o texto inteiro entregaria
+     * pela porta dos fundos o número que a nutricionista decidiu não
+     * mostrar — e essa decisão costuma ter nome clínico.
+     */
+    const corpo = mostraNumeros
+      ? { texto: conclusao.body, escondeuTrechos: false }
+      : textoSemNumeros(conclusao.body);
+    return {
+      conclusao: {
+        aguaMl: conclusao.water_ml,
+        texto: corpo.texto,
+        escondeuTrechos: corpo.escondeuTrechos,
+        atualizadaEm: conclusao.updated_at,
+        ...(mostraNumeros
+          ? {
+              kcal: conclusao.kcal,
+              proteinaG: conclusao.protein_g,
+              carboidratoG: conclusao.carb_g,
+              lipidioG: conclusao.fat_g,
+              fibraG: conclusao.fiber_g,
+            }
+          : {}),
+      },
     };
   });
 

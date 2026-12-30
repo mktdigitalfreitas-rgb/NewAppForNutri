@@ -23,6 +23,13 @@ declare module 'fastify' {
     photos: PhotoStorage;
     /** As perguntas do primeiro acesso em uso (vazio = função desligada). */
     triagem: ConjuntoDeTriagem;
+    /**
+     * A manutenção periódica que está em voo AGORA, para quem precisar
+     * esperá-la. Nenhuma requisição espera — é esse justamente o conserto do
+     * achado P2 (um `GET /health` de 6 s pagando o expurgo de outra pessoa).
+     * Só existe quando a manutenção automática está ligada.
+     */
+    manutencaoEmCurso?: () => Promise<void>;
   }
   interface FastifyRequest {
     /** Preenchido por `requireAuth`. */

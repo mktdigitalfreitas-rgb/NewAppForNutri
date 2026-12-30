@@ -28,8 +28,13 @@
  * Isso é suficiente porque o estado que o expurgo apaga só é alcançável por
  * uma API que está recebendo requisições. Uma API sem nenhum tráfego por
  * semanas é uma API que ninguém está usando; ainda assim, `docs/OPERACAO.md`
- * explica como pendurar um ping externo (ou o `pg_cron` do Supabase) para que
- * o relógio não dependa de ninguém abrir o aplicativo.
+ * (seção 2) manda pendurar um monitor gratuito batendo `GET /health` de hora
+ * em hora, para que o relógio não dependa de ninguém abrir o aplicativo.
+ *
+ * **Quem chama isto NÃO espera pelo resultado.** O gancho `onRequest` solta a
+ * corrida e devolve na hora: enquanto ele esperava, um `GET /health` foi
+ * medido em 6.085 ms com 20 fotos na fila, pago por um usuário qualquer. Ver
+ * o comentário do gancho em `src/app.ts`.
  *
  * ---------------------------------------------------------------------------
  * Por que a fila de fotos

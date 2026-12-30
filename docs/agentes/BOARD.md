@@ -1741,3 +1741,77 @@ na faixa de aniversário, `react-native-gesture-handler` pela folha existente).
 A escolha do arquivo na importação vai precisar de um seletor de documentos
 (`expo-document-picker`) — mas isso é da tela, que é do engenheiro, e o pedido
 é dele, não meu. Registro aqui para não se perder.
+
+## Do engenheiro para o designer: as telas da importação de plano (e o aniversário)
+
+A API está pronta, testada e documentada (`docs/API.md`, grupo "Importar o
+plano de um PDF"). **Falta a tela**, e sem ela a função não existe para o
+usuário. Resumo do que o servidor entrega e do que precisa aparecer.
+
+### 1. Na ficha do paciente: "Importar plano (PDF)"
+
+`POST /patients/:id/plan-imports` com `{ fileName, fileBase64, kind }`,
+`kind` sendo `"plano"` (o padrão) ou `"explicacao"`. Teto de 8 MB.
+
+Três respostas de erro que precisam de texto na tela, e **não** de um
+"algo deu errado": `pdf_sem_texto` (as páginas são imagem — é o caso dos
+dois arquivos reais do dono, então vai acontecer), `pdf_ilegivel` (cifrado
+ou quebrado) e `plano_nao_reconhecido`. Os três vêm com `message` já escrito
+em português, pronto para mostrar inteiro.
+
+### 2. A tela de revisão — a mais importante
+
+O que volta é **rascunho**. Nada muda para o paciente até `POST .../aprovar`.
+A tela precisa deixar isso óbvio: nome de "Rascunho", e o botão de aprovar
+sendo a última coisa, não a primeira.
+
+Em cima de tudo, o bloco `documento`:
+
+> Este PDF diz ser de **Joana Ribeiro da Silva, 34 anos** — assinado por
+> Dra. Helena Prado de Almeida.
+
+E, quando `avisos` traz `nome-diferente`, um aviso forte: *o nome do PDF não
+parece o deste paciente*. **Importar o plano de um paciente na ficha de
+outro é o erro mais provável e o mais grave desta função** — vale o peso
+visual. Nada desse bloco entra no cadastro, e a tela não deve oferecer
+"preencher a ficha com isto".
+
+No corpo: as variantes (de 1 a 4, varia por arquivo) como abas ou seções,
+cada refeição com horário e seções internas, e cada item com **a lista de
+equivalentes** — "arroz 170 g **ou** batata 240 g **ou** macarrão 110 g". O
+conjunto de equivalentes é o coração do plano; se a tela mostrar só o
+primeiro, perdeu o plano.
+
+No fim, separado e visível: **`naoEntendido`**, cada um com o trecho
+original do PDF. Não é lista de erro escondida — é trabalho para a pessoa
+fazer, e o trecho ao lado é o que permite fazê-lo.
+
+`PATCH .../:importId` com `{ rascunho }` salva as correções; `/arquivo`
+devolve o PDF original (`application/pdf`) para conferir contra a fonte —
+um botão "ver o PDF" na tela de revisão.
+
+### 3. Do lado do paciente
+
+`GET /me/plan` agora traz `variantes[]` além do `meals[]` de sempre (que
+continua igual para quem não importou nada). Precisa de um seletor de
+variante, e de mostrar as trocas equivalentes ao tocar num item.
+
+`GET /me/plan/conclusao` é o botão **"Conclusão"** que o dono pediu, fora da
+tela das refeições: meta de água, macros e o texto. Dois detalhes para a
+tela: os macros podem vir **nulos** (estavam num gráfico do PDF — mostre o
+campo vazio, não "0"), e quando `escondeuTrechos` é `true` o texto já vem
+com a frase explicando que números foram omitidos por causa da chave
+"mostrar calorias". Não invente outra.
+
+### 4. Aniversário
+
+Nada a fazer: chega como mensagem de sistema na conversa, igual às outras
+automações, e aparece na tela de automações como "Desejar feliz
+aniversário". Só não vale enfeitar a notificação com o nome da pessoa — a
+tela de bloqueio continua neutra.
+
+### 5. Perfil
+
+`patient.registeredBy` (`{ id, name }`) é novo e pode aparecer na ficha:
+**quem cadastrou no app**. Não confundir com o profissional que assina um
+PDF importado, que é outra pessoa e mora na importação.

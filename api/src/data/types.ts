@@ -30,6 +30,10 @@ export interface PatientRow {
   nutritionist_id: number;
   status: PatientStatus;
   birth_date: string | null;
+  /** Quem abriu a ficha no aplicativo. Nunca vem de documento importado. */
+  registered_by_user_id?: number | null;
+  /** O nome de quem abriu a ficha, trazido pelo JOIN. */
+  registered_by_name?: string | null;
   height_cm: number | null;
   start_weight_kg: number | null;
   target_weight_kg: number | null;
@@ -81,6 +85,15 @@ export interface DietMealRow {
   effective_from?: string | null;
   /** Até que dia fez parte do plano. NULL = ainda faz. */
   effective_to?: string | null;
+  /**
+   * A variante do plano a que esta refeição pertence.
+   *
+   * NULL = o plano único de sempre, que é o de todo paciente anterior à
+   * importação por PDF. Variantes são dias inteiros alternativos ("2 REFS
+   * (JEJUM)"), e não são o mesmo que `weekday`: "toda terça" é obrigação de
+   * calendário, variante é escolha do dia.
+   */
+  variant_id?: number | null;
 }
 
 export interface RoutineTaskRow {

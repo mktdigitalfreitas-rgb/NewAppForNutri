@@ -778,3 +778,130 @@ mudou, e isso também é coisa de conferir: o item 21.5 é só isso.
    o cartão "Sua semana"; a ficha de um paciente é a página empilhada de
    sempre, sem lista ao lado. Se alguma dessas duas coisas aparecer no
    celular, é defeito.
+
+---
+
+## 22. Importar o plano de um PDF, e o aniversário (20 minutos)
+
+A API já faz tudo isto; a **tela ainda não existe** (está pedida ao designer
+no BOARD). Então este roteiro tem duas partes: o que dá para conferir hoje
+pelo terminal, e o que conferir no celular quando a tela chegar.
+
+### 22.0 Antes: um aviso sobre os seus PDFs
+
+Os dois arquivos que você mandou **não vão passar**, e isso é de propósito.
+Eles foram exportados com as páginas viradas em imagem, e leitura de texto
+não alcança imagem. O app vai recusar com uma frase explicando. Para testar
+de verdade, use os arquivos de exemplo que o próprio repositório gera (passo
+22.1) — ou peça ao consultório um PDF exportado com **texto selecionável**
+(se você consegue marcar uma palavra do plano com o cursor no computador,
+serve). A explicação longa dos porquês está em `docs/DECISOES.md`.
+
+### 22.1 Pelo terminal, hoje
+
+```bash
+cd api && node scripts/gerar-pdfs-de-exemplo.mjs   # cria test/pdfs/*.pdf
+npm run dev                                         # noutra aba
+```
+
+Entre como nutricionista e pegue o token (o bloco de `curl` do `docs/API.md`
+faz isso). Depois:
+
+```bash
+# 1. ENVIAR o PDF — vira RASCUNHO, e nada muda para o paciente
+curl -s -X POST localhost:3333/patients/1/plan-imports \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d "{\"fileName\":\"plano.pdf\",\"fileBase64\":\"$(base64 -w0 api/test/pdfs/plano-consultorio-a.pdf)\"}"
+```
+
+*Tem de acontecer:* volta `201`, com `status: "rascunho"`, as quatro
+variantes ("DIA A DIA OPÇÃO 1", "DIA A DIA OPÇÃO 2", "2 REFS (JEJUM)", "DIA
+DE REF LIVRE"), cada item com a lista de equivalentes ("arroz **ou** batata
+**ou** macarrão", com as gramas de cada um), e um bloco `documento` dizendo
+*este PDF diz ser de Joana Ribeiro da Silva, 34 anos*.
+
+Se o paciente de id 1 **não** se chamar Joana, repare no campo `avisos`:
+deve vir `nome-diferente`. Esse aviso é o que salva de importar o plano de
+um paciente na ficha de outro.
+
+```bash
+# 2. Conferir que o paciente ainda NÃO recebeu nada
+curl -s localhost:3333/me/plan -H "Authorization: Bearer $TOKEN_DO_PACIENTE"
+#    → "variantes": []   ← tem de estar vazio
+
+# 3. APROVAR
+curl -s -X POST localhost:3333/patients/1/plan-imports/1/aprovar \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{}'
+
+# 4. Agora sim
+curl -s localhost:3333/me/plan -H "Authorization: Bearer $TOKEN_DO_PACIENTE"
+```
+
+*Tem de acontecer:* agora as quatro variantes aparecem para o paciente, com
+as opções de troca de cada item. **Só a aprovação põe o plano em vigor** —
+essa é a regra principal desta função inteira.
+
+```bash
+# 5. O PDF original continua lá, para conferir a transcrição contra a fonte
+curl -s localhost:3333/patients/1/plan-imports/1/arquivo \
+  -H "Authorization: Bearer $TOKEN" -o /tmp/conferir.pdf && xdg-open /tmp/conferir.pdf
+
+# 6. A recusa honesta
+curl -s -X POST localhost:3333/patients/1/plan-imports \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d "{\"fileName\":\"x.pdf\",\"fileBase64\":\"$(base64 -w0 api/test/pdfs/plano-em-imagem.pdf)\"}"
+```
+
+*Tem de acontecer:* `422`, `pdf_sem_texto`, e uma frase dizendo que as
+páginas são imagens e pedindo um PDF com texto selecionável. **Não** pode
+voltar um plano vazio.
+
+```bash
+# 7. A Conclusão (o segundo PDF), separada do plano
+curl -s -X POST localhost:3333/patients/1/plan-imports \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d "{\"kind\":\"explicacao\",\"fileName\":\"e.pdf\",\"fileBase64\":\"$(base64 -w0 api/test/pdfs/explicacao-com-macros.pdf)\"}"
+# aprovar como no passo 3, e então:
+curl -s localhost:3333/me/plan/conclusao -H "Authorization: Bearer $TOKEN_DO_PACIENTE"
+```
+
+*Tem de acontecer:* meta de água, calorias, macros e o texto. Agora desligue
+"mostrar calorias" para esse paciente e repita: os números **somem do texto
+também**, e aparece uma frase dizendo que trechos foram escondidos. Se algum
+número de caloria sobrar no texto, é defeito.
+
+Com o arquivo `explicacao-sem-macros.pdf` (que imita o seu, com os números
+dentro de um gráfico), os macros vêm **vazios** e a resposta traz a frase
+pedindo que sejam digitados à mão. É o certo: melhor em branco que chutado.
+
+### 22.2 No celular, quando a tela chegar
+
+1. Na ficha de um paciente, **Plano alimentar → Importar PDF**. Escolha o
+   arquivo.
+2. *Tem de acontecer:* uma tela de **revisão**, dizendo em cima de quem o
+   PDF diz ser. Confira se é o paciente certo **antes de qualquer coisa**.
+3. Role até o fim: o que o app não entendeu aparece numa lista separada,
+   **com o trecho original do PDF do lado**. Corrija ou apague.
+4. **Aprovar**. Só então entre com a conta do paciente: as variantes
+   aparecem como abas ("Dia a dia 1", "Jejum", …), e tocar num item mostra
+   as trocas equivalentes com as gramas.
+5. Ainda na conta do paciente, o botão **Conclusão** abre a explicação, fora
+   da tela das refeições.
+
+### 22.3 Feliz aniversário
+
+Não dá para esperar o dia: mude a data de nascimento do paciente para hoje
+na ficha e force uma corrida das automações — é o botão "rodar agora" da
+tela de automações, ou, pelo terminal:
+
+```bash
+curl -s -X POST localhost:3333/automations/run \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{}'
+```
+
+1. *Tem de acontecer:* chega **uma** mensagem de parabéns na conversa.
+2. Force de novo, três vezes. *Tem de acontecer:* continua **uma**. Receber
+   "feliz aniversário" duas vezes é a diferença entre carinho e robô.
+3. Leia o texto: ele não fala de peso, de meta nem de dieta, e não "libera"
+   nada. Se falar, é defeito.
+4. Na tela de bloqueio, a notificação não diz o nome de ninguém.

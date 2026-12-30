@@ -21,3 +21,8 @@ dist-supabase/
 
 # Trabalho do teste de fumaça da função de borda
 .fumaca-da-borda/
+
+# Os PDFs reais de exemplo NUNCA entram aqui: eles têm nome, foto e idade de
+# um paciente real e o contato do nutricionista. O material de teste é
+# construído por scripts/gerar-pdfs-de-exemplo.mjs, todo inventado.
+test/pdfs/*-real.pdf

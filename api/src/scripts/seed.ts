@@ -14,7 +14,14 @@
  * NÃO use em produção: as senhas estão escritas aqui. O script recusa rodar
  * quando NODE_ENV é production.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
+import { criarImportacao } from '../data/plano-importado.js';
+import { conferirCabecalho, lerCabecalho } from '../plano-importado/cabecalho.js';
+import { lerPdf } from '../plano-importado/pdf/index.js';
+import { transcreverPlano } from '../plano-importado/transcrever.js';
 import { upsertFoods } from '../data/foods.js';
 import { createMealComment, createMealLog, upsertMeasurement, upsertWeight } from '../data/logs.js';
 import { saveIntakeAnswers } from '../data/intake.js';
@@ -155,11 +162,16 @@ const PERFIS: Perfil[] = [
   },
 ];
 
-async function semearPaciente(db: Db, nutricionistaId: number, perfil: Perfil, hoje: string) {
+async function semearPaciente(
+  db: Db,
+  nutricionistaId: number,
+  perfil: Perfil,
+  hoje: string,
+): Promise<number | null> {
   const existente = await findUserByEmail(db, perfil.email);
   if (existente) {
     console.log(`  ${perfil.name} já existe, pulando`);
-    return;
+    return null;
   }
 
   const user = await createUser(db, {
@@ -324,6 +336,7 @@ async function semearPaciente(db: Db, nutricionistaId: number, perfil: Perfil, h
         : '') +
       (perfil.chaves ? ', com calorias e peso ocultos' : ''),
   );
+  return patient.id;
 }
 
 async function main(): Promise<void> {
@@ -357,8 +370,28 @@ async function main(): Promise<void> {
 
     const hoje = todayUtc();
     console.log('Criando pacientes de demonstração:');
+    const criados: number[] = [];
     for (const perfil of PERFIS) {
-      await semearPaciente(db, nutri.id, perfil, hoje);
+      const id = await semearPaciente(db, nutri.id, perfil, hoje);
+      if (id !== null) criados.push(id);
+    }
+
+    /**
+     * Duas importações, de dois consultórios diferentes, porque as duas
+     * mostram coisas diferentes na tela de revisão: a primeira tem as quatro
+     * variantes e nada a corrigir; a segunda tem menos variantes e um trecho
+     * que o app NÃO entendeu — que é justamente o pedaço da tela que ninguém
+     * consegue desenhar sem um exemplo.
+     */
+    const exemplos = [
+      { arquivo: 'plano-consultorio-a.pdf', indice: 0 },
+      { arquivo: 'plano-consultorio-b.pdf', indice: 1 },
+    ];
+    for (const exemplo of exemplos) {
+      const id = criados[exemplo.indice];
+      const perfil = PERFIS[exemplo.indice];
+      if (id === undefined || !perfil) continue;
+      await semearImportacaoDePlano(db, nutri.id, id, exemplo.arquivo, perfil.name);
     }
 
     console.log('\nPronto. Para entrar no app:');
@@ -371,6 +404,60 @@ async function main(): Promise<void> {
   } finally {
     await db.close();
   }
+}
+
+/**
+ * Um plano importado de PDF, parado em RASCUNHO.
+ *
+ * Fica em rascunho de propósito, e não aprovado: o estado interessante para
+ * quem vai construir ou conferir a tela é justamente o do meio — a revisão,
+ * com o bloco "este PDF diz ser de…", os equivalentes e a lista do que não
+ * foi entendido. Aprovado, vira plano comum e a tela de revisão some.
+ *
+ * O PDF é o de exemplo ANONIMIZADO, gerado por
+ * `scripts/gerar-pdfs-de-exemplo.mjs`. Nenhum arquivo de paciente real entra
+ * aqui nem no repositório.
+ */
+async function semearImportacaoDePlano(
+  db: Db,
+  nutritionistId: number,
+  patientId: number,
+  arquivo: string,
+  nomeDaFicha: string,
+): Promise<void> {
+  const caminho = join(dirname(fileURLToPath(import.meta.url)), '../../test/pdfs', arquivo);
+  if (!existsSync(caminho)) {
+    console.log(
+      '  (sem importação de exemplo: rode `node scripts/gerar-pdfs-de-exemplo.mjs` antes)',
+    );
+    return;
+  }
+  const bytes = readFileSync(caminho);
+  const lido = await lerPdf(new Uint8Array(bytes));
+  if (!lido.temTexto) return;
+  const cabecalho = lerCabecalho(lido.linhas.filter((l) => l.pagina === 1).slice(0, 40));
+  const rascunho = transcreverPlano(lido.linhas);
+  await criarImportacao(db, {
+    patientId,
+    nutritionistId,
+    kind: 'plano',
+    fileName: arquivo,
+    bytes,
+    pages: lido.paginas.length,
+    cabecalho,
+    // O nome do PDF é de outra pessoa de propósito: é o aviso que mais
+    // importa na tela, e sem um exemplo ninguém o vê funcionando.
+    avisos: conferirCabecalho(cabecalho, { nome: nomeDaFicha, idade: 33 }),
+    rascunho,
+    naoEntendido: rascunho.naoEntendido,
+    conclusao: null,
+    readMs: lido.ms,
+  });
+  console.log(
+    `  ${nomeDaFicha}: plano importado em RASCUNHO de ${arquivo} ` +
+      `(${rascunho.variantes.length} variantes, ${rascunho.naoEntendido.length} ` +
+      `${rascunho.naoEntendido.length === 1 ? 'trecho' : 'trechos'} a revisar)`,
+  );
 }
 
 main().catch((error: unknown) => {

@@ -38,18 +38,52 @@ async function versoes() {
   return { ...pacote.dependencies, '@electric-sql/pglite': pacote.devDependencies['@electric-sql/pglite'] };
 }
 
-const MIGRACOES_VAZIAS = `// Gerado por scripts/empacotar-para-supabase.mjs.
+/**
+ * O esboço que substitui o SQL — mas NUNCA os números das versões.
+ *
+ * Foi exatamente isto que mentiu em produção: o esboço antigo deixava
+ * `MIGRATIONS = []` e nada mais, e `conferirEsquema()` pedia a lista de
+ * versões a `loadMigrations()`, que com a lista vazia LANÇA. O `/health`
+ * respondia `{"ok":false,"database":"erro"}` com o banco são e todas as
+ * outras rotas atendendo normalmente, porque nenhuma outra rota chama
+ * `conferirEsquema()`. Ver `test/pacote-da-funcao.test.ts`, que agora carrega
+ * o pacote de verdade e exige um `/health` verde dele.
+ *
+ * Então o SQL fica para trás (16 KB que não servem a nada lá, com
+ * `RUN_MIGRATIONS=false`) e os NÚMEROS vão junto, lidos do arquivo de
+ * verdade.
+ */
+function migracoesSemSql(versoes) {
+  return `// Gerado por scripts/empacotar-para-supabase.mjs.
 // O esquema já está no banco e RUN_MIGRATIONS fica desligado na função, então
-// o SQL não precisa viajar dentro do pacote.
+// o SQL não precisa viajar dentro do pacote. Os NÚMEROS das versões vão —
+// sem eles o /health não sabe dizer se o banco serve este código, e foi assim
+// que ele passou a responder "database: erro" com o banco perfeitamente são.
 export const MIGRATIONS = [];
+export const VERSOES_EXIGIDAS = ${JSON.stringify(versoes)};
 export function loadMigrations() {
   throw new Error('As migrações não acompanham o pacote publicado.');
 }
 `;
+}
+
+/** Os números das versões, lidos do arquivo de verdade sem executá-lo. */
+async function versoesDasMigracoes() {
+  const fonte = await readFile(path.join(RAIZ, 'src', 'db', 'migrations.ts'), 'utf8');
+  const versoes = [...fonte.matchAll(/^\s{4}version:\s*(\d+),/gm)].map((m) => Number(m[1]));
+  if (versoes.length === 0) {
+    throw new Error('não achei nenhuma `version:` em src/db/migrations.ts — o esboço mentiria');
+  }
+  return [...new Set(versoes)].sort((a, b) => a - b);
+}
 
 await rm(TRABALHO, { recursive: true, force: true });
 await cp(path.join(RAIZ, 'src'), path.join(TRABALHO, 'src'), { recursive: true });
-await writeFile(path.join(TRABALHO, 'src', 'db', 'migrations.ts'), MIGRACOES_VAZIAS);
+const versoesExigidas = await versoesDasMigracoes();
+await writeFile(
+  path.join(TRABALHO, 'src', 'db', 'migrations.ts'),
+  migracoesSemSql(versoesExigidas),
+);
 
 await mkdir(path.dirname(SAIDA), { recursive: true });
 await build({
@@ -97,4 +131,7 @@ if (nus.length > 0) {
 }
 
 await rm(TRABALHO, { recursive: true, force: true });
-console.log(`${SAIDA} pronto — ${trocas} endereços escritos, nenhum nome nu`);
+console.log(
+  `${SAIDA} pronto — ${trocas} endereços escritos, nenhum nome nu, ` +
+    `esquema exigido até a ${versoesExigidas[versoesExigidas.length - 1]}`,
+);

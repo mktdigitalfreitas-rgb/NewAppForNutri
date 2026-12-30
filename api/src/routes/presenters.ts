@@ -1,4 +1,6 @@
-import { parseItems, type MealCommentRow, type MealLogRow, type PatientSettingsRow, type PatientWithUser, type UserRow } from '../data/types.js';
+import { parseItems, type DietMealRow, type MealCommentRow, type MealLogRow, type PatientSettingsRow, type PatientWithUser, type UserRow } from '../data/types.js';
+import type { Db } from '../db/index.js';
+import { itensDasRefeicoes, listarVariantes } from '../data/plano-importado.js';
 
 /**
  * O que sai pela API.
@@ -65,6 +67,15 @@ export function patientForNutritionist(patient: PatientWithUser): Record<string,
     sex: patient.sex,
     activityLevel: patient.activity_level,
     energyFormula: patient.energy_formula,
+    /**
+     * O nutricionista RESPONSÁVEL PELO CADASTRO: quem abriu esta ficha no
+     * aplicativo. Nunca é o profissional que assina um PDF importado — esse
+     * fica na importação, como autoria do documento, e não encosta no
+     * cadastro.
+     */
+    registeredBy: patient.registered_by_name
+      ? { id: patient.registered_by_user_id ?? null, name: patient.registered_by_name }
+      : null,
     mustChangePassword: patient.must_change_password === 1,
     createdAt: patient.created_at,
   };
@@ -89,6 +100,8 @@ export function patientForSelf(
     birthDate: patient.birth_date,
     heightCm: patient.height_cm,
     goal: patient.goal,
+    /** Quem cuida de mim — o paciente também quer saber, e é o nome dele. */
+    registeredBy: patient.registered_by_name ?? null,
     settings: settingsPublic(settings),
   };
   if (settings.show_weight === 1) {
@@ -216,4 +229,66 @@ export function mealPublic(
     }));
   }
   return base;
+}
+
+/**
+ * O plano em VARIANTES, como o app o recebe.
+ *
+ * Cada variante é um dia inteiro alternativo ("DIA A DIA OPÇÃO 1", "2 REFS
+ * (JEJUM)"), e dentro dela cada item traz o seu conjunto de EQUIVALENTES —
+ * que é o coração do plano. Entregá-los como texto corrido perderia a
+ * substituição, que é justamente o que o paciente usa na hora de comer:
+ * "hoje não tem arroz, o que posso pôr no lugar?".
+ *
+ * `raw` é o texto como estava no PDF. Ele viaja junto para a tela poder
+ * mostrar o original quando `entendido` for falso — a regra de não adivinhar
+ * em silêncio vale depois da aprovação também.
+ */
+export async function variantesParaOApp(
+  db: Db,
+  patientId: number,
+  mostraCalorias: boolean,
+): Promise<unknown[]> {
+  const variantes = await listarVariantes(db, patientId);
+  if (variantes.length === 0) return [];
+
+  const refeicoes = await db.all<DietMealRow>(
+    `SELECT * FROM diet_meals
+      WHERE patient_id = @patientId AND variant_id IS NOT NULL AND archived_at IS NULL
+      ORDER BY variant_id, "position", id`,
+    { patientId },
+  );
+  const itens = await itensDasRefeicoes(
+    db,
+    refeicoes.map((refeicao) => refeicao.id),
+  );
+
+  return variantes.map((variante) => ({
+    id: variante.id,
+    nome: variante.name,
+    padrao: variante.is_default === 1,
+    refeicoes: refeicoes
+      .filter((refeicao) => refeicao.variant_id === variante.id)
+      .map((refeicao) => ({
+        id: refeicao.id,
+        nome: refeicao.name,
+        horario: refeicao.time,
+        notas: refeicao.description,
+        ...(mostraCalorias ? { kcal: refeicao.kcal } : {}),
+        itens: (itens.get(refeicao.id) ?? []).map((item) => ({
+          id: item.id,
+          secao: item.section,
+          semQuantidade: item.free_amount === 1,
+          entendido: item.parsed === 1,
+          original: item.raw_text,
+          opcoes: item.opcoes.map((opcao) => ({
+            id: opcao.id,
+            descricao: opcao.description,
+            gramas: opcao.grams,
+            medida: opcao.measure,
+            variacoes: opcao.variations ? opcao.variations.split('|') : [],
+          })),
+        })),
+      })),
+  }));
 }
