@@ -252,13 +252,41 @@ cair na tela de entrada.* Depois repita com "Excluir a minha conta": o desfecho
 plano (pode ser sem mudar nada). Volte à lista: *a adesão tem de continuar a
 mesma*. Depois, no app do paciente, os "Fiz ✓" continuam marcados.
 Experimente também **renomear** uma refeição: o histórico dela acompanha o
-nome novo. E **tirar** uma refeição do plano: ela some das duas telas, e a
-adesão dos dias passados se recalcula sem ela.
+nome novo. E **tirar** uma refeição do plano: ela some das duas telas, **sem
+mexer nos dias passados** (ver 13.1).
 
 **12.4 Gramas na revisão da foto (B4).** Tire a foto, toque em "Ajustar" num
 item, **apague** o campo de gramas e digite o mesmo número de novo. *As
 calorias têm de voltar ao que eram.* Com o campo vazio, "Confirmar e salvar"
 recusa e diz qual item está sem quantidade — nada é salvo com 0 kcal.
+
+---
+
+## 13. O que mudou na Rodada 6
+
+**13.1 O plano muda, o passado não (N2).** Anote a adesão da Mariana na lista
+de pacientes. Abra a ficha → Plano e rotina → Editar → "Adicionar refeição" →
+"Ceia / 22:00 / 150 kcal" → Salvar plano. Volte à lista: *a adesão tem de
+estar igualzinha*. No app da paciente, "Hoje" passa a pedir a Ceia, e o **dia
+anterior** (seta para trás no Progresso/Hoje) continua mostrando as quatro
+refeições de antes — sem Ceia. Repita tirando uma refeição: os dias passados
+não se mexem, e de hoje em diante ela não é mais cobrada.
+Depois **recrie** a refeição tirada com o mesmo nome: ela volta **por fazer**,
+sem o "Fiz ✓" antigo.
+
+**13.2 Trocar a senha pelo Perfil (N1).** Perfil → "Trocar senha", nos dois
+papéis. *Tem de abrir a tela "Trocar a senha"* (antes voltava para a tela
+inicial). Com a senha atual errada, o servidor recusa em português; com a
+certa, salva e você **continua logado**. "Cancelar" volta para a sua área.
+
+**13.3 Primeiro acesso sem campo decorativo (N3).** No primeiro acesso a tela
+agora pede **só** a senha nova e a repetição: o servidor não conferia a senha
+atual nesse caso, e campo que ninguém confere não deve ser pedido. (Se o
+guardião decidir conferir, o campo volta.)
+
+**13.4 Nome da refeição vinda da foto (N6).** Na revisão da foto, escolha
+"Jantar" e salve **sem digitar título**. No diário — seu e do nutricionista —
+o registro tem de aparecer como **"Jantar"**, não como "Refeição".
 
 ---
 
