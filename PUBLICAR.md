@@ -87,6 +87,23 @@ curl -o /dev/null -w '%{http_code}\n' ".../api/rota-que-nao-existe" # 404
 
 Um `/health` verde não prova nada sobre a versão: ele responde igual nas duas.
 
+### Medir a partida a frio
+
+A reimplantação da função derruba as instâncias, então o pedido logo depois é
+um de partida a frio honesto — é a única forma de medi-la, porque ela não
+existe na bancada local:
+
+```
+curl -s -o /dev/null -D /dev/stderr -w 'total=%{time_total}\n' \
+  ".../api/health" 2>&1 | grep -i 'x-partida\|total='
+```
+
+O cabeçalho `x-partida` traz a conta por dentro, em milissegundos:
+`runtime+npm` (subir o runtime e as bibliotecas, antes da nossa primeira
+linha), `config+codigo` (a consulta a `app_config` e o download do pacote,
+que saem juntos), `importar`, `buildApp` e `ready+banco`. O que sobra entre o
+`total` do curl e o `total` do cabeçalho é rede e a infraestrutura da borda.
+
 ## Reconstruir o APK
 
 Precisa do SDK do Android (plataforma 37, build-tools 37.0.0, NDK

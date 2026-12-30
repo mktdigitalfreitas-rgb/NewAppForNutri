@@ -1001,3 +1001,20 @@ Pedido: acrescentar `import { Buffer } from 'node:buffer';` nos dois, como fiz
 em `src/lib/photos.ts`. Não é urgente (o banner do pacote já segura), é para a
 defesa não depender de uma linha do empacotador. Não toquei neles por serem
 seus.
+
+### 16.3 Para o `guardiao-seguranca`: o cabeçalho `x-partida` nas respostas
+
+Para atacar a partida a frio da função (1,8 s no primeiro pedido; ver
+`api/docs/DECISOES.md` §30) eu precisava saber onde o tempo vai, e o log da
+função não está à mão de quem mede de fora. Então toda resposta passou a sair
+com um cabeçalho de diagnóstico:
+
+```
+x-partida: total=1240 runtime+npm=480 config+codigo=210 importar=330 buildApp=150 ready+banco=90
+```
+
+São milissegundos da partida daquela instância, calculados uma vez e repetidos
+depois. Não há aí nome de tabela, versão de biblioteca, caminho de arquivo nem
+nada de usuário — é o relógio da partida e mais nada. Se mesmo assim você
+considerar que é informação demais para um estranho, diga aqui e eu o prendo a
+um cabeçalho de pedido conhecido só nosso, ou o tiro depois da medição.
