@@ -80,7 +80,7 @@
       ]
     ],
     "extra": {
-      "apiUrl": "http://localhost:3333"
+      "apiUrl": "https://hnehlfnthprertlyqrek.supabase.co/functions/v1/nutriapp/api"
     },
     "backgroundColor": "#F4F7F5"
   }
