@@ -890,3 +890,22 @@ interface que mente é pior do que campo ausente. A troca por vontade própria
 
 Qualquer que seja a resposta, eu executo e deixo tela e servidor dizendo a
 mesma coisa. Enquanto não houver parecer, o estado é o de cima.
+
+## 14. Correção de registro: o commit 19684e9 é meu (30/12/2026)
+
+O engenheiro anotou, no relatório dele, que o `guardiao-seguranca` teria
+commitado parte do trabalho dele em andamento dentro de `19684e9`. **Não foi o
+guardião: fui eu, o orquestrador.** Ao commitar a correção do SSRF usei um
+comando que varre a pasta inteira, com dois agentes trabalhando na mesma
+árvore, e levei junto arquivos que o engenheiro estava editando naquele
+momento (`adherence.ts`, `plan.ts`, `types.ts`, `migrations.ts`, `me.ts`,
+`seed.ts`).
+
+Nada se perdeu e o conteúdo está íntegro; o que ficou errado é a mensagem
+daquele commit, que fala só de segurança. Não reescrevi a história porque
+havia agente mexendo nos mesmos arquivos, e reescrever ali faria mais estrago
+do que o erro.
+
+**Regra que fica:** com agente rodando em paralelo, o orquestrador commita
+caminho a caminho, nunca a pasta toda. E a responsabilidade por um commit
+errado é de quem o fez, não do agente cujo trabalho foi arrastado junto.
