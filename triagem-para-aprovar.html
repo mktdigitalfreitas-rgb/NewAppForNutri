@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triagem do primeiro acesso — para a sua aprovação</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 20px 64px; font: 16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: #f6f7f9; color: #15181d; }
+  @media (prefers-color-scheme: dark) { body { background: #0f1115; color: #e7e9ee; } }
+  .folha { max-width: 760px; margin: 0 auto; }
+  .aviso { background: #fff4e5; border-left: 5px solid #e08a1e; padding: 16px 18px; border-radius: 10px; margin-bottom: 26px; }
+  @media (prefers-color-scheme: dark) { .aviso { background: #2a2113; } }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -.02em; }
+  .sub { opacity: .72; margin: 0 0 26px; font-size: 15px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; letter-spacing: -.01em; }
+  .cartao { background: #fff; border: 1px solid #e3e6ec; border-radius: 14px; padding: 20px 22px; margin: 14px 0; }
+  @media (prefers-color-scheme: dark) { .cartao { background: #171a21; border-color: #272c36; } }
+  .pergunta { font-weight: 650; margin: 0 0 14px; font-size: 17px; }
+  .num { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: #2f6f4f; color: #fff;
+         align-items: center; justify-content: center; font-size: 14px; font-weight: 700; margin-right: 9px; }
+  ul.opcoes { list-style: none; margin: 0; padding: 0; }
+  ul.opcoes li { padding: 11px 14px; border: 1px solid #e3e6ec; border-radius: 10px; margin-bottom: 8px; }
+  @media (prefers-color-scheme: dark) { ul.opcoes li { border-color: #2b3039; } }
+  .marca { display: block; font-size: 13px; opacity: .78; margin-top: 5px; font-style: italic; }
+  .auto { border-style: dashed; opacity: .62; }
+  blockquote { margin: 0; padding: 16px 18px; background: #eef3f7; border-radius: 12px; font-size: 17px; }
+  @media (prefers-color-scheme: dark) { blockquote { background: #182029; } }
+  .passos { padding-left: 22px; }
+  .passos li { margin-bottom: 9px; }
+  code { background: #e9ecf1; padding: 1px 6px; border-radius: 5px; font-size: 14px; }
+  @media (prefers-color-scheme: dark) { code { background: #242934; } }
+  .rodape { margin-top: 38px; padding-top: 18px; border-top: 1px solid #dfe3ea; font-size: 14px; opacity: .75; }
+</style>
+</head>
+<body>
+<div class="folha">
+
+  <div class="aviso">
+    <strong>Isto não está no ar.</strong> A lista de perguntas segue vazia e a triagem
+    segue desligada. Este documento é uma proposta para você ler, corrigir e aprovar.
+  </div>
+
+  <h1>Triagem do primeiro acesso</h1>
+  <p class="sub">Proposta de perguntas · 30 de dezembro de 2026</p>
+
+  <h2>Por que eu não liguei direto</h2>
+  <p>A especificação proíbe a engenharia de escrever estas perguntas, e com razão:
+  perguntar a alguém sobre a relação dela com comida e com peso, mal formulado, faz mal.
+  Questionário clínico validado tem licença, população-alvo e regra de aplicação — é
+  decisão de profissional habilitado. Essa é você, não eu.</p>
+
+  <p>Eu tentei preencher a lista para testar e <strong>quatro testes reprovaram na
+  hora</strong>. Eles existem para provar que, com a lista vazia, a função fica desligada
+  inteira. Desfiz. O guarda-corpo funcionou como devia.</p>
+
+  <h2>A escolha de desenho que proponho</h2>
+  <p>Perguntar sobre <strong>conforto com os números do app</strong>, e não sobre
+  comportamento alimentar.</p>
+  <p>Não é rodeio. A decisão que o app precisa tomar é uma só — “escondo calorias e peso
+  desta pessoa?” — e para isso basta saber a relação dela com os números <strong>na
+  tela</strong>. Perguntar sobre sintomas exigiria instrumento validado e profissional
+  aplicando, e não é o que esta tela é. Também não copiei nenhum questionário existente:
+  além da licença, a população-alvo pode não ser a sua.</p>
+
+  <h2>Texto de abertura</h2>
+  <blockquote>Antes de começar, quero entender como você se sente com números.
+  Não há resposta certa, e você pode pular se preferir.</blockquote>
+  <p class="sub" style="margin-top:10px">Quem fala aqui é você — então as palavras
+  precisam ser suas.</p>
+
+  <h2>As quatro perguntas</h2>
+
+  <div class="cartao">
+    <p class="pergunta"><span class="num">1</span>Ver a quantidade de calorias dos alimentos ajuda ou atrapalha você?</p>
+    <ul class="opcoes">
+      <li>Ajuda, gosto de acompanhar</li>
+      <li>Tanto faz</li>
+      <li>Atrapalha, prefiro não ver <span class="marca">→ sugere esconder os números</span></li>
+      <li class="auto">Prefiro não responder <span class="marca">o app acrescenta sozinho</span></li>
+    </ul>
+  </div>
+
+  <div class="cartao">
+    <p class="pergunta"><span class="num">2</span>Como você prefere acompanhar o seu peso?</p>
+    <ul class="opcoes">
+      <li>Ver o número</li>
+      <li>Ver só se está subindo ou descendo</li>
+      <li>Prefiro não ver peso no app <span class="marca">→ sugere esconder os números</span></li>
+      <li class="auto">Prefiro não responder <span class="marca">o app acrescenta sozinho</span></li>
+    </ul>
+  </div>
+
+  <div class="cartao">
+    <p class="pergunta"><span class="num">3</span>Você gostaria de começar com menos números na tela?</p>
+    <ul class="opcoes">
+      <li>Sim, pelo menos no começo <span class="marca">→ sugere esconder os números</span></li>
+      <li>Não, pode mostrar tudo</li>
+      <li class="auto">Prefiro não responder <span class="marca">o app acrescenta sozinho</span></li>
+    </ul>
+  </div>
+
+  <div class="cartao">
+    <p class="pergunta"><span class="num">4</span>Como você prefere que a sua nutricionista fale sobre o seu progresso?</p>
+    <ul class="opcoes">
+      <li>Com números e metas</li>
+      <li>Sem números, falando de como me sinto</li>
+      <li>Deixo com ela</li>
+      <li class="auto">Prefiro não responder <span class="marca">o app acrescenta sozinho</span></li>
+    </ul>
+  </div>
+
+  <h2>Sobre a marcação “sugere esconder os números”</h2>
+  <p>Ela <strong>não é pontuação</strong>. Não soma, não classifica, não cria faixa nem
+  nível. Ela só faz a ficha do paciente mostrar uma sugestão para você, com dois botões.
+  <strong>O app nunca muda uma chave sozinho</strong> — e o paciente nunca lê nada sobre
+  si mesmo: ao terminar ele vê só “Obrigado. Sua nutricionista vai ver isto.”</p>
+
+  <h2>O que falta para ligar</h2>
+  <ol class="passos">
+    <li><strong>Você aprovar ou reescrever</strong> cada frase acima.</li>
+    <li>A engenharia tornar a lista <strong>alternável nos testes</strong>, provando os dois
+    estados: vazia → desligada (404 em tudo); preenchida → ligada. Hoje os testes só
+    provam o primeiro, e é por isso que preencher os quebra.</li>
+  </ol>
+  <p>Para desligar de novo, a qualquer momento, basta a lista voltar a ser <code>[]</code>.</p>
+
+  <div class="rodape">
+    Enquanto o passo 1 não acontecer, a tela continua desligada — que é o comportamento seguro.
+  </div>
+
+</div>
+</body>
+</html>

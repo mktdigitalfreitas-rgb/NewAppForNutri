@@ -5,6 +5,262 @@ Nada aqui é conserto: é prova para quem conserta.
 
 ---
 
+## Rodada 5 — 30/12/2026, 02h10 a 03h00 — **desempenho** (medição, não conserto)
+
+### Como medi
+
+Bancada da definição do papel: API local semeada do zero em `localhost:3333`,
+app exportado com `EXPO_PUBLIC_API_URL=http://localhost:3333` servido em
+`localhost:8098`, Playwright (Chromium) com `pageerror`, `console.error` e
+respostas ≥400 escutados. Relógio: `performance.now()` dentro da página e
+`Date.now()` no lado do Playwright para a cascata de pedidos.
+
+Três lentes, porque elas separam culpas diferentes:
+
+1. **latência zero** (API no mesmo processo, 1–7 ms por consulta): o que sobra
+   é tempo do **app** — montar e desenhar a tela;
+2. **latência simulada de 250 ms por pedido** (`page.route` + espera): revela
+   quais pedidos são **em série** — cada degrau da fila vira 250 ms visíveis;
+3. **rede e CPU emulados por CDP** (`Network.emulateNetworkConditions`,
+   `Emulation.setCPUThrottlingRate`): 4G bom, 4G ruim, 3G; CPU 1× e 4×.
+
+Scripts e capturas: `/tmp/claude-0/s/258582398363/scratchpad/perf/`
+(`01-boot.mjs` a `18-vazio2.mjs`, `shots/`).
+
+**Aviso de alcance:** tudo abaixo foi medido na **versão web** exportada. Não
+consegui instrumentar o APK instalado; os números de *download* (item 1) valem
+só para a web, enquanto os de cascata, pedidos repetidos e atraso de montagem
+(itens 2 a 4) são do mesmo código JS e valem para os dois. Está declarado como
+lacuna no fim.
+
+---
+
+### A conta, em ordem do que mais custa tempo
+
+| # | O que | Custo medido | Dono |
+|---|---|---|---|
+| 1 | 3,3 MB baixados antes do formulário de entrada (web) | 7,6 s em 4G bom; 17,4 s em 4G ruim; 35,7 s em 3G | designer-ux / engenheiro-funcional (empacotamento) |
+| 2 | ~310 ms de **tela em branco** na primeira visita a cada tela | 0,31 s × 11 telas ≈ 3,4 s por sessão | engenheiro-funcional |
+| 3 | **Todo** pedido sai **duas vezes** | 18 pedidos e 157 KB onde bastariam 9 e ~79 KB | engenheiro-funcional |
+| 4 | Entrada em **três idas e voltas em série** | 0,93 s a 250 ms/ida; ~1,1 s na produção quente, ~2,4 s fria | engenheiro-funcional |
+| 5 | Função da API dorme (dado do coordenador) | +1,5 s no primeiro pedido | engenheiro-funcional (API) |
+| 6 | `/me/diary` devolve 65 KB por 30 dias, e vai **duas vezes** = 129 KB | ~0,65 s em 4G ruim só nessa tela | engenheiro-funcional (API) |
+| 7 | `GET /patients` é N+1 (4 consultas por paciente) | 20 ms com 3 pacientes → 139 ms com 63 (local) | engenheiro-funcional (API) |
+| 8 | 4,1 MB de fontes de ícone empacotadas | 390 KB baixados na web; peso morto no APK | designer-ux |
+
+---
+
+### 1. 3,3 MB antes de o app aparecer — o maior custo isolado (web)
+
+- **Onde:** empacotamento da web. `entry-*.js` 1 138 KB, `__common-*.js`
+  1 515 KB, `_layout-*.js` 285 KB, `Ionicons.ttf` 390 KB. Total descompactado
+  medido na página: **3 333 981 bytes em 8 recursos**.
+- **O que fiz:** `11-rede.mjs` — abre `http://localhost:8098` com a rede
+  emulada e cronometra até o campo de e-mail existir no DOM.
+- **Resultado** (do `goto` até o `input` aparecer):
+
+  | perfil | tempo até o formulário |
+  |---|---|
+  | 4G bom (4 Mbps, 60 ms) | **7 577 ms** |
+  | 4G ruim (1,6 Mbps, 150 ms) | **17 368 ms** |
+  | 3G (0,78 Mbps, 300 ms) | **35 660 ms** |
+
+  Sem limitação de rede (localhost): 932 ms, primeira pintura com conteúdo aos
+  784 ms. Com CPU 4× mais lenta e rede livre: 1 374 ms — ou seja, **não é CPU,
+  é tamanho**.
+- **Deveria:** um app que o dono abre pelo navegador precisa do formulário em
+  poucos segundos, não em 17.
+- **Gravidade:** impede de usar na web em rede móvel; no APK o JS já está no
+  aparelho, então ali o custo vira tempo de *parse*, que não consegui medir.
+- **Conserto:** `engenheiro-funcional` (quebrar o pacote, tirar o que não é da
+  primeira tela) com `designer-ux` para a fonte de ícones.
+
+### 2. ~310 ms de tela em branco a cada primeira visita
+
+- **Onde:** qualquer troca de tela. Reproduzido nas abas do paciente, nas abas
+  do profissional, nas sub-telas da ficha e **também** na pilha de entrada
+  (`/entrada/entrar-com-codigo`: conteúdo em 319 ms), então não é problema de
+  uma tela só.
+- **O que fiz:** `07-seq.mjs` e `05-filme.mjs` — `pushState` + `popstate` e
+  amostragem do `innerText` a cada 16 ms, junto com um `PerformanceObserver`
+  anotando quando o primeiro pedido à API parte.
+- **Resultado** (API local, resposta em 5–20 ms):
+
+  ```
+  /progresso  1ª visita: 1º pedido em +315 ms, conteúdo visível em 342 ms
+  /           volta:     1º pedido em  +15 ms
+  /progresso  2ª visita: 1º pedido em  +12 ms
+  /diario     1ª visita: 1º pedido em +310 ms   2ª visita: +11 ms
+  /conversa   1ª visita: 1º pedido em +319 ms   2ª visita: +11 ms
+  ```
+
+  Com CPU 4× mais lenta, `/progresso` foi de 335 ms para 413 ms — cresce pouco,
+  logo **não é trabalho de processador, é espera**. `prefers-reduced-motion:
+  reduce` não muda nada (332 ms).
+- **Prova visual:** `shots/transicao-conversa-290ms.png` — 290 ms depois do
+  toque, a aba "Conversa" já está destacada e a área de conteúdo está
+  **completamente vazia**, sem nem indicador de carregamento.
+- **Pista da causa:** as abas do expo-router 58 montam a tela só na primeira
+  vez que ela recebe foco — `node_modules/expo-router/build/react-navigation/
+  bottom-tabs/navigators/createBottomTabNavigator.js:55` traz
+  `lazyByDefault: true`, e a transição do pacote dura 150 ms
+  (`.../bottom-tabs/TransitionConfigs/TransitionSpecs.js`, `duration: 150`).
+  Os ~310 ms medidos são maiores que os 150 ms da animação: quem for consertar
+  precisa confirmar onde vai o resto.
+- **Custo para o dono:** 11 telas na primeira volta pelo app ≈ **3,4 s** de
+  branco, antes de qualquer tempo de rede.
+- **Gravidade:** atrapalha (é exatamente a sensação de "está lento").
+- **Conserto:** `engenheiro-funcional`.
+
+### 3. Todo pedido sai duas vezes
+
+- **Onde:** `src/estado/recurso.ts`. `useRecurso` (linhas 41–50) chama
+  `executar('inicial')` num `useEffect` **e** `executar('atualizacao')` num
+  `useFocusEffect`; na montagem os dois disparam. `useRecursoComCache` repete o
+  mesmo par (linhas 128–136).
+- **O que fiz:** `02-paciente.mjs`, `08-nutri.mjs`, `09-ficha.mjs` — registrei
+  cada pedido com o instante de início.
+- **Resultado:** todas as telas que usam esses hooks pedem em duplicata, com
+  1 a 7 ms entre as duas:
+
+  ```
+  Plano       GET /me/plan        +315 ms e +317 ms
+  Diário      GET /me/diary       +310 ms e +313 ms
+  Progresso   GET /me/progress    +317 ms e +319 ms
+  Conversa    GET /me/messages    +309 ms e +313 ms
+  Perfil      GET /auth/me        +316 ms e +318 ms
+  Pacientes   GET /patients       +433 ms e +434 ms
+  Ferramentas GET /automations, /invite-code, /quick-replies — 6 pedidos para 3 dados
+  Ficha       GET /patients/1/diary e GET /quick-replies, dois de cada
+  ```
+- **Quanto custa:** uma passada por entrar + 6 abas do paciente = **18 pedidos
+  e 157,1 KB** (`16-bytes.mjs`); metade é repetição. `/me/diary` sozinho:
+  2 × 64 KB = **128,6 KB**.
+- **Honestidade sobre o custo:** como as duas cópias saem em paralelo, o
+  usuário **não** espera o dobro — em rede boa o atraso extra é quase nulo.
+  O prejuízo real é dobro de banda (sensível em 4G ruim: +0,33 s só no diário),
+  dobro de trabalho no servidor e dobro de custo de função.
+- **Gravidade:** atrapalha.
+- **Conserto:** `engenheiro-funcional`.
+
+### 4. A entrada são três idas e voltas em série
+
+- **O que fiz:** `02-paciente.mjs 250` — 250 ms de latência artificial por
+  pedido, clique real no botão "Entrar".
+- **Resultado:**
+
+  ```
+  +44 ms   POST /auth/login                (324 ms)
+  +374 ms  GET  /me/reminders              (256 ms)
+  +399 ms  GET  /me                        (253 ms)
+  +633 ms  GET  /me/today?date=...         (297 ms)   ← e de novo em +636 ms
+  último termina em +930 ms
+  ```
+
+  São três degraus: entrar → `/me` (o layout das abas pede as chaves em
+  `app/(paciente)/_layout.tsx:31`) → `/me/today`, e entre o fim do login e o
+  `/me/today` entram ainda os ~265 ms de montagem do item 2.
+  Sem latência: 223 ms. Com 63 pacientes no profissional: login → lista com o
+  último paciente visível em **610 ms** (CPU 1×) e **842 ms** (CPU 4×).
+- **Projeção para a produção** (usando os números do coordenador: ~0,2 s de ida
+  e volta, login 0,30–0,59 s quente, +1,5 s se a função estiver dormindo):
+  abrir o app quente ≈ **1,0–1,2 s**; com a função fria ≈ **2,4–2,8 s**.
+- **Gravidade:** atrapalha.
+- **Conserto:** `engenheiro-funcional`.
+
+### 5. `/me/diary`: 65 KB por 30 dias
+
+- Medido com `curl`: `GET /me/diary?from=2026-12-01&to=2026-12-30` da Mariana
+  (80 refeições) devolve **65 831 bytes** em 5,9 ms de servidor. O peso está na
+  lista `items[]` de cada refeição, com os macros item a item. Baixado duas
+  vezes (item 3) = 128,6 KB por abertura do Diário.
+- Em 4G ruim (1,6 Mbps) isso é ~0,65 s só de transferência, e a tela não mostra
+  nada antes.
+- **Conserto:** `engenheiro-funcional` (API: resumir a lista, ou paginar).
+
+### 6. `GET /patients` é N+1
+
+- **Onde:** `api/src/routes/patients.ts:164-199` — para cada paciente, quatro
+  consultas (`weekSummary`, `lastActivityDate`, `countUnread`, `lastWeight`)
+  dentro de um `Promise.all` por paciente. O comentário do arquivo diz que
+  evita N+1; evita três chamadas **do app**, mas o N+1 ficou no banco.
+- **O que fiz:** criei 60 pacientes pela própria API (`seedmany.sh`) e
+  cronometrei com `curl`.
+- **Resultado:** com 3 pacientes, 20–34 ms; com **63 pacientes, 125–144 ms** e
+  13,9 KB (média de 3 medições). Cresce linear, ~2 ms por paciente **no SQLite
+  local, no mesmo processo**. Num Postgres remoto cada uma dessas 252 consultas
+  paga ida e volta: é aí que vira segundos. Não consegui medir contra Postgres.
+- **Gravidade:** hoje cosmético (o dono tem poucos pacientes), risco sério a
+  partir de algumas dezenas.
+- **Conserto:** `engenheiro-funcional` (API).
+
+### 7. 4,1 MB de fontes de ícone no pacote
+
+- `dist-teste/assets/node_modules/@expo/vector-icons/.../Fonts/` traz as dez
+  famílias: MaterialCommunityIcons 1,3 MB, FontAwesome6_Solid 424 KB,
+  Ionicons 390 KB, MaterialIcons 357 KB, Fontisto 314 KB e outras.
+  O app usa **só Ionicons**. Na web o navegador baixa só essa (390 KB, e ela
+  entra na conta dos 3,3 MB); no APK as dez viajam juntas.
+- **Conserto:** `designer-ux` com `engenheiro-funcional`.
+
+---
+
+### O que **parecia** lento e não é (falsos positivos, para ninguém gastar tempo)
+
+- **Tempo de banco/servidor.** Medido com `curl` na API local, três vezes cada:
+  `/me` 1,6 ms · `/me/plan` 1,8 ms · `/me/messages` 1,9 ms · `/me/reminders`
+  1,4 ms · `/auth/me` 1,7 ms · `/me/progress` 4,0 ms · `/me/diary` 5,9 ms ·
+  `/me/today` 6,3 ms. **Nenhuma consulta é lenta.** A lentidão da produção é
+  despertar da função + ida e volta de rede, não trabalho de banco.
+- **A lista de 63 pacientes desenha bem.** 1 003 nós no DOM, rolagem de 40
+  passos a **60,1 fps** (CPU 1×) e **53,9 fps** (CPU 4×). Não precisa de lista
+  virtualizada hoje.
+- **Não há vazamento nem acúmulo.** Três voltas completas pelas 6 abas do
+  paciente: 306 nós no DOM e 22 MB de heap, **constantes** nas três voltas
+  (`15-acumulo.mjs`).
+- **Trocar para uma aba já montada é rápido:** 9 a 27 ms (10 medições). O
+  problema do item 2 é só a primeira visita.
+- **Não há pesquisa em segundo plano.** 45 s parado na Conversa e 45 s parado
+  na Hoje: **zero** pedidos novos. Ninguém está consultando a API em laço.
+- **Não há tarefa longa de JS na abertura.** `PerformanceObserver` de
+  `longtask` durante as navegações: **nenhuma** acima de 50 ms. Reforça que os
+  310 ms do item 2 são espera, não cálculo.
+- **A conta vazia não é mais lenta.** Nutricionista recém-criada, sem pacientes:
+  login → lista em 505 ms, mesma forma de cascata. O vazio não custa nada
+  além do que já está listado.
+- **Cadastrar nutricionista é rápido:** `POST /auth/register` em 75 ms.
+
+### Achados de passagem (não são de desempenho, mas apareceram)
+
+- `GET /me/intake` responde **404** duas vezes toda vez que a Triagem abre, e
+  `GET /patients/:id/intake` responde 404 toda vez que a ficha do paciente
+  abre. São idas e voltas desperdiçadas e dois `console.error` por abertura.
+  Dono: `engenheiro-funcional`.
+
+### O que ficou sem medir, e por quê
+
+- **O APK no aparelho.** Não tenho como instrumentar o app instalado daqui;
+  tudo acima é da exportação web do mesmo código. Os itens 2, 3, 4, 5, 6 são
+  do mesmo JS e das mesmas rotas, então valem lá também; o item 1 (download de
+  3,3 MB) **não** vale para o APK, onde o custo equivalente é tempo de leitura
+  e *parse* do pacote — isso ficou sem número.
+- **A API de produção.** Não medi nem escrevi nada nela, por regra do papel;
+  usei os números que o coordenador trouxe (desperta em ~1,5 s; quente 0,2 s a
+  0,59 s) apenas como multiplicador nas projeções, sempre marcado como projeção.
+- **Postgres/Supabase sob o N+1 do item 7.** Medi só contra o SQLite local.
+- **Envio de foto e análise por IA.** A bancada roda com IA simulada; o tempo
+  real dessa tela não pode ser medido aqui.
+
+### Estado da bancada ao sair
+
+Criei **60 pacientes de carga** (`Paciente Carga 1..60`, `carga1..60@exemplo.com`)
+e duas contas de nutricionista vazias (`vazia@exemplo.com` e uma
+`vazio<timestamp>@exemplo.com`) no banco **local** para medir o item 7. Ao
+terminar, derrubei a API e o servidor de arquivos que subi e deixei o banco
+local recriado com `npm run seed` limpo. Nada foi tocado na produção.
+
+---
+
 ## Rodada 4 — 30/12/2026, 00h00 a 01h00 — conferência dos consertos B1–B4
 
 ### Como testei
