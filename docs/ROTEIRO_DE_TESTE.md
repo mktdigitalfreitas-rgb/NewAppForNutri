@@ -31,8 +31,8 @@ celular e o computador não estiverem na mesma rede, não funciona — use o
 | --- | --- |
 | nutricionista | `nutricionista@exemplo.com` |
 | paciente com tudo ligado | `mariana@exemplo.com` |
-| paciente sem calorias na tela | `rafael@exemplo.com` |
-| paciente recém-criada | `beatriz@exemplo.com` |
+| paciente que registra pouco | `rafael@exemplo.com` |
+| paciente sem calorias e sem peso na tela | `beatriz@exemplo.com` |
 
 > Essas senhas são públicas: estão escritas no código da semente. Nunca rode
 > `npm run seed` contra o banco de produção — o script se recusa, mas não
@@ -329,6 +329,70 @@ atualização: o app continua com a versão que já tinha, e o log do aparelho d
 **14.3 O que continua exigindo APK novo.** Biblioteca com código nativo,
 permissão nova do Android, ícone, e qualquer mudança da `version` do app. Não
 é limitação desta escolha, é da plataforma.
+
+---
+
+## 15. A Rodada 7: velocidade, a triagem ligada e a foto que voltou
+
+Esta rodada mexeu em três coisas que você consegue sentir no aparelho.
+
+**15.1 O app parecer mais rápido (o motivo da rodada).** Entre na conta da
+Mariana e **toque uma vez em cada aba de baixo**: Plano, Diário, Progresso,
+Conversa, Perfil, Hoje.
+
+- *Tem de acontecer:* cada tela aparece praticamente no toque. Enquanto o dado
+  não chega, você vê o indicador girando **dentro da tela**, nunca uma área
+  cinza vazia. Da segunda vez em diante é instantâneo.
+- *Anote se:* alguma aba ficar com a área de conteúdo em branco por mais de um
+  piscar de olhos, ou se o indicador aparecer e sumir duas vezes seguidas.
+
+**15.2 Abrir o app.** Feche o app de verdade (tire da lista de recentes) e
+abra. Entre.
+
+- *Tem de acontecer:* da senha até a tela "Hoje" com conteúdo, uma espera só —
+  não três. Em rede ruim ainda demora, mas numa única etapa.
+- *Anote se:* a tela "Hoje" aparecer vazia e só depois preencher em dois
+  pulos.
+
+**15.3 A lista de pacientes (conta da nutricionista).** Abra o app como
+nutricionista.
+
+- *Tem de acontecer:* a lista aparece com adesão, dias sem registro e
+  mensagens não lidas de cada paciente, igual a antes. O que mudou é interno:
+  o servidor passou a montar a lista inteira em 9 consultas, e não em 9 por
+  paciente.
+- *Anote se:* algum número da lista estiver diferente do que a ficha daquele
+  paciente mostra por dentro.
+
+**15.4 A triagem do primeiro acesso (NOVA — as suas perguntas no ar).** Como
+nutricionista, **Cadastrar paciente** com um e-mail novo; anote a senha
+provisória. Saia, entre com ela, troque a senha.
+
+- *Tem de acontecer:* logo depois da troca, aparece **"Como você se sente com
+  números"**, com o seu texto de abertura e as quatro perguntas. Cada pergunta
+  tem "Prefiro não responder", e o rodapé tem **Pular**. Responder leva a
+  "Obrigado" — **sem nota, sem faixa, sem cor, sem nada sobre a pessoa**. Se
+  você pular, vai direto para Hoje, e o app não insiste em nenhuma abertura
+  seguinte.
+- *Depois:* volte para a conta da nutricionista, abra a ficha desse paciente e
+  role até **"Respostas do primeiro acesso"**. Você lê as respostas **com as
+  palavras dela**, e a data. Se ela tiver marcado "Atrapalha, prefiro não ver",
+  "Prefiro não ver peso no app" ou "Sim, pelo menos no começo", aparece a
+  sugestão de desligar calorias e peso, **com um botão**: a chave continua
+  ligada até você tocar nele. Confira que continua: Beatriz, na demonstração,
+  já tem as respostas semeadas.
+- *Anote se:* aparecer qualquer número, nota, barra ou rótulo sobre a pessoa —
+  em qualquer das duas telas. Isso é defeito grave, não ajuste.
+
+**15.5 A foto no servidor de verdade (só na API publicada).** Com o app
+apontando para a API de produção: registre uma refeição por foto e depois abra
+o **Diário**.
+
+- *Tem de acontecer:* a miniatura da refeição aparece. Antes desta rodada,
+  baixar a foto do balde respondia erro 500 — o envio ia, a imagem não voltava.
+- *Anote se:* o cartão aparecer com um quadrado cinza no lugar da foto.
+- *Observação:* exige a API republicada pelo orquestrador; sem isso, o defeito
+  antigo continua no ar.
 
 ---
 
