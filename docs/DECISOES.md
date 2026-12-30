@@ -179,3 +179,63 @@ exigiria carimbar validade com hora, e o dia do paciente é a unidade que todo o
 resto do app usa. Se o nutricionista quiser corrigir um plano *retroativamente*
 (erro de digitação de ontem), hoje não há como — fica registrado como próximo
 pedido, se alguém sentir falta.
+
+## A triagem do primeiro acesso foi ligada, e o estado desligado continua provado (30/12/2026)
+
+**O que mudou.** `api/src/intake/perguntas.ts` deixou de estar vazio: o dono do
+projeto aprovou as quatro perguntas e o texto de abertura em 30/12/2026
+(rascunho em `docs/TRIAGEM-RASCUNHO-PARA-APROVACAO.md`). O enquadramento
+aprovado pergunta sobre **conforto com os números do app** — calorias e peso na
+tela —, e **não** sobre comportamento alimentar ou sintoma: a decisão que o app
+precisa apoiar é só "escondo calorias e peso desta pessoa?", e perguntar sobre
+sintoma exigiria instrumento validado, licença e profissional aplicando.
+
+**O problema que isso criou, e como foi resolvido.** O guarda-corpo do estado
+anterior era bom demais para ser jogado fora: quatro testes provavam que, com a
+lista vazia, a função fica desligada de ponta a ponta. Preencher a lista
+derrubava os quatro — não porque o código quebrou, mas porque eles liam o
+módulo global.
+
+O conjunto de perguntas virou um **objeto injetado no `buildApp`**
+(`api/src/intake/conjunto.ts`), como o banco e o destino das fotos. A suíte
+monta duas APIs e prova **os dois estados**:
+
+- lista vazia → 404 em todas as rotas de triagem, `nextStep: 'home'`,
+  `intakeEnabled: false` na ficha, nada gravado;
+- lista escrita → as rotas respondem, o primeiro acesso passa pela triagem uma
+  única vez, a ficha mostra as respostas **literais** e a sugestão de esconder
+  os números aparece **sem mudar chave nenhuma**.
+
+As provas do estado desligado valem para sempre: o dono pode esvaziar a lista a
+qualquer momento, e nesse dia nada pode ficar pela metade.
+
+**O que continua proibido:** pontuação, faixa, nível, cor ou rótulo, em
+qualquer lugar — banco, resposta da API ou tela. "Prefiro não responder" e
+"Pular" são do app, não da lista do profissional. E a linha do enquadramento
+não é da engenharia para cruzar: há um teste que falha se o texto das perguntas
+começar a falar de sintoma.
+
+## `Buffer` não é global no runtime da função do Supabase (30/12/2026)
+
+**O que quebrou.** `GET /photos/:arquivo` respondia **500 em produção
+exatamente quando a foto existia no balde** — os dois caminhos de 404 (foto não
+registrada, foto ausente do balde) funcionavam. O envio de foto passava pela
+mesma falha.
+
+**A causa.** O runtime da função (Deno) expõe `process` como global, mas
+**não** `Buffer`; ele só aparece sozinho dentro de pacote npm. O pacote da API
+entra lá como *código próprio*, por uma URL `data:` — então `Buffer.from(...)`
+morria com `Buffer is not defined`. Em desenvolvimento e nos testes o destino
+das fotos é disco ou memória, e esse ramo nunca era exercitado: por isso
+chegou à produção sem ninguém ver.
+
+**O conserto, em três camadas:** `import { Buffer } from 'node:buffer'` em
+`src/lib/photos.ts`; o mesmo import no topo do pacote, posto por
+`scripts/empacotar-para-supabase.mjs` (vale para todo o código de dentro,
+inclusive o que o usa como global); e o global definido na função antes de o
+pacote ser carregado.
+
+**A lição que fica no teste:** o ramo do Supabase passou a ter teste
+(`api/test/fotos-no-storage.test.ts`), com um duble que devolve o que o Deno
+devolve, e a leitura rodando **com `globalThis.Buffer` apagado**. Sem o
+conserto, esse teste falha com o mesmo `ReferenceError` da produção.
