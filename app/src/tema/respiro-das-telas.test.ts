@@ -134,18 +134,26 @@ describe('o vão de baixo das telas', () => {
   });
 
   /**
-   * A porta da Conversa existe em TODOS os estados da tela.
+   * O cabeçalho inteiro existe em TODOS os estados da tela.
    *
-   * "Hoje" tinha o botão só no ramo com conteúdo: sem internet, a pessoa caía
-   * numa tela de erro sem como falar com a nutricionista. O cabeçalho agora
-   * nasce antes do `if (!dados)`, e isto trava a montagem única.
+   * "Hoje" montava o cabeçalho só no ramo com conteúdo: sem internet, a pessoa
+   * caía numa tela de erro sem cabeçalho nenhum — sem porta para a conversa
+   * (na época, um botão ali) e, hoje, sem a engrenagem, que é por onde se sai
+   * da conta e se mexe na acessibilidade. O cabeçalho nasce antes do
+   * `if (!dados)`, e isto trava a montagem única.
+   *
+   * Na Rodada 8 o botão daquele canto deixou de ser a Conversa e passou a ser
+   * a engrenagem: a Conversa voltou a ser destino da barra, com o ponto de
+   * mensagem nova sobre o ícone dela. O teste seguiu o botão.
    */
-  it('"Hoje" monta o cabeçalho com a Conversa antes do ramo sem dados', () => {
+  it('"Hoje" monta o cabeçalho com a engrenagem antes do ramo sem dados', () => {
     const fonte = comPilula.find((t) => t.arquivo === '(paciente)/index.tsx')!.fonte;
-    expect(fonte.indexOf('<BotaoDeConversa')).toBeLessThan(fonte.indexOf('if (!dados)'));
+    expect(fonte.indexOf('<BotaoDeAjustes')).toBeLessThan(fonte.indexOf('if (!dados)'));
     // Um só: o cabeçalho é montado uma vez e usado nos dois ramos.
-    expect((fonte.match(/<BotaoDeConversa/g) ?? []).length).toBe(1);
+    expect((fonte.match(/<BotaoDeAjustes/g) ?? []).length).toBe(1);
     expect((fonte.match(/\{cabecalho\}/g) ?? []).length).toBe(2);
+    // E o botão de Conversa do cabeçalho não existe mais em tela nenhuma.
+    expect(fonte.includes('<BotaoDeConversa')).toBe(false);
   });
 
   it('os três estados de "Hoje" passam todos pela mesma moldura', () => {

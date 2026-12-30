@@ -288,6 +288,14 @@ export const ptBR = {
     naoCarregou: 'Não conseguimos carregar o seu dia.',
     diasSeguidos: { um: '{n} dia seguido', outros: '{n} dias seguidos' },
     seuDia: 'Seu dia',
+    /*
+     * A coluna de acompanhamento do computador (quadro `pac`): a semana ao
+     * lado do dia, em vez de noutra tela. No celular nada disto aparece.
+     */
+    suaSemana: 'Sua semana',
+    diasDaSemanaComRegistro: 'Você registrou algo em {dias} dos últimos 7 dias.',
+    semanaSemRegistro: 'Ainda não há registro nesta semana.',
+    semanaNaoCarregou: 'Não consegui carregar a sua semana agora.',
     refeicoesDoPlano: 'refeições do plano',
     kcalRegistradas: 'kcal registradas',
     metaDoDia: 'Meta do dia',
@@ -456,15 +464,15 @@ export const ptBR = {
   conversa: {
     titulo: 'Conversa',
     /*
-     * O botão redondo que leva à conversa, no cabeçalho das telas de destino.
-     * A Conversa saiu da barra de abas no corte da Rodada 7 — o rótulo
-     * acessível diz a AÇÃO, e quando há mensagem nova diz também quantas, que
-     * é a informação que o ponto colorido dá a quem o enxerga.
+     * O item "Conversa" da barra, quando o ponto de mensagem nova está aceso.
+     * O ponto diz "tem"; o rótulo acessível diz QUANTAS, que é a informação
+     * que não cabe em 10 px de cor. Na Rodada 7 isto pertencia ao botão
+     * redondo do cabeçalho; na 8 a Conversa voltou a ser destino e o texto
+     * voltou a falar de um item de navegação, não de um botão.
      */
-    abrir: 'Abrir a conversa',
-    abrirComNovas: {
-      um: 'Abrir a conversa, 1 mensagem nova',
-      outros: 'Abrir a conversa, {n} mensagens novas',
+    destinoComNovas: {
+      um: 'Conversa, 1 mensagem nova',
+      outros: 'Conversa, {n} mensagens novas',
     },
     semMensagem: 'Nenhuma mensagem',
     textoSemMensagem:

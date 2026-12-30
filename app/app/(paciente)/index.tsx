@@ -16,9 +16,8 @@ import {
   Txt,
   Vazio,
 } from '@/componentes/base';
-import { Badge, ItemDeFolha, PlanMealRow, ProgressRing, Sheet } from '@/ui';
+import { Badge, BotaoDeAjustes, DuasColunas, ItemDeFolha, PlanMealRow, ProgressRing, Sheet } from '@/ui';
 import { CartaoDeAgua } from '@/funcionalidades/agua/cartao-agua';
-import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
 import { useRecursoComCache } from '@/estado/recurso';
@@ -26,8 +25,16 @@ import { useMarcoDeConteudo } from '@/estado/abertura';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataHoraCurta, dataRelativa, hoje as hojeNoAparelho, inteiro, primeiroNome } from '@/formato';
 import { CartaoDeMarco } from '@/funcionalidades/marcos/cartao-marco';
+import { CartaoDaSemana } from '@/funcionalidades/progresso/cartao-da-semana';
 import { t } from '@/i18n';
-import { aparenciaDaAderencia, espaco, raio, useCores } from '@/tema';
+import {
+  aparenciaDaAderencia,
+  espaco,
+  raio,
+  useCores,
+  useForma,
+  useTextoAmpliado,
+} from '@/tema';
 
 /**
  * A tela "Hoje" — a mais aberta do app.
@@ -44,6 +51,14 @@ export default function Hoje() {
   const token = useToken();
   const { usuario } = useSessao();
   const [data, setData] = useState(hojeNoAparelho());
+  /**
+   * Duas colunas ou uma pilha. A mesma condição do `DuasColunas` — janela
+   * larga E fonte não ampliada —, aqui também porque é ela que decide ONDE o
+   * anel entra (ver o comentário longo, mais abaixo).
+   */
+  const { computador } = useForma();
+  const { empilhar } = useTextoAmpliado();
+  const lado = computador && !empilhar;
   // A folha de registro. Fechada por padrão; o botão "Registrar" a abre.
   const [folhaAberta, setFolhaAberta] = useState(false);
 
@@ -132,10 +147,14 @@ export default function Hoje() {
   const cabecalho = (
     <View style={{ gap: espaco.xs }}>
       {/*
-        O botão de Conversa está aqui pelo mesmo motivo que está nas outras
-        telas de destino (Rodada 7): ela saiu da barra de abas. "Hoje" é a
-        tela mais aberta do app, e era a única em que a Conversa não tinha
-        porta nenhuma.
+        A ENGRENAGEM, como em toda tela de destino (Rodada 8).
+
+        Aqui estava o botão de Conversa, posto na Rodada 7 quando a Conversa
+        saiu da barra de abas. Ela voltou para a barra — foi o pedido do dono —
+        e o canto superior direito passou a ser das configurações e da
+        acessibilidade, que é coisa de se procurar quando se precisa. O ponto
+        de mensagem nova foi junto com a Conversa: hoje ele vive sobre o ícone
+        dela, na barra, nas duas formas (pílula e trilho).
       */}
       <Linha gap={espaco.md} style={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <Linha gap={espaco.md} style={{ flexShrink: 1 }}>
@@ -147,7 +166,10 @@ export default function Hoje() {
           {/* Etiqueta de papel: diz de que lado do app a pessoa está. */}
           <Badge texto={t('comum.papelPaciente')} tom="principal" />
         </Linha>
-        <BotaoDeConversa />
+        <BotaoDeAjustes
+          rotulo={t('ajustes.abrir')}
+          onPress={() => router.push('/(paciente)/ajustes')}
+        />
       </Linha>
       {/*
         A CORRENTE SAIU DAQUI (spec 04).
@@ -225,6 +247,315 @@ export default function Hoje() {
       null)
     : null;
 
+  /*
+    AS DUAS COLUNAS DO COMPUTADOR (quadro `pac` do desenho aprovado).
+
+    No celular "Hoje" é uma pilha: o anel, o plano, o que foi registrado, a
+    rotina, o peso — e a semana mora em Progresso. No monitor cabem as duas
+    colunas que o desenho pede: à ESQUERDA a coluna da AÇÃO (o plano de hoje,
+    onde a pessoa marca o que comeu, com o registro e a rotina logo abaixo) e à
+    DIREITA a coluna do ACOMPANHAMENTO (o anel do dia, a semana e o peso). Ver
+    a causa e o efeito na mesma tela é a leitura que o celular não comporta.
+
+    **Abaixo de 1024 px, e com fonte ampliada, nada muda** — nem a ordem. O
+    `DuasColunas` empilha `principal` antes de `lateral`, e no celular a pilha
+    tem de continuar começando pelo anel; por isso a composição é escolhida
+    aqui, e não lá dentro: empilhada, a ordem é exatamente a de sempre (anel,
+    plano, registrar, registrados, rotina, peso). Cada forma tem UMA ordem, e
+    ela é a mesma para o olho e para o leitor de tela.
+  */
+  const anelDoDia = (
+    <>
+      {/*
+        Resumo do dia, em ANEL e não em barra.
+
+        O anel mostra o número no centro e a meta logo abaixo: é a leitura de
+        um segundo que a tela precisa ter ("quanto já comi hoje"), sem obrigar
+        a comparar a ponta de uma barra com o fim dela.
+
+        Qual grandeza o anel conta depende do que existe:
+         - com caloria e meta ligadas, conta kcal (e as refeições viram a
+           linha de apoio logo abaixo);
+         - com a exibição de calorias DESLIGADA, conta refeições cumpridas.
+        O anel nunca desaparece, e nenhum número aparece por ele existir.
+      */}
+      <Cartao style={{ gap: espaco.md }}>
+        <Linha style={{ justifyContent: 'space-between' }}>
+          <Txt tipo="secao">{t('hoje.seuDia')}</Txt>
+          <EtiquetaDeAderencia estado={dados.adherence.state} />
+        </Linha>
+        <Txt tipo="legenda" cor="fraco">{resumo.explicacao}</Txt>
+
+        <View style={{ alignItems: 'center', gap: espaco.sm }}>
+          {dados.totals && dados.goals?.kcal ? (
+            <>
+              <ProgressRing
+                valor={dados.totals.kcal}
+                meta={dados.goals.kcal}
+                rotulo={t('hoje.deKcal', { meta: inteiro(dados.goals.kcal) })}
+              />
+              <Txt tipo="legenda" cor="apagado">
+                {t('hoje.refeicoesCumpridas', {
+                  feitas: cumpridas,
+                  total: dados.plan.length,
+                })}
+              </Txt>
+            </>
+          ) : (
+            <>
+              <ProgressRing
+                valor={cumpridas}
+                meta={Math.max(1, dados.plan.length)}
+                unidade={t('hoje.unidadeRefeicoes')}
+                rotulo={t('hoje.deRefeicoes', { meta: dados.plan.length })}
+              />
+              {/* Sem meta de kcal o número registrado ainda vale, se veio. */}
+              {dados.totals ? (
+                <Txt tipo="legenda" cor="apagado">
+                  {inteiro(dados.totals.kcal)} {t('hoje.kcalRegistradas')}
+                </Txt>
+              ) : null}
+            </>
+          )}
+        </View>
+      </Cartao>
+    </>
+  );
+
+  const colunaDeAcao = (
+    <>
+      {/* O plano do dia */}
+      <View style={{ gap: espaco.md }}>
+        <Txt tipo="secao">{t('hoje.planoDeHoje')}</Txt>
+        {dados.plan.length === 0 ? (
+          <Cartao>
+            <Txt cor="fraco">{t('hoje.semPlano')}</Txt>
+          </Cartao>
+        ) : (
+          /*
+            Um cartão para o dia inteiro, uma LINHA por refeição.
+
+            Antes era um cartão alto por refeição: com cinco refeições era
+            preciso rolar para saber se faltava alguma, que é justamente a
+            pergunta que traz a pessoa a esta tela. A linha compacta cabe
+            toda na primeira dobra.
+
+            A descrição e as substituições NÃO sumiram: entram dentro da
+            linha, alinhadas com o nome. Compactar não é apagar.
+          */
+          <Cartao style={{ gap: espaco.xs, paddingHorizontal: espaco.xs }}>
+            {dados.plan.map((refeicao) => {
+              const feito = otimista[refeicao.id] ?? refeicao.done ?? false;
+              const ehAProxima = refeicao.id === proxima;
+              return (
+                <PlanMealRow
+                  key={refeicao.id}
+                  nome={refeicao.name}
+                  horario={refeicao.time}
+                  // A kcal planejada respeita a chave de exibição: a API
+                  // omite o campo, e aí nada é desenhado.
+                  kcal={
+                    refeicao.kcal != null
+                      ? t('hoje.kcalCurto', { kcal: inteiro(refeicao.kcal) })
+                      : null
+                  }
+                  feita={feito}
+                  proxima={ehAProxima}
+                  ocupado={marcandoRefeicao === refeicao.id}
+                  rotuloDeAcao={
+                    feito
+                      ? t('hoje.desmarcar', { refeicao: refeicao.name })
+                      : t('hoje.marcarComoFeita', { refeicao: refeicao.name })
+                  }
+                  onAlternar={() => void marcar(refeicao)}
+                >
+                  {refeicao.description || refeicao.substitutions || ehAProxima ? (
+                    <View style={{ paddingLeft: 28 + espaco.md, gap: espaco.xs }}>
+                      {ehAProxima ? (
+                        <Txt tipo="legenda" cor="principal">{t('hoje.proximaRefeicao')}</Txt>
+                      ) : null}
+                      {refeicao.description ? (
+                        <Txt tipo="legenda" cor="fraco">{refeicao.description}</Txt>
+                      ) : null}
+                      {refeicao.substitutions ? (
+                        <Linha gap={espaco.xs} style={{ alignItems: 'flex-start' }}>
+                          <Ionicons
+                            name="swap-horizontal"
+                            size={14}
+                            color={cores.textoApagado}
+                            style={{ marginTop: 2 }}
+                          />
+                          <Txt tipo="legenda" cor="apagado" style={{ flex: 1 }}>
+                            {refeicao.substitutions}
+                          </Txt>
+                        </Linha>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </PlanMealRow>
+              );
+            })}
+          </Cartao>
+        )}
+      </View>
+
+      {/*
+        REGISTRAR — um botão primário só, largo e rotulado.
+
+        Era o botão "+" central da barra de abas, com menu em leque, e foi
+        descartado com o aval do dono: barra de abas é navegação, não lugar
+        de ação, e gesto radial é caro para quem usa leitor de tela ou
+        controle por acionamento. O registro rápido ficou onde a pessoa já
+        está — nesta tela — e abre uma folha com alvos grandes e empilhados.
+
+        A ÁGUA não entra na folha de propósito: é o registro mais barato que
+        existe e tem toque direto no cartão de água, logo abaixo. Esconder um
+        toque atrás de dois seria piorar o que já estava bom.
+      */}
+      {dados.settings.diaryEnabled ? (
+        <Botao
+          titulo={t('hoje.abrirRegistro')}
+          icone="add-circle-outline"
+          onPress={() => setFolhaAberta(true)}
+        />
+      ) : null}
+
+      {/* O que foi registrado hoje */}
+      {dados.meals.length > 0 ? (
+        <View style={{ gap: espaco.md }}>
+          <Txt tipo="secao">{t('hoje.registradoHoje')}</Txt>
+          {dados.meals.map((refeicao) => (
+            <CartaoDeRefeicaoRegistrada
+              key={refeicao.id}
+              refeicao={refeicao}
+              token={token}
+              mostrarCalorias={dados.settings.showCalories}
+              onPress={() => router.push('/(paciente)/diario')}
+            >
+              {/*
+                A orientação do profissional, com um círculo de quem falou ao
+                lado — é o que faz a frase parecer dita por uma PESSOA e não
+                um aviso do sistema.
+
+                O círculo traz o emoji escolhido pelo nutricionista quando ele
+                escolheu um, e o ícone de pessoa quando não. A inicial do nome
+                dele ficaria melhor, mas `/me/today` não devolve esse nome
+                (ver o relatório ao orquestrador: depende do agente funcional).
+              */}
+              {refeicao.comments.map((comentario) => (
+                <Linha
+                  key={comentario.id}
+                  gap={espaco.sm}
+                  style={{
+                    backgroundColor: cores.principalFraco,
+                    borderRadius: raio.sm,
+                    padding: espaco.sm,
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <View
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: raio.cheio,
+                      backgroundColor: cores.cartao,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {comentario.emoji ? (
+                      <Txt>{comentario.emoji}</Txt>
+                    ) : (
+                      <Ionicons name="person" size={16} color={cores.principal} />
+                    )}
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    {comentario.body ? (
+                      <Txt tipo="legenda" style={{ flex: 1 }}>{comentario.body}</Txt>
+                    ) : null}
+                    <Txt tipo="legenda" cor="apagado">{t('hoje.doSeuNutricionista')}</Txt>
+                  </View>
+                </Linha>
+              ))}
+            </CartaoDeRefeicaoRegistrada>
+          ))}
+        </View>
+      ) : null}
+
+      {/* Rotina. A água vem antes, em cartão próprio (spec 03). */}
+      {dados.routine.length > 0 ? (
+        <View style={{ gap: espaco.md }}>
+          <Txt tipo="secao">{t('hoje.rotina')}</Txt>
+          {dados.routine
+            .filter((tarefa) => tarefa.kind === 'water')
+            .map((tarefa) => (
+              <CartaoDeAgua
+                key={tarefa.id}
+                tarefa={tarefa}
+                data={data}
+                aoRegistrar={recarregar}
+              />
+            ))}
+          {dados.routine.filter((tarefa) => tarefa.kind !== 'water').map((tarefa) => (
+            <Cartao key={tarefa.id} onPress={() => void marcarTarefa(tarefa)}>
+              <Linha style={{ justifyContent: 'space-between' }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt tipo="corpoForte">{tarefa.label}</Txt>
+                  {tarefa.done && tarefa.value != null ? (
+                    <Txt tipo="legenda" cor="apagado">
+                      {inteiro(tarefa.value)} {tarefa.unit ?? ''}
+                    </Txt>
+                  ) : tarefa.target != null ? (
+                    <Txt tipo="legenda" cor="apagado">
+                      {t('hoje.metaDaTarefa', {
+                        valor: `${inteiro(tarefa.target)} ${tarefa.unit ?? ''}`.trim(),
+                      })}
+                    </Txt>
+                  ) : null}
+                </View>
+                <Ionicons
+                  name={tarefa.done ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={28}
+                  color={tarefa.done ? cores.principal : cores.textoApagado}
+                />
+              </Linha>
+            </Cartao>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+
+  const cartaoDePeso = (
+    <>
+      {/* Peso — só existe se a chave de peso estiver ligada */}
+      {dados.settings.showWeight ? (
+        <Cartao style={{ gap: espaco.md }}>
+          <Linha style={{ justifyContent: 'space-between' }}>
+            <Txt tipo="secao">{t('hoje.peso')}</Txt>
+            <Botao
+              titulo={t('hoje.registrar')}
+              variante="texto"
+              onPress={() => router.push('/(paciente)/progresso')}
+            />
+          </Linha>
+          {dados.lastWeight ? (
+            <View style={{ gap: 2 }}>
+              <Txt tipo="numero">{dados.lastWeight.weightKg.toLocaleString('pt-BR')} kg</Txt>
+              <Txt tipo="legenda" cor="apagado">
+                {t('hoje.pesoEm', { data: dataRelativa(dados.lastWeight.date).toLowerCase() })}
+              </Txt>
+            </View>
+          ) : (
+            <Txt cor="fraco">{t('hoje.semPeso')}</Txt>
+          )}
+        </Cartao>
+      ) : null}
+    </>
+  );
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
@@ -254,285 +585,30 @@ export default function Hoje() {
           <CartaoDeMarco marco={dados.milestones.novo} aoDispensar={recarregar} />
         ) : null}
 
-        {/*
-          Resumo do dia, em ANEL e não em barra.
-
-          O anel mostra o número no centro e a meta logo abaixo: é a leitura de
-          um segundo que a tela precisa ter ("quanto já comi hoje"), sem obrigar
-          a comparar a ponta de uma barra com o fim dela.
-
-          Qual grandeza o anel conta depende do que existe:
-           - com caloria e meta ligadas, conta kcal (e as refeições viram a
-             linha de apoio logo abaixo);
-           - com a exibição de calorias DESLIGADA, conta refeições cumpridas.
-          O anel nunca desaparece, e nenhum número aparece por ele existir.
-        */}
-        <Cartao style={{ gap: espaco.md }}>
-          <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt tipo="secao">{t('hoje.seuDia')}</Txt>
-            <EtiquetaDeAderencia estado={dados.adherence.state} />
-          </Linha>
-          <Txt tipo="legenda" cor="fraco">{resumo.explicacao}</Txt>
-
-          <View style={{ alignItems: 'center', gap: espaco.sm }}>
-            {dados.totals && dados.goals?.kcal ? (
+        {lado ? (
+          <DuasColunas
+            principal={colunaDeAcao}
+            lateral={
               <>
-                <ProgressRing
-                  valor={dados.totals.kcal}
-                  meta={dados.goals.kcal}
-                  rotulo={t('hoje.deKcal', { meta: inteiro(dados.goals.kcal) })}
-                />
-                <Txt tipo="legenda" cor="apagado">
-                  {t('hoje.refeicoesCumpridas', {
-                    feitas: cumpridas,
-                    total: dados.plan.length,
-                  })}
-                </Txt>
-              </>
-            ) : (
-              <>
-                <ProgressRing
-                  valor={cumpridas}
-                  meta={Math.max(1, dados.plan.length)}
-                  unidade={t('hoje.unidadeRefeicoes')}
-                  rotulo={t('hoje.deRefeicoes', { meta: dados.plan.length })}
-                />
-                {/* Sem meta de kcal o número registrado ainda vale, se veio. */}
-                {dados.totals ? (
-                  <Txt tipo="legenda" cor="apagado">
-                    {inteiro(dados.totals.kcal)} {t('hoje.kcalRegistradas')}
-                  </Txt>
-                ) : null}
-              </>
-            )}
-          </View>
-        </Cartao>
-
-        {/* O plano do dia */}
-        <View style={{ gap: espaco.md }}>
-          <Txt tipo="secao">{t('hoje.planoDeHoje')}</Txt>
-          {dados.plan.length === 0 ? (
-            <Cartao>
-              <Txt cor="fraco">{t('hoje.semPlano')}</Txt>
-            </Cartao>
-          ) : (
-            /*
-              Um cartão para o dia inteiro, uma LINHA por refeição.
-
-              Antes era um cartão alto por refeição: com cinco refeições era
-              preciso rolar para saber se faltava alguma, que é justamente a
-              pergunta que traz a pessoa a esta tela. A linha compacta cabe
-              toda na primeira dobra.
-
-              A descrição e as substituições NÃO sumiram: entram dentro da
-              linha, alinhadas com o nome. Compactar não é apagar.
-            */
-            <Cartao style={{ gap: espaco.xs, paddingHorizontal: espaco.xs }}>
-              {dados.plan.map((refeicao) => {
-                const feito = otimista[refeicao.id] ?? refeicao.done ?? false;
-                const ehAProxima = refeicao.id === proxima;
-                return (
-                  <PlanMealRow
-                    key={refeicao.id}
-                    nome={refeicao.name}
-                    horario={refeicao.time}
-                    // A kcal planejada respeita a chave de exibição: a API
-                    // omite o campo, e aí nada é desenhado.
-                    kcal={
-                      refeicao.kcal != null
-                        ? t('hoje.kcalCurto', { kcal: inteiro(refeicao.kcal) })
-                        : null
-                    }
-                    feita={feito}
-                    proxima={ehAProxima}
-                    ocupado={marcandoRefeicao === refeicao.id}
-                    rotuloDeAcao={
-                      feito
-                        ? t('hoje.desmarcar', { refeicao: refeicao.name })
-                        : t('hoje.marcarComoFeita', { refeicao: refeicao.name })
-                    }
-                    onAlternar={() => void marcar(refeicao)}
-                  >
-                    {refeicao.description || refeicao.substitutions || ehAProxima ? (
-                      <View style={{ paddingLeft: 28 + espaco.md, gap: espaco.xs }}>
-                        {ehAProxima ? (
-                          <Txt tipo="legenda" cor="principal">{t('hoje.proximaRefeicao')}</Txt>
-                        ) : null}
-                        {refeicao.description ? (
-                          <Txt tipo="legenda" cor="fraco">{refeicao.description}</Txt>
-                        ) : null}
-                        {refeicao.substitutions ? (
-                          <Linha gap={espaco.xs} style={{ alignItems: 'flex-start' }}>
-                            <Ionicons
-                              name="swap-horizontal"
-                              size={14}
-                              color={cores.textoApagado}
-                              style={{ marginTop: 2 }}
-                            />
-                            <Txt tipo="legenda" cor="apagado" style={{ flex: 1 }}>
-                              {refeicao.substitutions}
-                            </Txt>
-                          </Linha>
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </PlanMealRow>
-                );
-              })}
-            </Cartao>
-          )}
-        </View>
-
-        {/*
-          REGISTRAR — um botão primário só, largo e rotulado.
-
-          Era o botão "+" central da barra de abas, com menu em leque, e foi
-          descartado com o aval do dono: barra de abas é navegação, não lugar
-          de ação, e gesto radial é caro para quem usa leitor de tela ou
-          controle por acionamento. O registro rápido ficou onde a pessoa já
-          está — nesta tela — e abre uma folha com alvos grandes e empilhados.
-
-          A ÁGUA não entra na folha de propósito: é o registro mais barato que
-          existe e tem toque direto no cartão de água, logo abaixo. Esconder um
-          toque atrás de dois seria piorar o que já estava bom.
-        */}
-        {dados.settings.diaryEnabled ? (
-          <Botao
-            titulo={t('hoje.abrirRegistro')}
-            icone="add-circle-outline"
-            onPress={() => setFolhaAberta(true)}
-          />
-        ) : null}
-
-        {/* O que foi registrado hoje */}
-        {dados.meals.length > 0 ? (
-          <View style={{ gap: espaco.md }}>
-            <Txt tipo="secao">{t('hoje.registradoHoje')}</Txt>
-            {dados.meals.map((refeicao) => (
-              <CartaoDeRefeicaoRegistrada
-                key={refeicao.id}
-                refeicao={refeicao}
-                token={token}
-                mostrarCalorias={dados.settings.showCalories}
-                onPress={() => router.push('/(paciente)/diario')}
-              >
+                {anelDoDia}
                 {/*
-                  A orientação do profissional, com um círculo de quem falou ao
-                  lado — é o que faz a frase parecer dita por uma PESSOA e não
-                  um aviso do sistema.
-
-                  O círculo traz o emoji escolhido pelo nutricionista quando ele
-                  escolheu um, e o ícone de pessoa quando não. A inicial do nome
-                  dele ficaria melhor, mas `/me/today` não devolve esse nome
-                  (ver o relatório ao orquestrador: depende do agente funcional).
+                  A semana ao lado do dia: no celular ela mora em Progresso, e
+                  continua lá. A busca dela sai depois da abertura e só existe
+                  nesta coluna — o celular não paga por uma coluna que não tem.
+                  Ver `funcionalidades/progresso/cartao-da-semana.tsx`.
                 */}
-                {refeicao.comments.map((comentario) => (
-                  <Linha
-                    key={comentario.id}
-                    gap={espaco.sm}
-                    style={{
-                      backgroundColor: cores.principalFraco,
-                      borderRadius: raio.sm,
-                      padding: espaco.sm,
-                      alignItems: 'flex-start',
-                    }}
-                  >
-                    <View
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: raio.cheio,
-                        backgroundColor: cores.cartao,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {comentario.emoji ? (
-                        <Txt>{comentario.emoji}</Txt>
-                      ) : (
-                        <Ionicons name="person" size={16} color={cores.principal} />
-                      )}
-                    </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      {comentario.body ? (
-                        <Txt tipo="legenda" style={{ flex: 1 }}>{comentario.body}</Txt>
-                      ) : null}
-                      <Txt tipo="legenda" cor="apagado">{t('hoje.doSeuNutricionista')}</Txt>
-                    </View>
-                  </Linha>
-                ))}
-              </CartaoDeRefeicaoRegistrada>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Rotina. A água vem antes, em cartão próprio (spec 03). */}
-        {dados.routine.length > 0 ? (
-          <View style={{ gap: espaco.md }}>
-            <Txt tipo="secao">{t('hoje.rotina')}</Txt>
-            {dados.routine
-              .filter((tarefa) => tarefa.kind === 'water')
-              .map((tarefa) => (
-                <CartaoDeAgua
-                  key={tarefa.id}
-                  tarefa={tarefa}
-                  data={data}
-                  aoRegistrar={recarregar}
-                />
-              ))}
-            {dados.routine.filter((tarefa) => tarefa.kind !== 'water').map((tarefa) => (
-              <Cartao key={tarefa.id} onPress={() => void marcarTarefa(tarefa)}>
-                <Linha style={{ justifyContent: 'space-between' }}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Txt tipo="corpoForte">{tarefa.label}</Txt>
-                    {tarefa.done && tarefa.value != null ? (
-                      <Txt tipo="legenda" cor="apagado">
-                        {inteiro(tarefa.value)} {tarefa.unit ?? ''}
-                      </Txt>
-                    ) : tarefa.target != null ? (
-                      <Txt tipo="legenda" cor="apagado">
-                        {t('hoje.metaDaTarefa', {
-                          valor: `${inteiro(tarefa.target)} ${tarefa.unit ?? ''}`.trim(),
-                        })}
-                      </Txt>
-                    ) : null}
-                  </View>
-                  <Ionicons
-                    name={tarefa.done ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={28}
-                    color={tarefa.done ? cores.principal : cores.textoApagado}
-                  />
-                </Linha>
-              </Cartao>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Peso — só existe se a chave de peso estiver ligada */}
-        {dados.settings.showWeight ? (
-          <Cartao style={{ gap: espaco.md }}>
-            <Linha style={{ justifyContent: 'space-between' }}>
-              <Txt tipo="secao">{t('hoje.peso')}</Txt>
-              <Botao
-                titulo={t('hoje.registrar')}
-                variante="texto"
-                onPress={() => router.push('/(paciente)/progresso')}
-              />
-            </Linha>
-            {dados.lastWeight ? (
-              <View style={{ gap: 2 }}>
-                <Txt tipo="numero">{dados.lastWeight.weightKg.toLocaleString('pt-BR')} kg</Txt>
-                <Txt tipo="legenda" cor="apagado">
-                  {t('hoje.pesoEm', { data: dataRelativa(dados.lastWeight.date).toLowerCase() })}
-                </Txt>
-              </View>
-            ) : (
-              <Txt cor="fraco">{t('hoje.semPeso')}</Txt>
-            )}
-          </Cartao>
-        ) : null}
+                {ehHoje ? <CartaoDaSemana /> : null}
+                {cartaoDePeso}
+              </>
+            }
+          />
+        ) : (
+          <>
+            {anelDoDia}
+            {colunaDeAcao}
+            {cartaoDePeso}
+          </>
+        )}
 
         {/* Ver outro dia */}
         <Linha gap={espaco.md} style={{ justifyContent: 'center' }}>
