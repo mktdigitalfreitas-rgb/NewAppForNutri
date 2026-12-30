@@ -1,0 +1,20 @@
+{
+  "//": "Só o miolo das funções entra aqui. index.ts usa globais do Deno (Deno.serve, Deno.env), cujos tipos não estão instaladas neste repositório — por isso ele é fino de propósito e toda a lógica mora em manifesto.ts, que é conferida aqui e testada por scripts/verifica-atualizacoes.mjs.",
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": []
+  },
+  "include": ["functions/*/manifesto.ts"]
+}

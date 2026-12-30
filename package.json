@@ -2,6 +2,7 @@
   "name": "nutriapp",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
   "description": "App do nutricionista: API em api/ e aplicativo Expo em app/",
   "scripts": {
     "instalar": "npm --prefix api ci && npm --prefix app ci",
@@ -14,6 +15,8 @@
     "eval": "cd api && npm run eval",
     "docs:api": "node scripts/gerar-api-md.mjs",
     "dev:api": "cd api && npm run dev",
-    "dev:app": "cd app && npx expo start"
+    "dev:app": "cd app && npx expo start",
+    "publicar:atualizacao": "node scripts/publicar-atualizacao.mjs",
+    "check:atualizacoes": "node scripts/verifica-atualizacoes.mjs"
   }
 }
