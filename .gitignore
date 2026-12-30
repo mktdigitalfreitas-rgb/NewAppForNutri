@@ -35,3 +35,7 @@ maven-espelho/
 *.zip
 *.apk
 api-bundle.mjs
+
+# A chave privada de assinatura das atualizações pelo ar. Mora FORA do
+# repositório (~/.chaves-nutriapp/); esta linha é a segunda tranca.
+*private-key.pem

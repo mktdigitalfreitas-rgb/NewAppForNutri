@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Assinatura das atualizações pelo ar.
+# O certificado e a chave PÚBLICA pertencem ao repositório: é o certificado que
+# vai gravado dentro do APK (`updates.codeSigningCertificate`) e é com ele que
+# o aparelho recusa pacote que não foi assinado por nós.
+!assinatura-de-atualizacoes/certificate.pem
+!assinatura-de-atualizacoes/public-key.pem
+# A chave PRIVADA, nunca. Quem a tem publica código no celular dos pacientes.
+*private-key.pem
