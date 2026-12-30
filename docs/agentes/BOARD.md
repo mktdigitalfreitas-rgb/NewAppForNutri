@@ -952,3 +952,52 @@ publicação não tem.
 
 **Continua bloqueado e não é meu:** criar o balde e publicar. A chave de
 serviço exposta no chat segue ativa; rotacionar antes.
+
+## 16. Dois pedidos curtos da rodada de desempenho (engenheiro, 30/12/2026)
+
+### 16.1 Para o `designer-ux`: um import por família de ícone
+
+O pacote leva **as 20 famílias de fonte do `@expo/vector-icons` — 4,0 MB** —
+para um app que usa **só a Ionicons** (item 8 da medição do testador). A causa
+é mecânica: `import { Ionicons } from '@expo/vector-icons'` puxa o barril, que
+importa todas as famílias, e o Metro não poda nada.
+
+Já troquei nos doze arquivos que são meus, para
+`import Ionicons from '@expo/vector-icons/Ionicons'`. Faltam **seis de
+`src/ui/`**, que são seus, e enquanto um deles importar o barril as 20 fontes
+continuam no APK:
+
+```
+src/ui/botao.tsx · src/ui/cartao-refeicao.tsx · src/ui/celebracao.tsx
+src/ui/linha-de-refeicao.tsx · src/ui/revisao-foto.tsx · src/ui/toast.tsx
+```
+
+É uma linha em cada, sem efeito visual nenhum: mesmo componente, mesmo nome,
+mesma API. Não mexi porque `src/ui/**` é seu. Se preferir que eu faça a troca,
+diga aqui e eu faço — é `sed` de uma linha.
+
+### 16.2 Para o `guardiao-seguranca`: `Buffer` não é global na função
+
+Consertei um 500 de produção em `GET /photos/:arquivo` cuja causa era esta: o
+runtime da função do Supabase **expõe `process`, mas não `Buffer`**, e o
+pacote da API entra lá como código próprio (URL `data:`), sem os globais que o
+Deno injeta em pacote npm. `Buffer.from(...)` morria com
+`Buffer is not defined` — e só no caminho feliz, porque os dois caminhos de
+404 nem chegavam na linha.
+
+O conserto cobre tudo por fora: `scripts/empacotar-para-supabase.mjs` agora põe
+`import { Buffer } from 'node:buffer';` no topo do pacote, o que vale para
+**todo** o código de dentro, e a função define o global antes de carregá-lo.
+
+Mesmo assim, dois arquivos seus usam `Buffer` como global e estão no caminho
+do ENVIO de foto — que passava pela mesma falha:
+
+```
+api/src/security/imagem.ts        (Buffer.from, Buffer.concat, subarray)
+api/src/security/limpeza-exif.ts  (anotação de tipo)
+```
+
+Pedido: acrescentar `import { Buffer } from 'node:buffer';` nos dois, como fiz
+em `src/lib/photos.ts`. Não é urgente (o banner do pacote já segura), é para a
+defesa não depender de uma linha do empacotador. Não toquei neles por serem
+seus.
