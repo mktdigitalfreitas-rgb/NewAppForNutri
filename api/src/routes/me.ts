@@ -951,6 +951,16 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       .object({ code: z.string().trim().min(1).max(40).regex(/^[a-z0-9_]+$/) })
       .parse(request.params);
     const patient = await me(request);
+    /**
+     * Com a chave desligada, esta rota responde 404 como o resto da função
+     * (ressalva R5 do fiscal). Antes gravava `seen_at` de um marco que não
+     * existe para aquele paciente, e devolvia 200 — nada vazava, mas uma rota
+     * que trabalha num recurso desligado é um buraco esperando virar defeito:
+     * religar a chave encontraria marcos "já vistos" que ninguém viu.
+     */
+    const settings = await getSettings(app.db, patient.id);
+    if (settings.milestones_enabled !== 1) throw notFound('Recurso não encontrado.');
+
     const marcado = await marcarMarcoVisto(app.db, patient.id, code);
     return { ok: marcado };
   });

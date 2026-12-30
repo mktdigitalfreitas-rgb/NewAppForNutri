@@ -264,8 +264,19 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /**
-   * Troca de senha. Exige a senha atual, EXCETO no primeiro acesso do
-   * paciente, que entrou com uma senha provisória que ele não escolheu.
+   * Troca de senha.
+   *
+   * A senha atual é exigida sempre que a pessoa já escolheu uma. No primeiro
+   * acesso do paciente — que entrou com a provisória que o profissional lhe
+   * passou — ela é OPCIONAL, mas **conferida quando vem**.
+   *
+   * Esta última parte é o conserto desta rodada. A tela do primeiro acesso
+   * mostra o campo "senha atual" e o enviava; o servidor nem olhava, porque o
+   * ramo inteiro ficava atrás de `must_change_password !== 1`. Era um campo
+   * decorativo: a pessoa digitava qualquer coisa e passava. Agora, se o campo
+   * vier preenchido, ele tem de bater — em qualquer um dos dois casos. Vir
+   * vazio continua valendo no primeiro acesso, porque quem está ali já provou
+   * que tinha a senha provisória: foi com ela que entrou.
    */
   app.post('/auth/change-password', { preHandler: requireAuth }, async (request) => {
     const body = z
@@ -278,11 +289,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const user = await findUserById(app.db, request.auth.sub);
     if (!user) throw unauthorized();
 
-    if (user.must_change_password !== 1) {
-      if (!body.currentPassword) throw badRequest('Informe a sua senha atual.');
-      if (!(await verifyPassword(body.currentPassword, user.password_hash))) {
-        throw badRequest('A senha atual está incorreta.');
-      }
+    const senhaAtual = (body.currentPassword ?? '').length > 0 ? body.currentPassword! : null;
+    if (user.must_change_password !== 1 && senhaAtual === null) {
+      throw badRequest('Informe a sua senha atual.');
+    }
+    if (senhaAtual !== null && !(await verifyPassword(senhaAtual, user.password_hash))) {
+      throw badRequest('A senha atual está incorreta.');
     }
     if (body.newPassword === body.currentPassword) {
       throw badRequest('A nova senha precisa ser diferente da atual.');

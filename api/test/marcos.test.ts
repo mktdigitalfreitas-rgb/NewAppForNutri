@@ -188,6 +188,17 @@ describe('os marcos no servidor', () => {
       expect(JSON.stringify(r.body), url).not.toContain('refeicoes_10');
     }
 
+    /**
+     * E a rota de "já vi este marco" responde 404, como o resto da função
+     * (ressalva R5 do fiscal). Com 200 ela gravava `seen_at` de um marco que
+     * não existe para aquele paciente — e religar a chave encontraria marcos
+     * "já vistos" que ninguém viu.
+     */
+    const visto = await chamar(h.app, 'POST', '/me/milestones/primeira_refeicao/seen', {
+      token: joao.token,
+    });
+    expect(visto.status).toBe(404);
+
     // E o profissional continua vendo o histórico na ficha.
     const ficha = await chamar(h.app, 'GET', `/patients/${joao.id}`, { token: ana.token });
     expect(ficha.body.milestones.length).toBeGreaterThan(0);
