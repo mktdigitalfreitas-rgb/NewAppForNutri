@@ -17,6 +17,7 @@ import { PERGUNTAS, TEXTO_DE_ABERTURA } from './intake/perguntas.js';
 import { photoRoutes } from './routes/photos.js';
 import { erroParaLog } from './security/logs.js';
 import { chaveDeLimite } from './security/limites.js';
+import { origemPermitida } from './cors.js';
 
 export interface BuildOptions {
   /** Banco já aberto (os testes passam um PGlite em memória). */
@@ -34,9 +35,17 @@ export interface BuildOptions {
   triagem?: ConjuntoDeTriagem;
   databaseUrl?: string;
   logger?: boolean;
+  /**
+   * Os endereços de navegador autorizados. O padrão é o que está configurado
+   * em `CORS_ORIGIN`; os testes passam a sua lista, porque é a configuração
+   * que precisa ser provada nos dois estados (dentro e fora da lista).
+   */
+  corsOrigins?: string[];
 }
 
 export async function buildApp(options: BuildOptions = {}): Promise<FastifyInstance> {
+  const corsOrigins = options.corsOrigins ?? config.corsOrigins;
+
   const app = Fastify({
     logger:
       options.logger ??
@@ -62,7 +71,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     // ver qualquer coisa. Sem CORS (o caso do celular), fica no padrão
     // restritivo.
     crossOriginResourcePolicy: {
-      policy: config.corsOrigin ? 'cross-origin' : 'same-site',
+      policy: corsOrigins.length > 0 ? 'cross-origin' : 'same-site',
     },
   });
 
@@ -100,15 +109,22 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
    * OPTIONS — e um 404 reprova a sondagem, então a requisição de verdade
    * nunca saía. Por isso o OPTIONS é respondido aqui, com 204.
    */
-  if (config.corsOrigin) {
-    app.addHook('onSend', async (_request, reply) => {
-      reply.header('Access-Control-Allow-Origin', config.corsOrigin);
+  if (corsOrigins.length > 0) {
+    app.addHook('onSend', async (request, reply) => {
+      // `Vary: Origin` SEMPRE, inclusive quando a origem é recusada: a
+      // resposta passou a depender do cabeçalho `Origin`, e sem isto um cache
+      // compartilhado serviria a resposta de uma origem para outra.
+      reply.header('Vary', 'Origin');
+      const permitida = origemPermitida(corsOrigins, request.headers.origin);
+      // Fora da lista (ou sem `Origin`): nenhum cabeçalho de CORS. O navegador
+      // barra sozinho; quem não é navegador nunca precisou deles.
+      if (!permitida) return;
+      // A origem QUE BATEU, uma só. Mandar a lista inteira é cabeçalho
+      // inválido, e `*` abriria a API para qualquer site.
+      reply.header('Access-Control-Allow-Origin', permitida);
       reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       reply.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       reply.header('Access-Control-Max-Age', '600');
-      // A origem permitida varia com a configuração: sem isto, um cache
-      // compartilhado poderia servir a resposta de uma origem para outra.
-      reply.header('Vary', 'Origin');
     });
 
     app.options('/*', async (_request, reply) => reply.code(204).send());

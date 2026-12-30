@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { listaDeOrigens } from './cors.js';
 
 /**
  * Carrega o arquivo `.env`, se existir.
@@ -130,7 +131,14 @@ export const config = {
   storageBucket: env.SUPABASE_STORAGE_BUCKET ?? 'refeicoes',
   uploadsDir: env.UPLOADS_DIR ?? path.resolve(process.cwd(), 'uploads'),
 
-  corsOrigin: env.CORS_ORIGIN ?? '',
+  /**
+   * Os endereços de navegador autorizados, em LISTA separada por vírgula.
+   *
+   * Um só era o bastante enquanto houve um só site. Quando o site mudou de
+   * hospedagem, trocar o endereço aqui derrubou o anterior no mesmo instante.
+   * Ver `src/cors.ts`.
+   */
+  corsOrigins: listaDeOrigens(env.CORS_ORIGIN ?? ''),
 
   analysis: {
     apiKey: env.ANTHROPIC_API_KEY ?? '',
