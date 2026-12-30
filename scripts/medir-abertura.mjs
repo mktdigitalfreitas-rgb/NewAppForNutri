@@ -189,6 +189,10 @@ function construir() {
   }
 }
 
+/** Pedidos vistos pela API de mentira na medição em curso. */
+let pedidos = [];
+let inicioDaMedicao = Date.now();
+
 function servir() {
   return new Promise((resolve) => {
     const servidor = createServer((req, res) => {
@@ -197,6 +201,20 @@ function servir() {
       // A API de mentira, com atraso controlado. `/me/today` responde o dia
       // do paciente; o resto responde a identidade.
       if (url.pathname.startsWith('/api/')) {
+        /*
+          QUEM PEDIU O QUÊ, E QUANDO.
+
+          A régua media o tempo das etapas, mas não dizia QUAIS pedidos saem
+          durante a abertura — e essa é a pergunta que volta a cada rodada
+          ("isto não voltou para o caminho da abertura, voltou?"). Agora a API
+          de mentira anota cada pedido com o instante dele, e o relatório
+          imprime a lista em ordem. Um pedido novo aparecendo antes do
+          conteúdo é visível sem ninguém precisar ler o código.
+        */
+        pedidos.push({
+          caminho: url.pathname.replace('/api', ''),
+          em: Date.now() - inicioDaMedicao,
+        });
         // Modo avião: a conexão cai, como cai no celular sem rede.
         if (SEM_REDE) {
           req.destroy();
@@ -310,6 +328,8 @@ async function medir(nome, caminho, { aquecer = false, prova = PROVA_PADRAO } = 
   const segundos = Math.ceil(ATRASO / 1000) + 10;
   const perfil = join(tmpdir(), `nutriapp-chrome-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
   recarregandoNaSonda = aquecer;
+  pedidos = [];
+  inicioDaMedicao = Date.now();
   const saida = await abrirNoChrome(caminho, aquecer ? segundos * 2 : segundos, perfil);
   recarregandoNaSonda = false;
   let linhas = linhasDeAbertura(saida);
@@ -327,6 +347,15 @@ async function medir(nome, caminho, { aquecer = false, prova = PROVA_PADRAO } = 
   for (const linha of linhas) console.log(`  ${linha}`);
   if (!linhas.some((l) => l.includes('texto-na-tela='))) {
     console.log('  ATENÇÃO: o conteúdo não chegou a aparecer nesta abertura.');
+  }
+  if (pedidos.length > 0) {
+    // Os tempos contam do disparo do Chrome, então valem em ORDEM e em
+    // distância entre si; o zero deles não é o zero das marcas.
+    console.log(
+      `  pedidos à API: ${pedidos.map((p) => `${p.caminho}@${p.em}ms`).join(' → ')}`,
+    );
+  } else {
+    console.log('  pedidos à API: nenhum.');
   }
 }
 

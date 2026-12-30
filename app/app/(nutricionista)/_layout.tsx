@@ -1,6 +1,7 @@
 import { Tabs, useRouter, useSegments } from 'expo-router';
 import { useMemo } from 'react';
 import { useSessao } from '@/estado/sessao';
+import { destinosDoNutricionista } from '@/funcionalidades/navegacao/destinos-do-nutricionista';
 import { t } from '@/i18n';
 import { useCores } from '@/tema';
 import {
@@ -55,19 +56,13 @@ export default function LayoutDoNutricionista() {
     nome ? `${nome.split(' ')[0]} (${t('papeis.marcaDaAba')})` : null,
   ]);
 
-  const destinos: DestinoDeAba[] = useMemo(
-    () => [
-      { rota: 'index', rotulo: t('abas.pacientes'), icone: 'people-outline', iconeAtivo: 'people' },
-      { rota: 'feed', rotulo: t('abas.atividade'), icone: 'pulse-outline', iconeAtivo: 'pulse' },
-      {
-        rota: 'ferramentas',
-        rotulo: t('abas.ferramentas'),
-        icone: 'construct-outline',
-        iconeAtivo: 'construct',
-      },
-    ],
-    [],
-  );
+  /*
+    A lista vem de um módulo (Rodada 8): a ficha de um paciente é uma pilha
+    FORA das abas e desenha o mesmo trilho, com os mesmos destinos. Duas
+    cópias divergiriam no primeiro item novo, e a navegação piscaria ao abrir
+    um paciente no computador.
+  */
+  const destinos: DestinoDeAba[] = useMemo(() => destinosDoNutricionista(), []);
 
   return (
     <ProvedorDeRecolhimento>

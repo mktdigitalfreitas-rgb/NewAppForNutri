@@ -1011,6 +1011,8 @@ export const ptBR = {
   },
 
   fichaIndex: {
+    /** O nome da tela no título da aba do navegador (quadro `papeis`). */
+    tituloDaAba: 'Ficha do paciente',
     carregando: 'Abrindo a ficha…',
     voltar: 'Voltar',
     fechar: 'Fechar',
@@ -1129,6 +1131,14 @@ export const ptBR = {
     textoSemPacientes:
       'Cadastre o primeiro paciente, ou passe o seu Código do Profissional para ele se cadastrar sozinho.',
     textoFiltroVazio: 'Troque o filtro ou limpe a busca para ver os outros.',
+    /*
+     * O lado direito do painel do computador antes de a pessoa escolher
+     * alguém (quadro `nutri`). No celular isto não existe: lá a lista é a
+     * tela inteira, e não há "lado direito" para convidar a nada.
+     */
+    escolhaUmPaciente: 'Escolha um paciente',
+    textoEscolhaUmPaciente:
+      'A ficha abre aqui, ao lado da lista. Você troca de paciente sem perder quem está esperando.',
     cadastrarPaciente: 'Cadastrar paciente',
     verTodos: 'Ver todos',
     abrirFicha: 'Abrir a ficha de {nome}',

@@ -89,8 +89,19 @@ describe('o vão de baixo das telas', () => {
     }
   });
 
-  it('nenhuma tela de aba desliga a reserva da barra', () => {
+  /**
+   * A exceção, e por que ela é estreita.
+   *
+   * Uma tela de aba não mexe na reserva da barra: foi assim que o vão ficou
+   * errado quando a pílula mudou de altura. A única dispensa é a tela que, no
+   * computador, se desenha DENTRO do painel de pacientes — lá quem reserva o
+   * espaço do trilho é o painel, e a moldura reservá-lo de novo abriria 240 px
+   * de buraco à esquerda da ficha. A dispensa exige a palavra `Painel` no
+   * arquivo: ninguém a ganha por engano.
+   */
+  it('nenhuma tela de aba desliga a reserva da barra (salvo dentro do painel)', () => {
     for (const { arquivo, fonte } of comPilula) {
+      if (fonte.includes('PainelDePacientes')) continue;
       expect(
         fonte.includes('comBarraDeAbas'),
         `${arquivo} mexe na reserva da barra, e tem barra`,
