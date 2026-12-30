@@ -1,5 +1,6 @@
 # Dependências e saídas de build
-node_modules/
+node_modules
+/**/node_modules
 dist/
 .expo/
 web-build/
