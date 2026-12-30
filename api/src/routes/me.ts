@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { analyzeMealPhoto } from '../analysis/index.js';
+import { analisarTexto } from '../analysis/texto.js';
 import { hasQuotaLeft, recordFeedback, registerAnalysis } from '../data/analysis.js';
 import { adherenceForRange, currentStreak, weekSummary } from '../data/adherence.js';
 import { findFoodById, nutrientsFor } from '../data/foods.js';
@@ -764,6 +765,55 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         settings.show_calories === 1
           ? result.items
           : result.items.map((item) => ({ name: item.name, grams: item.grams, source: item.source })),
+    };
+  });
+
+  /**
+   * Registro por TEXTO LIVRE: a pessoa escreve o que comeu.
+   *
+   * Nada é salvo: devolve os itens para a MESMA tela de revisão da foto, onde
+   * ela confere as quantidades e grava por `POST /me/meals` (origin
+   * `text_ai`).
+   *
+   * O que esta rota garante, e a tela precisa respeitar:
+   *
+   *  - Toda caloria vem da tabela TACO (nutriente por 100 g × gramas). Não há
+   *    número escrito por modelo nenhum.
+   *  - `quantidadeInformada: false` quer dizer "estes gramas são uma porção
+   *    sugerida por nós" — a tela tem de mostrar isso e deixar corrigir.
+   *  - `naoReconhecidos` são os alimentos que não estão na base. Eles NÃO
+   *    viram item e não entram em conta nenhuma: chutar uma caloria para eles
+   *    seria o silêncio que o PRD §2.4 proíbe.
+   *
+   * Não gasta cota de IA porque não chama IA (ver `src/analysis/texto.ts`), e
+   * por isso funciona também no servidor sem chave — que é o caminho que o
+   * PRD manda oferecer quando a foto não é possível.
+   */
+  app.post('/me/analyze-text', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({ text: z.string().trim().min(2, 'Escreva o que você comeu.').max(500) })
+      .parse(request.body);
+
+    const patient = await me(request);
+    await requireFeature(patient.id, 'diary_enabled', 'O diário está desativado na sua conta.');
+    const settings = await getSettings(app.db, patient.id);
+
+    const resultado = await analisarTexto(app.db, body.text);
+    return {
+      ...resultado,
+      // Sem a chave de calorias, o item vem só com nome e quantidade — a
+      // mesma regra da análise de foto.
+      items:
+        settings.show_calories === 1
+          ? resultado.items
+          : resultado.items.map((item) => ({
+              name: item.name,
+              nomeNaBase: item.nomeNaBase,
+              texto: item.texto,
+              grams: item.grams,
+              source: item.source,
+              quantidadeInformada: item.quantidadeInformada,
+            })),
     };
   });
 
