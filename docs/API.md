@@ -4,7 +4,7 @@
 
 # API do NutriApp
 
-**65 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
+**67 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
 Postgres embutido em desenvolvimento). Endereço local: `http://localhost:3333`.
 
 ## Como falar com ela
@@ -99,6 +99,8 @@ Lista de pacientes, ficha, plano, rotina, aderência, diário, relatório, mensa
 | `GET` | `/automations` | nutricionista |
 | `PATCH` | `/automations/:key` | nutricionista |
 | `POST` | `/automations/run` | nutricionista |
+| `GET` | `/digests` | nutricionista |
+| `GET` | `/digests/latest` | nutricionista |
 | `GET` | `/feed` | nutricionista |
 | `GET` | `/invite-code` | nutricionista |
 | `POST` | `/invite-code/rotate` | nutricionista |

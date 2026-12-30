@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +31,7 @@ interface RespostaPronta {
  */
 export default function Ferramentas() {
   const cores = useCores();
+  const router = useRouter();
   const token = useToken();
 
   const buscarCodigo = useCallback(
@@ -186,6 +188,17 @@ export default function Ferramentas() {
               onPress={() => setConfirmandoTroca(true)}
             />
           )}
+        </Cartao>
+
+        {/* O resumo da semana da carteira (spec 08). */}
+        <Cartao style={{ gap: espaco.sm }}>
+          <Txt tipo="secao">{t('resumoDaCarteira.verResumo')}</Txt>
+          <Txt tipo="legenda" cor="fraco">{t('resumoDaCarteira.verResumoAjuda')}</Txt>
+          <Botao
+            titulo={t('resumoDaCarteira.verResumo')}
+            icone="newspaper-outline"
+            onPress={() => router.push('/(nutricionista)/resumo-da-semana')}
+          />
         </Cartao>
 
         <CartaoDeAutomacoes />

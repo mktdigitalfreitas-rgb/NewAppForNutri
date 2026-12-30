@@ -56,6 +56,7 @@ import {
 } from '../data/plan.js';
 import { listIntakeAnswers } from '../data/intake.js';
 import { listarMarcos } from '../data/marcos.js';
+import { lerResumo, listarResumos, segundaDaSemana } from '../data/resumo-da-carteira.js';
 import { parseItems, type PatientWithUser } from '../data/types.js';
 import { PREFIRO_NAO_RESPONDER } from '../intake/perguntas.js';
 import { createUser, findUserByEmail, updateUserProfile } from '../data/users.js';
@@ -478,7 +479,14 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch('/automations/:key', { preHandler: requireNutritionist }, async (request) => {
     const params = z
-      .object({ key: z.enum(['plano_atualizado', 'resumo_semanal', 'volta_ao_app']) })
+      .object({
+        key: z.enum([
+          'plano_atualizado',
+          'resumo_semanal',
+          'volta_ao_app',
+          'resumo_da_carteira',
+        ]),
+      })
       .parse(request.params);
     const body = z.object({ enabled: z.boolean() }).parse(request.body);
     await definirInterruptor(app.db, request.auth.sub, params.key, body.enabled);
@@ -497,6 +505,30 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
       .parse(request.body ?? {});
     const resultado = await rodarAutomacoes(app.db, request.auth.sub, body.date);
     return resultado;
+  });
+
+  /**
+   * O resumo semanal da carteira (spec 08).
+   *
+   * Só do profissional logado — `request.auth.sub` é a única fonte do id, e
+   * não há parâmetro nenhum que permita pedir a carteira de outra pessoa.
+   * Nenhuma rota de paciente devolve isto.
+   */
+  app.get('/digests', { preHandler: requireNutritionist }, async (request) => {
+    return { digests: await listarResumos(app.db, request.auth.sub) };
+  });
+
+  app.get('/digests/latest', { preHandler: requireNutritionist }, async (request) => {
+    const query = z
+      .object({ week: z.string().refine(isIsoDate, 'Semana inválida.').optional() })
+      .parse(request.query ?? {});
+    /**
+     * Sem semana pedida, a última FECHADA — que é a de que a segunda-feira
+     * fala. Se o agendador ainda não rodou, o resumo é calculado na hora:
+     * melhor que uma tela vazia esperando um cron.
+     */
+    const semana = query.week ? segundaDaSemana(query.week) : undefined;
+    return { digest: await lerResumo(app.db, request.auth.sub, semana) };
   });
 
   app.put('/patients/:id/routine', { preHandler: requireNutritionist }, async (request) => {

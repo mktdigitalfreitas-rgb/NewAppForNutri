@@ -87,6 +87,8 @@ export default function LayoutDoNutricionista() {
         leiaute da barra (`display: 'none'`) — ver `src/ui/rotulo-de-aba.tsx`.
       */}
       <Tabs.Screen name="novo-paciente" options={abaOculta} />
+      {/* Resumo semanal da carteira (spec 08): abre por botão em Ferramentas. */}
+      <Tabs.Screen name="resumo-da-semana" options={abaOculta} />
     </Tabs>
   );
 }

@@ -494,6 +494,45 @@ conquistas"**.
 
 ---
 
+## 18. A Rodada 8: o resumo da sua carteira
+
+**18.1 Abrir o resumo.** Na conta da nutricionista: aba **Ferramentas** →
+cartão **"Resumo da semana"** → botão.
+
+- *Tem de acontecer:* a tela abre com o período da semana no topo, o subtítulo
+  **"Quem precisa de você esta semana, e por quê."** e três blocos, nesta
+  ordem: **Precisam de você**, **Indo bem**, **Números da semana**.
+- *Cada nome do primeiro bloco* tem uma linha de motivo em português ("4 dias
+  sem registrar", "registrou e ainda não teve retorno seu") e um botão de ação
+  ("Abrir conversa", "Abrir diário"). Toque: vai direto ao lugar certo.
+- *Anote se:* aparecer qualquer posição ("1º"), nota, pontuação, percentual por
+  paciente, "melhor" ou "pior". Nada disso pode existir — é a linha que a spec
+  proíbe cruzar.
+
+**18.2 Com o seed.** Com os três pacientes da demonstração, a **Beatriz** (que
+sumiu) tem de estar em "Precisam de você" com o motivo de dias sem registrar,
+e a **Mariana** em "Indo bem".
+
+**18.3 Semanas anteriores.** Toque em **"Semana anterior"** algumas vezes.
+
+- *Tem de acontecer:* o resumo de cada semana abre, inclusive de quatro semanas
+  atrás. A tela não fica em branco quando aquela semana nunca foi gerada: o
+  resumo é montado na hora.
+
+**18.4 Rodar a automação duas vezes.** Em Ferramentas → automações → ligue
+**"Resumo da sua carteira, às segundas"** e toque em "Rodar agora" **duas
+vezes**.
+
+- *Tem de acontecer:* a segunda execução **não** cria um segundo resumo da
+  mesma semana. Na lista de execuções, aparece uma linha só para a semana.
+
+**18.5 Quem não vê o resumo.** Entre na conta de um paciente.
+
+- *Tem de acontecer:* nada no app do paciente menciona o resumo da carteira. Ele
+  é do profissional e só dele.
+
+---
+
 ## O que este roteiro NÃO cobre
 
 - **Push remoto** (notificação enviada pelo servidor): depende de uma conta

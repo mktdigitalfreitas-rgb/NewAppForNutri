@@ -670,4 +670,34 @@ ALTER TABLE patient_settings
 ALTER TABLE milestones ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 10,
+    name: 'resumo_semanal_da_carteira',
+    sql: `
+-- RESUMO SEMANAL DA CARTEIRA (spec 08) — do profissional, nunca do paciente.
+--
+-- Guarda o resumo PRONTO: a segunda de daqui a quatro semanas precisa poder
+-- ser aberta como foi vista, e recalcular o passado daria outro resultado
+-- (o paciente registrou depois, o profissional respondeu depois).
+--
+-- UNIQUE (nutritionist_id, week_start) é a idempotência: o agendador pode
+-- rodar dez vezes na mesma segunda que o resumo é um só.
+--
+-- O que NÃO existe nesta tabela, de propósito: nota, pontuação ou posição por
+-- paciente. O resumo é ordem de urgência de cuidado, não um placar.
+CREATE TABLE IF NOT EXISTS nutritionist_weekly_digests (
+  id              bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nutritionist_id bigint      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  week_start      text        NOT NULL,
+  payload_json    text        NOT NULL,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (nutritionist_id, week_start)
+);
+
+CREATE INDEX IF NOT EXISTS idx_digests_nutri
+  ON nutritionist_weekly_digests (nutritionist_id, week_start DESC);
+
+ALTER TABLE nutritionist_weekly_digests ENABLE ROW LEVEL SECURITY;
+`,
+  },
 ];

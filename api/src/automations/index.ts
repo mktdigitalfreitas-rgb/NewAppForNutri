@@ -2,6 +2,11 @@ import type { Db } from '../db/index.js';
 import { daysWithLog, lastActivityDate } from '../data/adherence.js';
 import { createSystemMessage } from '../data/messages.js';
 import { listPatientsOf } from '../data/patients.js';
+import {
+  calcularResumoDaCarteira,
+  guardarResumo,
+  segundaDaSemana,
+} from '../data/resumo-da-carteira.js';
 import { addDays, todayUtc } from '../lib/dates.js';
 import { TEXTOS } from './textos.js';
 
@@ -19,7 +24,11 @@ import { TEXTOS } from './textos.js';
  * seguro: rodar dez vezes no mesmo dia tem o mesmo efeito que rodar uma.
  */
 
-export type ChaveDeAutomacao = 'plano_atualizado' | 'resumo_semanal' | 'volta_ao_app';
+export type ChaveDeAutomacao =
+  | 'plano_atualizado'
+  | 'resumo_semanal'
+  | 'volta_ao_app'
+  | 'resumo_da_carteira';
 
 export interface DefinicaoDeAutomacao {
   chave: ChaveDeAutomacao;
@@ -52,6 +61,16 @@ export const AUTOMACOES: DefinicaoDeAutomacao[] = [
     explicacao:
       'Uma mensagem por semana contando como foi a semana anterior, em palavras — ' +
       'sem caloria, sem peso e sem cobrança.',
+    padrao: true,
+    porEvento: false,
+  },
+  {
+    chave: 'resumo_da_carteira',
+    nome: 'Resumo da sua carteira, às segundas',
+    explicacao:
+      'Uma vez por semana, um resumo de quem precisa de você e por quê — com o motivo e ' +
+      'a ação ao lado de cada nome. É para você, não para o paciente, e não é placar: ' +
+      'a ordem é de urgência de cuidado, sem nota e sem comparação entre pessoas.',
     padrao: true,
     porEvento: false,
   },
@@ -243,6 +262,31 @@ export async function rodarAutomacoes(
 
   const resumoLigado = await ligada(db, nutritionistId, 'resumo_semanal');
   const voltaLigada = await ligada(db, nutritionistId, 'volta_ao_app');
+
+  /**
+   * O resumo da CARTEIRA (spec 08) é por nutricionista, não por paciente:
+   * fica fora do laço. Sem carteira, não há resumo — e `reservar` garante que
+   * a segunda corrida da mesma semana não gere outro.
+   */
+  if (pacientes.length > 0 && (await ligada(db, nutritionistId, 'resumo_da_carteira'))) {
+    const semana = segundaDaSemana(addDays(hoje, -7));
+    const reservou = await reservar(db, {
+      chave: 'resumo_da_carteira',
+      nutritionistId,
+      // `patient_id` é obrigatório na tabela de registro; 0 marca "a carteira
+      // inteira", que é justamente o que esta automação olha. Como a chave
+      // única do registro é (key, patient_id, period), o id do profissional
+      // entra no PERÍODO — sem isso, o resumo de um bloquearia o do outro na
+      // mesma semana.
+      patientId: 0,
+      periodo: `${semana}:nutri-${nutritionistId}`,
+    });
+    if (reservou) {
+      const resumo = await calcularResumoDaCarteira(db, nutritionistId, semana);
+      await guardarResumo(db, nutritionistId, resumo);
+      conta('resumo_da_carteira');
+    }
+  }
 
   for (const paciente of pacientes) {
     if (resumoLigado) {

@@ -310,3 +310,43 @@ isso: a próxima pessoa (ou modelo) que mexer nos textos vai esbarrar nele.
 padrão, desligável na ficha. Desligado, nenhuma rota do paciente devolve marco
 nenhum e nenhuma tela fala em marco — o profissional continua vendo o histórico
 na ficha.
+
+## O resumo da carteira é ordem de cuidado, e nunca um placar (30/12/2026)
+
+**O que foi construído.** Resumo semanal da carteira (spec 08): três blocos —
+"Precisam de você" (com o motivo e a ação ao lado de cada nome), "Indo bem"
+(só nomes) e "Números da semana". Entra pelo cartão em Ferramentas e é gerado
+pela automação nova `resumo_da_carteira`, que o profissional liga e desliga
+como as outras.
+
+**A linha que não se cruza.** Uma lista ordenada de pacientes é um ranking a um
+passo de distância. O passo não foi dado, e isso está no formato dos dados: a
+resposta da API **não tem** escore, nota, posição nem percentual por paciente.
+O peso de urgência que ordena a lista existe só dentro da função pura, não sai
+na resposta, e há teste que falha se um campo desses aparecer. O bloco "indo
+bem" é só nome, de propósito: serve para render um recado positivo, não para
+comparar com quem está na outra lista.
+
+**Um motivo por paciente, o mais urgente.** Três linhas sobre a mesma pessoa
+não ajudam ninguém a agir. Dois dos motivos são incômodos de propósito: "você
+ainda não deu retorno" olha para o profissional, e "nas últimas semanas,
+recebeu só emoji" é o antídoto do risco que a spec 07 criou ao tornar a reação
+barata.
+
+**Por que o resumo é guardado.** `nutritionist_weekly_digests` grava o resumo
+PRONTO. Recalcular a semana de um mês atrás daria outro resultado (o paciente
+registrou depois, o profissional respondeu depois) — e o valor da tela é ela
+ser o que foi visto naquela segunda. Quando ainda não há resumo guardado para a
+semana pedida, a rota calcula na hora, para quem abre antes de o agendador
+rodar não encontrar uma tela vazia.
+
+**A data de referência.** "Há quantos dias" conta até o fim da semana, exceto
+quando a semana ainda não fechou: aí conta até hoje. Sem isso, abrir o resumo
+numa quarta-feira dizia que a carteira inteira estava "4 dias sem registrar",
+contando dias que ainda não aconteceram.
+
+**Os textos com número ficaram no app.** `api/src/automations/textos.ts` é
+verificado por um script que proíbe qualquer dígito (porque aquele texto vai
+para a tela de bloqueio do PACIENTE). O resumo é do profissional e vive de
+números, então os textos dele moram no i18n do app, com o seu próprio teste —
+este proibindo ranking, nota e culpa.

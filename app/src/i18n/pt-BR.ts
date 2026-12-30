@@ -388,6 +388,51 @@ export const ptBR = {
   },
 
   /**
+   * Resumo semanal da carteira (spec 08) — a tela do PROFISSIONAL.
+   *
+   * O cabeçalho diz o que a lista é, em palavras, para ninguém a ler como
+   * placar: "quem precisa de você esta semana". Nenhum texto aqui usa
+   * "melhor", "pior", "top" ou posição, e o bloco "indo bem" existe para
+   * gerar contato positivo, não só gestão de problema. Há teste.
+   */
+  resumoDaCarteira: {
+    titulo: 'Resumo da semana',
+    subtitulo: 'Quem precisa de você esta semana, e por quê.',
+    periodo: 'De {de} a {ate}',
+    semanaAnterior: 'Semana anterior',
+    semanaSeguinte: 'Semana seguinte',
+    carregando: 'Montando o resumo da semana…',
+
+    precisamDeAtencao: 'Precisam de você',
+    ninguemPrecisando: 'Todos com registro e retorno nesta semana.',
+    indoBem: 'Indo bem',
+    indoBemAjuda: 'Um recado curto de reconhecimento costuma valer mais do que parece.',
+    semIndoBem: 'Ninguém registrou nesta semana ainda.',
+    numeros: 'Números da semana',
+    primeiraSemana: 'Primeira semana da sua carteira: por enquanto, só os números.',
+
+    pacientesAtivos: 'pacientes ativos',
+    comRegistro: 'registraram algo',
+    registrosRecebidos: 'registros recebidos',
+    retornosDados: 'retornos seus',
+    analisesDeFoto: 'análises de foto',
+
+    motivoSemRegistro: '{dias} sem registrar',
+    motivoSemRegistroSemDias: 'sem registrar nesta semana',
+    motivoNuncaRegistrou: 'ainda não registrou nada',
+    motivoSemRetornoSeu: 'registrou e ainda não teve retorno seu',
+    motivoSoEmoji: 'nas últimas semanas, recebeu só emoji',
+    motivoAderenciaCaiu: 'cumpriu menos do plano que na semana passada',
+
+    acaoAbrirConversa: 'Abrir conversa',
+    acaoAbrirDiario: 'Abrir diário',
+    acaoAbrirFicha: 'Abrir ficha',
+    verResumo: 'Resumo da semana',
+    verResumoAjuda:
+      'Quem precisa de você, com o motivo e o que fazer ao lado de cada nome. Chega às segundas.',
+  },
+
+  /**
    * Marcos de hábito (spec 04) — o oposto da corrente do Duolingo.
    *
    * Todo texto aqui é CONSTATAÇÃO + "No seu ritmo.". Nenhum superlativo,
