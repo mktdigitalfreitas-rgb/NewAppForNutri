@@ -42,6 +42,8 @@ const ATRASO = Number(opcao('atraso', '1500'));
 const ROTULO = opcao('rotulo', 'medicao');
 const PORTA = Number(opcao('porta', '4599'));
 const SAIDA = opcao('saida', join(tmpdir(), `nutriapp-abertura-${ROTULO}`));
+/** `--resposta 401` finge sessão revogada: serve para ver a tela cair fora. */
+const RESPOSTA = Number(opcao('resposta', '200'));
 
 const TIPOS = {
   '.html': 'text/html; charset=utf-8',
@@ -117,8 +119,12 @@ function servir() {
       // A API de mentira: responde o que `/auth/me` responde, com atraso.
       if (url.pathname.startsWith('/api/')) {
         setTimeout(() => {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify(USUARIO));
+          res.writeHead(RESPOSTA, { 'Content-Type': 'application/json' });
+          res.end(
+            RESPOSTA === 200
+              ? JSON.stringify(USUARIO)
+              : JSON.stringify({ error: 'sessao_expirou', message: 'A sua sessão expirou.' }),
+          );
         }, ATRASO);
         return;
       }
