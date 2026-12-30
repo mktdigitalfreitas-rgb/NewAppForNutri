@@ -78,6 +78,18 @@ const claro = {
   cartao: paleta.neve,
   /** Superfície de vidro. 0.72 é o mínimo em que texto apagado passa AA sobre a aurora. */
   cartaoVidro: 'rgba(255,255,255,0.72)',
+  /**
+   * Vidro de MOLDURA (barra de abas, cabeçalho, folha) — Rodada 5.
+   *
+   * Mais opaco que `cartaoVidro` de propósito, e o motivo é medido: a moldura
+   * flutua sobre conteúdo que a pessoa rola, então o pior caso é uma foto
+   * preta passando por baixo. A 0.94 o rótulo inativo (`textoFraco`) dá 5.53:1
+   * e o ativo (`principal`) 4.65:1 sobre preto puro — passam. A 0.82, que era
+   * bonito, dariam 3.27:1 e 3.49:1 e reprovariam. O efeito de vidro aqui vem
+   * de FLUTUAR (forma, sombra, conteúdo deslizando sob a borda) e do fosco,
+   * não de transparecer.
+   */
+  molduraVidro: 'rgba(255,255,255,0.94)',
   borda: paleta.linha,
   /** Borda de CONTROLE (campo, chip): 1.4.11 exige 3:1, e `borda` dá 1.24:1. */
   bordaForte: paleta.linhaForte,
@@ -111,6 +123,7 @@ const escuro: typeof claro = {
   fundoAurora: paleta.breuVerde,
   cartao: paleta.grafite,
   cartaoVidro: 'rgba(32,41,36,0.72)',
+  molduraVidro: 'rgba(21,27,24,0.92)',
   borda: paleta.linhaEscura,
   bordaForte: paleta.linhaForteEscura,
   bordaVidro: 'rgba(118,150,132,0.28)',

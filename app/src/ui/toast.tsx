@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { curva, duracao, espaco, fonte, mola, raio, sombraMedia, useCores, useMovimento } from '@/tema';
+import { IconButton } from './botao-de-icone';
 import { tato } from './tato';
 
 export type TomDeToast = 'ok' | 'erro' | 'atencao' | 'info';
@@ -21,9 +22,23 @@ export type TomDeToast = 'ok' | 'erro' | 'atencao' | 'info';
  * antes — por isso o toast aceita uma ação.
  *
  * Acessibilidade: `role="alert"` faz o leitor de tela anunciar o texto quando
- * ele aparece; sem isso o toast é invisível para quem não olha a tela. O toast
- * NÃO some sozinho quando traz uma ação: um botão que desaparece em 3 s é
- * inútil para quem navega devagar.
+ * ele aparece; sem isso o toast é invisível para quem não olha a tela.
+ *
+ * **Quando o toast NÃO some sozinho** (Rodada 5 — regra `The Nothing Important
+ * Expires Rule`, DESIGN.md §Motion). Visualização que se descarta sozinha é
+ * problemática para quem precisa de mais tempo para ler e para quem navega com
+ * tecnologia assistiva, que gasta mais tempo para chegar até ela. Então o
+ * temporizador vale **só** para aviso puramente confirmatório. Ele é desligado
+ * quando:
+ *
+ *   - há uma AÇÃO na tela (um "Desfazer" que some em 3 s é um Desfazer que não
+ *     existe para metade das pessoas); ou
+ *   - o tom é `erro` — o motivo da falha é informação necessária, e quem
+ *     precisa dela é justamente quem não conseguiu fazer a coisa funcionar; ou
+ *   - quem chama pede, com `persistente`.
+ *
+ * Nesses casos entra um botão de fechar de 48 px, porque descartar passa a ser
+ * uma ação explícita da pessoa — e ação explícita precisa de alvo.
  */
 export function Toast({
   texto,
@@ -31,6 +46,8 @@ export function Toast({
   acao,
   aoFechar,
   duracaoMs = 3200,
+  persistente = false,
+  rotuloFechar = 'Fechar aviso',
 }: {
   texto: string;
   tom?: TomDeToast;
@@ -38,6 +55,10 @@ export function Toast({
   acao?: { titulo: string; onPress: () => void };
   aoFechar?: () => void;
   duracaoMs?: number;
+  /** Força o aviso a esperar uma ação explícita, mesmo sendo confirmatório. */
+  persistente?: boolean;
+  /** Nome acessível do botão de fechar. Em tela, use `t('comum.fechar')`. */
+  rotuloFechar?: string;
 }) {
   const cores = useCores();
   const movimento = useMovimento();
@@ -58,9 +79,11 @@ export function Toast({
     opacidade.value = withTiming(1, movimento.tempo(duracao.normal, curva.saida));
   }, [tom, y, opacidade, movimento]);
 
+  // Um aviso só expira quando é PURAMENTE confirmatório.
+  const esperaAcaoExplicita = Boolean(acao) || tom === 'erro' || persistente;
+
   useEffect(() => {
-    // Com ação na tela, não some sozinho.
-    if (acao || !aoFechar) return;
+    if (esperaAcaoExplicita || !aoFechar) return;
     const id = setTimeout(() => {
       opacidade.value = withTiming(
         0,
@@ -71,7 +94,7 @@ export function Toast({
       );
     }, duracaoMs);
     return () => clearTimeout(id);
-  }, [acao, aoFechar, duracaoMs, opacidade, movimento]);
+  }, [esperaAcaoExplicita, aoFechar, duracaoMs, opacidade, movimento]);
 
   const animado = useAnimatedStyle(() => ({
     opacity: opacidade.value,
@@ -116,6 +139,9 @@ export function Toast({
             {acao.titulo}
           </Text>
         </Pressable>
+      ) : null}
+      {esperaAcaoExplicita && aoFechar ? (
+        <IconButton icone="close" rotulo={rotuloFechar} tom={cor} onPress={aoFechar} />
       ) : null}
     </Animated.View>
   );

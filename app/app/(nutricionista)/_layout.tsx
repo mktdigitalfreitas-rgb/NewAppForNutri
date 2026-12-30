@@ -3,7 +3,7 @@ import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/i18n';
 import { corDeIcone, useCores } from '@/tema';
-import { abaOculta, rotuloDeAba } from '@/ui';
+import { FundoDeAbasDeVidro, abaOculta, estiloDaBarraDeAbas, rotuloDeAba } from '@/ui';
 
 /**
  * As abas do nutricionista.
@@ -22,13 +22,11 @@ export default function LayoutDoNutricionista() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: cores.principal,
-        tabBarInactiveTintColor: cores.textoApagado,
-        // Mesma altura das abas do paciente — ver o comentário lá.
-        tabBarStyle: {
-          backgroundColor: cores.cartao,
-          borderTopColor: cores.borda,
-          height: 58 + areaSegura.bottom,
-        },
+        // `textoFraco` pelo mesmo motivo medido das abas do paciente.
+        tabBarInactiveTintColor: cores.textoFraco,
+        // Mesma barra de vidro flutuante das abas do paciente — ver lá.
+        tabBarStyle: estiloDaBarraDeAbas(cores, areaSegura.bottom),
+        tabBarBackground: () => <FundoDeAbasDeVidro />,
         sceneStyle: { backgroundColor: cores.fundo },
       }}
     >
@@ -38,7 +36,7 @@ export default function LayoutDoNutricionista() {
           title: t('abas.pacientes'),
           tabBarLabel: rotuloDeAba(t('abas.pacientes')),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="people" size={size} color={corDeIcone(color, cores.textoApagado)} />
+            <Ionicons name="people" size={size} color={corDeIcone(color, cores.textoFraco)} />
           ),
         }}
       />
@@ -48,7 +46,7 @@ export default function LayoutDoNutricionista() {
           title: t('abas.atividade'),
           tabBarLabel: rotuloDeAba(t('abas.atividade')),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="pulse" size={size} color={corDeIcone(color, cores.textoApagado)} />
+            <Ionicons name="pulse" size={size} color={corDeIcone(color, cores.textoFraco)} />
           ),
         }}
       />
@@ -58,7 +56,7 @@ export default function LayoutDoNutricionista() {
           title: t('abas.ferramentas'),
           tabBarLabel: rotuloDeAba(t('abas.ferramentas')),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="construct" size={size} color={corDeIcone(color, cores.textoApagado)} />
+            <Ionicons name="construct" size={size} color={corDeIcone(color, cores.textoFraco)} />
           ),
         }}
       />
@@ -68,7 +66,7 @@ export default function LayoutDoNutricionista() {
           title: t('abas.perfil'),
           tabBarLabel: rotuloDeAba(t('abas.perfil')),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoApagado)} />
+            <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoFraco)} />
           ),
         }}
       />

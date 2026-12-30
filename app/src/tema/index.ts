@@ -32,6 +32,19 @@ export type {
   PreferenciaDeMovimento,
 } from './contexto';
 
+// Vidro: a decisão de desfocar (preferência + sistema + fps medido) num ponto
+// só. Quem desenha é `src/ui/superficie-de-vidro.tsx`.
+export {
+  ProvedorDeVidro,
+  useVidro,
+  usePreferenciaDeTransparencia,
+  vidro,
+  type PreferenciaDeTransparencia,
+  type CamadaDeVidro,
+  type MotivoSemVidro,
+  type EstadoDeSuperficie,
+} from './vidro';
+
 // Marca (white-label: nome, cor, logo num arquivo só)
 export { marca, type Marca } from './marca';
 

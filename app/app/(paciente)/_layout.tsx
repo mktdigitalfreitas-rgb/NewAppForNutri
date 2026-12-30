@@ -7,7 +7,7 @@ import type { Chaves } from '@/api/tipos';
 import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
 import { corDeIcone, useCores } from '@/tema';
-import { abaOculta, rotuloDeAba } from '@/ui';
+import { FundoDeAbasDeVidro, abaOculta, estiloDaBarraDeAbas, rotuloDeAba } from '@/ui';
 
 /**
  * As abas do paciente.
@@ -76,19 +76,34 @@ export default function LayoutDoPaciente() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: cores.principal,
-        tabBarInactiveTintColor: cores.textoApagado,
         /*
-          A altura é nossa, e não a do pacote (49 px): 58 = 28 do ícone + 13 do
-          rótulo + os 10 de respiro do item, com folga para a fonte ampliada.
-          Em 49 px o rótulo encostava na borda de baixo.
-          O `inset` entra na conta porque, quando a altura é informada, o
-          pacote NÃO soma a área segura — ele a desconta por dentro.
+          `textoFraco`, e não `textoApagado`, desde que a barra virou vidro: o
+          rótulo inativo passou a ser lido sobre o CONTEÚDO que passa por
+          baixo. Medido sobre o pior caso (uma foto preta deslizando sob a
+          barra, com a superfície a 94%): `textoFraco` dá 5.53:1 e passa;
+          `textoApagado` daria 4.37:1 e reprovaria no AA. Tabela em DESIGN.md.
         */
-        tabBarStyle: {
-          backgroundColor: cores.cartao,
-          borderTopColor: cores.borda,
-          height: 58 + areaSegura.bottom,
-        },
+        tabBarInactiveTintColor: cores.textoFraco,
+        /*
+          A BARRA DE ABAS VIROU VIDRO (Rodada 5, design).
+
+          Ela agora flutua (`position: absolute`) e o conteúdo da tela desliza
+          por baixo, em vez de parar numa faixa opaca. É de onde vem quase toda
+          a sensação de "app novo" desta rodada — e é o que substitui o botão
+          "+" central com menu em leque, descartado com o aval do dono.
+
+          A altura continua nossa, e não a do pacote (49 px): 58 = 28 do ícone
+          + 13 do rótulo + os 10 de respiro do item, com folga para a fonte
+          ampliada. O `inset` entra na conta porque, quando a altura é
+          informada, o pacote NÃO soma a área segura — ele a desconta por
+          dentro.
+
+          `Tela` e `Screen` já reservam `64 + área segura` embaixo, o que cobre
+          os `58 + área segura` da barra com 6 px de folga: nada de conteúdo
+          fica preso atrás dela.
+        */
+        tabBarStyle: estiloDaBarraDeAbas(cores, areaSegura.bottom),
+        tabBarBackground: () => <FundoDeAbasDeVidro />,
         sceneStyle: { backgroundColor: cores.fundo },
       }}
     >
@@ -97,7 +112,7 @@ export default function LayoutDoPaciente() {
         options={{
           title: t('abas.hoje'),
           tabBarLabel: rotuloDeAba(t('abas.hoje')),
-          tabBarIcon: ({ color, size }) => <Ionicons name="today" size={size} color={corDeIcone(color, cores.textoApagado)} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="today" size={size} color={corDeIcone(color, cores.textoFraco)} />,
         }}
       />
       <Tabs.Screen
@@ -106,7 +121,7 @@ export default function LayoutDoPaciente() {
           title: t('abas.meuPlano'),
           tabBarLabel: rotuloDeAba(t('abas.meuPlano')),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="restaurant" size={size} color={corDeIcone(color, cores.textoApagado)} />
+            <Ionicons name="restaurant" size={size} color={corDeIcone(color, cores.textoFraco)} />
           ),
         }}
       />
@@ -116,7 +131,7 @@ export default function LayoutDoPaciente() {
           title: t('abas.diario'),
           tabBarLabel: rotuloDeAba(t('abas.diario')),
           href: diario ? undefined : null,
-          tabBarIcon: ({ color, size }) => <Ionicons name="book" size={size} color={corDeIcone(color, cores.textoApagado)} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="book" size={size} color={corDeIcone(color, cores.textoFraco)} />,
         }}
       />
       <Tabs.Screen
@@ -125,7 +140,7 @@ export default function LayoutDoPaciente() {
           title: t('abas.progresso'),
           tabBarLabel: rotuloDeAba(t('abas.progresso')),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trending-up" size={size} color={corDeIcone(color, cores.textoApagado)} />
+            <Ionicons name="trending-up" size={size} color={corDeIcone(color, cores.textoFraco)} />
           ),
         }}
       />
@@ -136,7 +151,7 @@ export default function LayoutDoPaciente() {
           tabBarLabel: rotuloDeAba(t('abas.conversa')),
           href: mensagens ? undefined : null,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles" size={size} color={corDeIcone(color, cores.textoApagado)} />
+            <Ionicons name="chatbubbles" size={size} color={corDeIcone(color, cores.textoFraco)} />
           ),
         }}
       />
@@ -145,7 +160,7 @@ export default function LayoutDoPaciente() {
         options={{
           title: t('abas.perfil'),
           tabBarLabel: rotuloDeAba(t('abas.perfil')),
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoApagado)} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoFraco)} />,
         }}
       />
       {/* Telas de dentro, alcançadas pelos botões e não pela barra de abas. */}

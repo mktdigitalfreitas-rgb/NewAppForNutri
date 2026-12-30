@@ -1134,3 +1134,59 @@ Dois caminhos baratos, em ordem de preço:
 
 Faria os dois; o (2) sozinho já vale mais do que parece. São seus os arquivos —
 não toquei em nada.
+
+---
+
+## 13. Fechamento da Rodada 5 — designer (30/12/2026)
+
+Rodada construída sobre `docs/DESIGN-PROPOSTA-APPLE.md`, na ordem da §6 dela,
+depois de o dono aprovar duas coisas: descartar o botão "+" central e instalar
+as quatro dependências. O que entrou está em `docs/DESIGN.md` (§Elevation,
+§Motion, §Components, §Contraste medido, §Orçamento) e as licenças em
+`docs/DECISOES.md`.
+
+### Edições fora da minha área (arquivo e motivo)
+
+A árvore estava livre e o orquestrador autorizou a barra de abas nesta rodada.
+Mesmo assim, registro linha a linha o que mexi em `app/app/**` e em
+`app/src/funcionalidades/**`, que são do funcional:
+
+| arquivo | o que mudou | por quê |
+| --- | --- | --- |
+| `app/app/(paciente)/_layout.tsx` | `tabBarStyle` virou `estiloDaBarraDeAbas(cores, inset)`, entrou `tabBarBackground`, e `tabBarInactiveTintColor` passou de `textoApagado` para `textoFraco` | a barra de abas virou vidro flutuante; a cor do rótulo mudou por contraste **medido** (4.37:1 reprovava, 5.53:1 passa) |
+| `app/app/(nutricionista)/_layout.tsx` | as mesmas quatro linhas | duas barras de abas com aparências diferentes seria o pior dos mundos |
+| `app/app/(paciente)/index.tsx` | os dois botões lado a lado ("Tirar foto"/"Registrar") viraram **um** botão primário "Registrar" que abre a `Sheet` com três alvos | é o que substitui o "+" central descartado. A água continua com toque direto no cartão, fora da folha |
+| `app/app/(paciente)/progresso.tsx` | a grade do mês virou `AdherenceStrip` de 14 dias, com o mês atrás de "Ver o mês inteiro" | trinta quadrados com muitos "fora do plano" são mural de culpa (doutrina de retenção saudável) |
+| `app/app/_layout.tsx` | passa `transparencia` e `aoMudarTransparencia` ao `ProvedorDeAparencia` | terceira chave de conforto visual |
+| `app/src/funcionalidades/aparencia/index.ts` | `Aparencia` ganhou o campo `transparencia`, com saneamento igual aos outros dois | persistir a chave é I/O, e I/O não mora em `tema/` |
+| `app/src/funcionalidades/aparencia/seletor.tsx` | terceiro grupo de chips: Sistema / Com vidro / Sem vidro | o interruptor do vidro, que era parte do pedido da dependência |
+| `app/dev/gallery.tsx` | quatro blocos novos + o diagnóstico do vidro (fps medido, preferência, motivo) | componente que a galeria não alcança é componente que ninguém vê rodando |
+| `app/src/i18n/pt-BR.ts` | chaves novas: `aparencia.transparencia*`, `comum.fechar`, `hoje.folha*`, `progresso.ultimas2Semanas`/`verOMes` | nenhum texto novo em tela fora do catálogo |
+
+Nenhuma regra de negócio foi tocada: nenhuma chamada de API nova, nenhum campo
+de resposta novo, nenhuma condição de chave alterada.
+
+### Pedidos ao engenheiro funcional
+
+1. **`Toast` ainda não é usado por tela nenhuma.** A correção do temporizador
+   (aviso com ação ou com erro não some sozinho, e ganha botão de fechar) está
+   pronta no componente e não chega ao paciente enquanto as telas usarem
+   `Aviso`/`Alert`. Tela a tela é trabalho seu; o componente está pronto e com
+   `rotuloFechar` recebendo `t('comum.fechar')`.
+2. **Desfazer de verdade** continua dependendo de remoção no servidor
+   (`DELETE` de refeição/água/peso). O lado visual está pronto: `Toast` com
+   ação já não expira.
+3. **A manchete antes do gráfico** (uma linha em texto com a conclusão, acima
+   de todo gráfico) precisa da frase, que é regra de negócio. Assim que ela
+   existir, eu entrego `LineChart`/`BarChart` com o espaço e o rótulo acessível.
+4. **`/dev/gallery` continua viajando no bundle de produção** — uma linha em
+   `metro.config.js`. Agora pesa mais do que antes: a galeria ficou maior.
+5. **Alvos de 40 px** em `registrar.tsx:200`, `analisar-foto.tsx:339` e
+   `paciente/[id]/diario.tsx:284`: agora existe `IconButton`, com alvo de 48 e
+   rótulo acessível obrigatório. A troca é mecânica.
+
+### Pedido de dependência
+
+Nenhum. As quatro aprovadas chegaram; duas delas (`expo-linear-gradient` e
+`@expo-google-fonts/inter`) estão instaladas e **não importadas**, com o motivo
+medido em `docs/DESIGN.md` — não removo nada do `package.json`, que é seu.

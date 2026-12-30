@@ -94,6 +94,12 @@ export const ptBR = {
     movimentoReduzido: 'Reduzido',
     ajudaMovimento:
       'Com o movimento reduzido, as animações do app acontecem sem deslocamento. “Sistema” segue a configuração de acessibilidade do seu aparelho.',
+    transparencia: 'Transparência',
+    transparenciaVidro: 'Com vidro',
+    transparenciaOpaca: 'Sem vidro',
+    ajudaTransparencia:
+      'Sem vidro, a barra de baixo e as folhas ficam opacas. Ajuda em aparelhos mais simples e em quem prefere menos camadas na tela. O app também desliga o vidro sozinho se perceber que o seu aparelho está perdendo quadros.',
+    vidroDesligadoPorFps: 'O app desligou o vidro para manter a rolagem fluida neste aparelho.',
   },
 
   comum: {
@@ -107,6 +113,8 @@ export const ptBR = {
     fonteTaco:
       'Valores nutricionais: TACO — Tabela Brasileira de Composição de Alimentos, 4ª ed., NEPA/UNICAMP, 2011.',
     voltar: 'Voltar',
+    fechar: 'Fechar',
+    fecharAviso: 'Fechar aviso',
     cancelar: 'Cancelar',
     tentarDeNovo: 'Tentar de novo',
     email: 'E-mail',
@@ -199,6 +207,15 @@ export const ptBR = {
   },
 
   hoje: {
+    /* A folha de registro (Rodada 5): substitui o botão "+" central. */
+    abrirRegistro: 'Registrar',
+    folhaTitulo: 'O que você quer registrar?',
+    folhaFoto: 'Foto do prato',
+    folhaFotoAjuda: 'O app estima o que tem no prato.',
+    folhaTexto: 'Escrever o que comi',
+    folhaTextoAjuda: 'Em palavras, do seu jeito.',
+    folhaMedidas: 'Medidas',
+    folhaMedidasAjuda: 'Cintura, quadril, braço.',
     naoCarregou: 'Não conseguimos carregar o seu dia.',
     diasSeguidos: { um: '{n} dia seguido', outros: '{n} dias seguidos' },
     seuDia: 'Seu dia',
@@ -474,6 +491,10 @@ export const ptBR = {
 
   progresso: {
     titulo: 'Progresso',
+    ultimas2Semanas: 'Últimas duas semanas',
+    diasComRegistro14: 'Você registrou algo em {dias} dos últimos 14.',
+    verOMes: 'Ver o mês inteiro',
+    esconderOMes: 'Esconder o mês',
     ultimos30: 'Últimos 30 dias',
     diasComRegistro: 'Você registrou algo em {dias} dos últimos 30.',
     peso: 'Peso',
@@ -893,6 +914,8 @@ export const ptBR = {
   fichaIndex: {
     carregando: 'Abrindo a ficha…',
     voltar: 'Voltar',
+    fechar: 'Fechar',
+    fecharAviso: 'Fechar aviso',
     voltarParaPacientes: 'Pacientes',
     naoEncontrado: 'Paciente não encontrado.',
     pediuParaEntrar: 'pediu para entrar',

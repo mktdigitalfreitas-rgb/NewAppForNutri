@@ -13,6 +13,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { aparenciaDaAderencia, espaco, fonte, raio, sombra, useCores, type Cores } from '@/tema';
 import type { EstadoDeAderencia } from '@/api/tipos';
 
@@ -267,11 +268,23 @@ export function Tela({
   style?: StyleProp<ViewStyle>;
 }) {
   const cores = useCores();
+  /*
+    A barra de abas virou VIDRO FLUTUANTE (Rodada 5): ela está por cima do
+    conteúdo, e não mais empurrando-o. Então o respiro de baixo passou a
+    precisar da área segura também — `64 + inset` cobre os `58 + inset` da
+    barra com 6 px de folga. Sem esta linha, o último cartão de toda tela com
+    aba ficaria atrás da barra em qualquer aparelho com gesto de início.
+  */
+  const areaSegura = useSafeAreaInsets();
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: cores.fundo }}
       contentContainerStyle={[
-        { padding: espaco.lg, gap: espaco.lg, paddingBottom: espaco.xxl * 2 },
+        {
+          padding: espaco.lg,
+          gap: espaco.lg,
+          paddingBottom: espaco.xxl * 2 + areaSegura.bottom,
+        },
         style,
       ]}
       keyboardShouldPersistTaps="handled"

@@ -15,7 +15,7 @@ import {
   Tela,
   Txt,
 } from '@/componentes/base';
-import { Badge, PlanMealRow, ProgressRing } from '@/ui';
+import { Badge, ItemDeFolha, PlanMealRow, ProgressRing, Sheet } from '@/ui';
 import { CartaoDeAgua } from '@/funcionalidades/agua/cartao-agua';
 import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
@@ -41,6 +41,8 @@ export default function Hoje() {
   const token = useToken();
   const { usuario } = useSessao();
   const [data, setData] = useState(hojeNoAparelho());
+  // A folha de registro. Fechada por padrão; o botão "Registrar" a abre.
+  const [folhaAberta, setFolhaAberta] = useState(false);
 
   const buscar = useCallback(
     () => chamarApi<TelaDeHoje>(`/me/today?date=${data}`, { token }),
@@ -304,23 +306,25 @@ export default function Hoje() {
           )}
         </View>
 
-        {/* Registrar */}
+        {/*
+          REGISTRAR — um botão primário só, largo e rotulado.
+
+          Era o botão "+" central da barra de abas, com menu em leque, e foi
+          descartado com o aval do dono: barra de abas é navegação, não lugar
+          de ação, e gesto radial é caro para quem usa leitor de tela ou
+          controle por acionamento. O registro rápido ficou onde a pessoa já
+          está — nesta tela — e abre uma folha com alvos grandes e empilhados.
+
+          A ÁGUA não entra na folha de propósito: é o registro mais barato que
+          existe e tem toque direto no cartão de água, logo abaixo. Esconder um
+          toque atrás de dois seria piorar o que já estava bom.
+        */}
         {dados.settings.diaryEnabled ? (
-          <Linha gap={espaco.md}>
-            <Botao
-              titulo={t('hoje.tirarFoto')}
-              icone="camera"
-              onPress={() => router.push('/(paciente)/analisar-foto')}
-              style={{ flex: 1 }}
-            />
-            <Botao
-              titulo={t('hoje.registrar')}
-              icone="create-outline"
-              variante="secundario"
-              onPress={() => router.push('/(paciente)/registrar')}
-              style={{ flex: 1 }}
-            />
-          </Linha>
+          <Botao
+            titulo={t('hoje.abrirRegistro')}
+            icone="add-circle-outline"
+            onPress={() => setFolhaAberta(true)}
+          />
         ) : null}
 
         {/* O que foi registrado hoje */}
@@ -470,6 +474,46 @@ export default function Hoje() {
           ) : null}
         </Linha>
       </Tela>
+
+      {/*
+        A folha vive FORA da `Tela`: ela é moldura, não conteúdo, e precisa
+        cobrir a barra de abas. Fecha por arrasto, por toque fora e pelo botão
+        de fechar — três caminhos, porque gesto nunca pode ser o único.
+      */}
+      <Sheet
+        visivel={folhaAberta}
+        titulo={t('hoje.folhaTitulo')}
+        rotuloFechar={t('comum.fechar')}
+        aoFechar={() => setFolhaAberta(false)}
+      >
+        <ItemDeFolha
+          titulo={t('hoje.folhaFoto')}
+          descricao={t('hoje.folhaFotoAjuda')}
+          icone={<Ionicons name="camera" size={20} color={cores.principal} />}
+          onPress={() => {
+            setFolhaAberta(false);
+            router.push('/(paciente)/analisar-foto');
+          }}
+        />
+        <ItemDeFolha
+          titulo={t('hoje.folhaTexto')}
+          descricao={t('hoje.folhaTextoAjuda')}
+          icone={<Ionicons name="create-outline" size={20} color={cores.principal} />}
+          onPress={() => {
+            setFolhaAberta(false);
+            router.push('/(paciente)/registrar');
+          }}
+        />
+        <ItemDeFolha
+          titulo={t('hoje.folhaMedidas')}
+          descricao={t('hoje.folhaMedidasAjuda')}
+          icone={<Ionicons name="body-outline" size={20} color={cores.principal} />}
+          onPress={() => {
+            setFolhaAberta(false);
+            router.push('/(paciente)/medidas');
+          }}
+        />
+      </Sheet>
     </SafeAreaView>
   );
 }

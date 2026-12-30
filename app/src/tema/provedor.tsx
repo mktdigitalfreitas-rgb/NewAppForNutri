@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useColorScheme } from 'react-native';
+import { ProvedorDeVidro, type PreferenciaDeTransparencia } from './vidro';
 import {
   ContextoDeMovimento,
   ContextoDeTema,
@@ -195,19 +196,29 @@ export function ProvedorDeAparencia({
   children,
   tema,
   movimento,
+  transparencia,
   aoMudarTema,
   aoMudarMovimento,
+  aoMudarTransparencia,
 }: {
   children: ReactNode;
   tema?: PreferenciaDeTema;
   movimento?: PreferenciaDeMovimento;
+  /** Terceira chave de conforto visual: desliga o vidro e volta ao opaco. */
+  transparencia?: PreferenciaDeTransparencia;
   aoMudarTema?: (valor: PreferenciaDeTema) => void;
   aoMudarMovimento?: (valor: PreferenciaDeMovimento) => void;
+  aoMudarTransparencia?: (valor: PreferenciaDeTransparencia) => void;
 }) {
   return (
     <ProvedorDeTema preferenciaInicial={tema ?? 'sistema'} aoMudar={aoMudarTema}>
       <ProvedorDeMovimento preferenciaInicial={movimento ?? 'sistema'} aoMudar={aoMudarMovimento}>
-        {children}
+        <ProvedorDeVidro
+          preferenciaInicial={transparencia ?? 'sistema'}
+          aoMudar={aoMudarTransparencia}
+        >
+          {children}
+        </ProvedorDeVidro>
       </ProvedorDeMovimento>
     </ProvedorDeTema>
   );

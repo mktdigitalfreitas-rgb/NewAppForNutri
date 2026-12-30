@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { gravarGuardado, lerGuardado } from '@/estado/guardado';
-import type { PreferenciaDeMovimento, PreferenciaDeTema } from '@/tema';
+import type {
+  PreferenciaDeMovimento,
+  PreferenciaDeTema,
+  PreferenciaDeTransparencia,
+} from '@/tema';
 
 /**
  * A escolha de aparência guardada no aparelho.
@@ -24,12 +28,15 @@ const CHAVE = 'aparencia';
 export interface Aparencia {
   tema: PreferenciaDeTema;
   movimento: PreferenciaDeMovimento;
+  /** Conforto visual: `'opaco'` desliga o vidro da moldura (Rodada 5). */
+  transparencia: PreferenciaDeTransparencia;
 }
 
-const PADRAO: Aparencia = { tema: 'sistema', movimento: 'sistema' };
+const PADRAO: Aparencia = { tema: 'sistema', movimento: 'sistema', transparencia: 'sistema' };
 
 const TEMAS: PreferenciaDeTema[] = ['sistema', 'claro', 'escuro'];
 const MOVIMENTOS: PreferenciaDeMovimento[] = ['sistema', 'normal', 'reduzido'];
+const TRANSPARENCIAS: PreferenciaDeTransparencia[] = ['sistema', 'vidro', 'opaco'];
 
 /** Nunca confiamos no que está em disco: arquivo editado à mão não derruba o app. */
 function sanear(cru: unknown): Aparencia {
@@ -39,6 +46,9 @@ function sanear(cru: unknown): Aparencia {
     movimento: MOVIMENTOS.includes(valor.movimento as PreferenciaDeMovimento)
       ? (valor.movimento as PreferenciaDeMovimento)
       : 'sistema',
+    transparencia: TRANSPARENCIAS.includes(valor.transparencia as PreferenciaDeTransparencia)
+      ? (valor.transparencia as PreferenciaDeTransparencia)
+      : 'sistema',
   };
 }
 
@@ -47,6 +57,7 @@ export function useAparenciaGuardada(): {
   aparencia: Aparencia;
   guardarTema: (valor: PreferenciaDeTema) => void;
   guardarMovimento: (valor: PreferenciaDeMovimento) => void;
+  guardarTransparencia: (valor: PreferenciaDeTransparencia) => void;
 } {
   const [carregada, setCarregada] = useState(false);
   const [aparencia, setAparencia] = useState<Aparencia>(PADRAO);
@@ -77,6 +88,10 @@ export function useAparenciaGuardada(): {
     ),
     guardarMovimento: useCallback(
       (movimento: PreferenciaDeMovimento) => guardar({ ...aparencia, movimento }),
+      [aparencia, guardar],
+    ),
+    guardarTransparencia: useCallback(
+      (transparencia: PreferenciaDeTransparencia) => guardar({ ...aparencia, transparencia }),
       [aparencia, guardar],
     ),
   };

@@ -92,7 +92,8 @@ instalarCapturaDeFalhas();
 
 export default function Raiz() {
   const [fontesProntas, setFontesProntas] = useState(false);
-  const { carregada, aparencia, guardarTema, guardarMovimento } = useAparenciaGuardada();
+  const { carregada, aparencia, guardarTema, guardarMovimento, guardarTransparencia } =
+    useAparenciaGuardada();
 
   // Os ícones são uma fonte. Sem esperar por ela, a primeira tela pisca com
   // quadradinhos no lugar de cada ícone.
@@ -114,8 +115,10 @@ export default function Raiz() {
       <ProvedorDeAparencia
         tema={aparencia.tema}
         movimento={aparencia.movimento}
+        transparencia={aparencia.transparencia}
         aoMudarTema={guardarTema}
         aoMudarMovimento={guardarMovimento}
+        aoMudarTransparencia={guardarTransparencia}
       >
         <Aplicativo />
       </ProvedorDeAparencia>

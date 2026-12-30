@@ -7,15 +7,22 @@ import { tato } from './tato';
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
 
 /**
- * GlassCard — superfície translúcida com borda luminosa.
+ * GlassCard — a EXCEÇÃO declarada: o cartão herói sobre a aurora.
  *
- * `expo-blur` NÃO está instalado (pedido no BOARD §6). No lugar dele: camada
- * translúcida a 72% + `bordaVidro`. Na web ainda damos o desfoque de verdade,
- * porque `backdropFilter` é CSS nativo e o site publicado é o build web; no
- * nativo o vidro fica um pouco menos fosco, e só.
+ * Desde a Rodada 5 o vidro é material de MOLDURA (`GlassSurface`: barra de
+ * abas, cabeçalho, folha) e o conteúdo é sólido (`Card`). Este componente
+ * sobrevive para um caso só, e é um por tela: o cartão herói de uma tela que
+ * tenha `<Aurora/>` atrás.
+ *
+ * **Por que ele não usa `expo-blur`, mesmo com a biblioteca instalada.**
+ * Desfocar um degradê suave devolve o mesmo degradê suave: a aurora não tem
+ * detalhe para borrar. O que este cartão precisa é da camada translúcida a 72%
+ * (medida: `textoApagado` sobre ela dá 4.67:1 e passa, contra 3.88:1 sobre a
+ * aurora crua) e da borda luminosa. Gastar uma superfície desfocada aqui
+ * tomaria a única que o cinto de segurança permite — e ela vale muito mais na
+ * barra de abas, onde há conteúdo de verdade passando por baixo.
  *
  * Use SÓ sobre `<Aurora/>`: sobre fundo liso isto vira um cartão desbotado.
- * No máximo duas camadas de vidro visíveis ao mesmo tempo.
  */
 export function GlassCard({
   children,

@@ -14,6 +14,16 @@ export { Aurora } from './aurora';
 export { Card } from './cartao';
 export { GlassCard } from './cartao-vidro';
 export { Button, type VarianteDeBotao } from './botao';
+export {
+  IconButton,
+  FileiraDeIcones,
+  type VarianteDeIconButton,
+  type TamanhoDeIconButton,
+} from './botao-de-icone';
+export { GlassSurface } from './superficie-de-vidro';
+export { FundoDeAbasDeVidro, estiloDaBarraDeAbas, ALTURA_DA_BARRA } from './barra-de-abas';
+export { Sheet, ItemDeFolha } from './folha';
+export { AdherenceStrip, type DiaDaFaixa } from './faixa-de-aderencia';
 export { Chip } from './chip';
 export { ProgressRing } from './anel';
 export { MacroBars, type Macro } from './barras-macro';
@@ -49,6 +59,8 @@ export {
   ProvedorDeTema,
   ProvedorDeMovimento,
   ProvedorDeAparencia,
+  ProvedorDeVidro,
   usePreferenciaDeTema,
   usePreferenciaDeMovimento,
+  usePreferenciaDeTransparencia,
 } from '@/tema';

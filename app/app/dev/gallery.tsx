@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Txt } from '@/componentes/base';
 import {
+  AdherenceStrip,
   AnimatedNumber,
   Aurora,
   Badge,
@@ -12,6 +13,9 @@ import {
   DemoDeMovimento,
   EmptyState,
   GlassCard,
+  GlassSurface,
+  IconButton,
+  ItemDeFolha,
   LogoMarca,
   MacroBars,
   MacroChips,
@@ -21,6 +25,7 @@ import {
   ProgressBar,
   ProgressRing,
   Screen,
+  Sheet,
   Skeleton,
   SkeletonCartao,
   Toast,
@@ -43,6 +48,7 @@ import {
   useMovimento,
   usePreferenciaDeMovimento,
   usePreferenciaDeTema,
+  usePreferenciaDeTransparencia,
   type Cores,
   type NomeDeFonte,
 } from '@/tema';
@@ -429,6 +435,78 @@ function Componentes() {
         </View>
       </Bloco>
 
+      <Bloco nome="GlassSurface — o vidro da MOLDURA (Rodada 5)">
+        <Txt tipo="legenda" cor="fraco">
+          A regra virou: vidro em moldura (barra de abas, cabeçalho, folha),
+          sólido no conteúdo. O `GlassCard` acima fica como exceção declarada
+          do cartão herói de “Hoje”.
+        </Txt>
+        <View
+          style={{
+            borderRadius: raio.xl,
+            overflow: 'hidden',
+            minHeight: 180,
+            justifyContent: 'flex-end',
+          }}
+        >
+          <Aurora />
+          <View style={{ padding: espaco.lg, gap: espaco.sm }}>
+            <Card>
+              <Txt tipo="corpoForte">Conteúdo sólido</Txt>
+              <Txt cor="fraco">Ele passa por baixo da moldura.</Txt>
+            </Card>
+          </View>
+          <GlassSurface
+            camada="moldura"
+            style={{
+              borderTopLeftRadius: raio.xl,
+              borderTopRightRadius: raio.xl,
+              padding: espaco.md,
+            }}
+          >
+            <Txt tipo="corpoForte">Moldura de vidro</Txt>
+            <Txt tipo="legenda" cor="fraco">Flutua sobre o conteúdo.</Txt>
+          </GlassSurface>
+        </View>
+        <DiagnosticoDoVidro />
+      </Bloco>
+
+      <Bloco nome="IconButton — alvo de 48/56, rótulo obrigatório">
+        <Fila>
+          <IconButton icone="close" rotulo="Fechar" onPress={() => undefined} />
+          <IconButton icone="camera" rotulo="Tirar foto" variante="suave" onPress={() => undefined} />
+          <IconButton icone="add" rotulo="Adicionar" variante="principal" onPress={() => undefined} />
+          <IconButton
+            icone="ellipsis-horizontal"
+            rotulo="Mais opções"
+            variante="contorno"
+            onPress={() => undefined}
+          />
+          <IconButton icone="trash" rotulo="Apagar" desabilitado onPress={() => undefined} />
+          <IconButton
+            icone="water"
+            rotulo="Água"
+            variante="suave"
+            tamanho="grande"
+            onPress={() => undefined}
+          />
+        </Fila>
+      </Bloco>
+
+      <Bloco nome="AdherenceStrip — catorze dias, sem mural de culpa">
+        <Card>
+          <AdherenceStrip dias={FAIXA_DE_EXEMPLO} />
+        </Card>
+        <Txt tipo="legenda" cor="fraco">
+          Em dia: disco cheio. Em parte: metade. Fora do plano: contorno. Sem
+          registro: um traço. A forma informa; a cor só acompanha.
+        </Txt>
+      </Bloco>
+
+      <Bloco nome="Sheet — folha com gesto, botão de fechar e toque fora">
+        <DemoDeFolha />
+      </Bloco>
+
       <Bloco nome="ProgressRing">
         <Fila>
           {[0, 42, 100, 130].map((porcento) => (
@@ -806,5 +884,78 @@ export default function Galeria() {
         </Txt>
       </Pressable>
     </Screen>
+  );
+}
+
+const FAIXA_DE_EXEMPLO = [
+  'full', 'full', 'partial', 'no_data', 'full', 'missed', 'partial',
+  'full', 'full', 'no_data', 'partial', 'full', 'full', 'partial',
+].map((estado, i) => ({
+  chave: `d${i}`,
+  estado: estado as 'full' | 'partial' | 'missed' | 'no_data',
+  inicial: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'][i % 7],
+  rotulo: `Dia ${i + 1}`,
+  hoje: i === 13,
+}));
+
+/** O veredito do cinto de segurança do vidro, em tela. */
+function DiagnosticoDoVidro() {
+  const vidro = usePreferenciaDeTransparencia();
+  return (
+    <View style={{ gap: espaco.xs }}>
+      <Txt tipo="legenda" cor="fraco">
+        preferência: {vidro.preferencia} · desfoque agora:{' '}
+        {vidro.vidroAtivo ? 'sim' : `não (${vidro.motivo ?? 'ninguém pediu'})`}
+      </Txt>
+      <Txt tipo="legenda" cor="fraco">
+        fps medido com vidro na tela:{' '}
+        {vidro.fpsMedido === null ? 'medindo…' : `${vidro.fpsMedido} (piso: 55)`}
+      </Txt>
+      <Fila>
+        <Chip
+          texto="Sistema"
+          selecionado={vidro.preferencia === 'sistema'}
+          onPress={() => vidro.definirPreferencia('sistema')}
+        />
+        <Chip
+          texto="Com vidro"
+          selecionado={vidro.preferencia === 'vidro'}
+          onPress={() => vidro.definirPreferencia('vidro')}
+        />
+        <Chip
+          texto="Sem vidro"
+          selecionado={vidro.preferencia === 'opaco'}
+          onPress={() => vidro.definirPreferencia('opaco')}
+        />
+      </Fila>
+    </View>
+  );
+}
+
+function DemoDeFolha() {
+  const [aberta, setAberta] = useState(false);
+  const cores = useCores();
+  return (
+    <>
+      <Button titulo="Abrir a folha" onPress={() => setAberta(true)} />
+      <Sheet
+        visivel={aberta}
+        titulo="O que você quer registrar?"
+        aoFechar={() => setAberta(false)}
+      >
+        <ItemDeFolha
+          titulo="Foto do prato"
+          descricao="O app estima o que tem no prato."
+          icone={<Txt style={{ color: cores.principal }}>1</Txt>}
+          onPress={() => setAberta(false)}
+        />
+        <ItemDeFolha
+          titulo="Escrever o que comi"
+          descricao="Em palavras, do seu jeito."
+          icone={<Txt style={{ color: cores.principal }}>2</Txt>}
+          onPress={() => setAberta(false)}
+        />
+      </Sheet>
+    </>
   );
 }

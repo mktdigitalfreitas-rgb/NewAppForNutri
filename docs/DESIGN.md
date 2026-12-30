@@ -375,6 +375,29 @@ os valores exatos da frontmatter. Mínimos: **4.5:1** texto normal (1.4.3),
 | `principal` / `neutroFraco` — arco vs. trilho (1.4.11) | 5.10 | 6.1 |
 | pior caso em `GlassCard` sobre aurora (`textoApagado`) | 4.67 | 4.89 |
 
+**Pares novos da Rodada 5** — a moldura de vidro. O fundo efetivo aqui é
+`molduraVidro` **composto sobre o pior conteúdo possível** (uma foto preta
+deslizando sob a barra no tema claro; uma foto branca no escuro), porque é esse
+o par que muda conforme a pessoa rola. Calculado com composição alfa antes da
+fórmula de contraste:
+
+| par (fundo = moldura sobre o pior conteúdo) | claro | escuro |
+| --- | --- | --- |
+| `texto` / moldura de vidro | 15.58 | 12.84 |
+| `textoFraco` / moldura — **rótulo inativo da aba** | 5.53 | 6.60 |
+| `principal` / moldura — **rótulo ativo da aba** | 4.65 | 6.44 |
+| `textoApagado` / moldura — **reprovado, não usar na moldura** | 4.37 | 4.94 |
+| `principal` / `cartao` — disco "em dia" da faixa (1.4.11) | 5.32 | 7.57 |
+| `bordaForte` / `cartao` — contorno "fora do plano" e traço "sem registro" (1.4.11) | 3.51 | 3.21 |
+| `borda` / `cartao` — **reprovado (1.24:1), por isso a faixa usa `bordaForte`** | 1.24 | 1.29 |
+
+Foi essa medição que mudou duas coisas no código, e vale registrar o antes:
+
+| o que | era | virou | por quê |
+| --- | --- | --- | --- |
+| `tabBarInactiveTintColor` | `textoApagado` | `textoFraco` | 4.37:1 sobre o pior conteúdo reprovava no AA; 5.53:1 passa |
+| superfície da moldura | 0.82 (desenho inicial) | **0.94 claro / 0.92 escuro** | a 0.82 o rótulo inativo dava 3.27:1 e o ativo 3.49:1 |
+
 **Três correções em relação ao tema publicado hoje**, todas invisíveis para as
 telas (só mudam valores de token):
 
@@ -394,10 +417,21 @@ contorno de controle nem para foco de teclado.
 **Família:** pilha do sistema — San Francisco (iOS), Roboto (Android),
 `system-ui` (web).
 
-`@expo-google-fonts` não está instalado, e este agente não instala dependências
-(pedido aberto no BOARD §6, prioridade baixa). A pilha do sistema é geométrica o
-bastante, custa **zero** no carregamento e não bloqueia a primeira pintura.
-Trocar a fonte depois mexe num arquivo só: `tema/tipografia.ts`.
+**Rodada 5: `@expo-google-fonts/inter@0.4.3` está instalado e NÃO foi ligado.**
+O motivo é um número medido, não uma preferência: cada peso pesa **344 kB** no
+disco (`Inter_600SemiBold.ttf` 343.632 B, `Inter_700Bold.ttf` 344.072 B), e
+fonte TTF comprime mal. Dois pesos são ~0,7 MB entrando na primeira pintura do
+build web, que é o site publicado, contra um orçamento de 2,5 s em 3G rápido —
+e a raiz do app já **bloqueia** a primeira pintura esperando a fonte de ícones,
+então a espera seria somada, não paralela.
+
+O caminho honesto para ligá-la tem duas pernas, e nenhuma cabia nesta rodada:
+subconjunto da fonte (só dígitos e latim básico, o que derruba o peso para
+dezenas de kB, mas exige ferramenta que esta rede não alcança) **ou** carregar
+Inter sem bloquear e aceitar que número e título troquem de forma depois da
+primeira pintura. Enquanto isso a pilha do sistema continua: é geométrica o
+bastante, custa zero e não arrisca a legibilidade do texto que a pessoa lê de
+verdade. Trocar depois mexe num arquivo só: `tema/tipografia.ts`.
 
 ### Hierarquia
 
@@ -464,9 +498,49 @@ Profundidade por **luz difusa**, não por sombra dura. Três níveis, e um teto.
 No escuro a sombra quase não existe: a profundidade vem da diferença de
 luminância entre `fundo` e `cartao` e da `bordaVidro`.
 
-**The Two Glass Layers Rule.** No máximo duas superfícies de vidro visíveis ao
-mesmo tempo. Vidro sobre vidro sobre vidro vira sopa, e na web `backdropFilter`
-empilhado é a maneira mais rápida de perder quadro.
+**The Glass Belongs To The Frame Rule (Rodada 5 — substitui a regra de duas
+camadas).** Vidro é material de **moldura**: barra de abas, cabeçalho, folha.
+Conteúdo é **sólido**. Translucidez é informação — ela diz "há conteúdo
+passando por baixo de mim" —, e quando todo cartão é translúcido essa
+informação some e sobra complexidade. Até a Rodada 4 nós fazíamos o contrário:
+`GlassCard` era cartão de conteúdo e a moldura era opaca. Inverteu.
+
+Uma exceção, declarada: o **cartão herói** de uma tela que tenha `Aurora` pode
+ser `GlassCard`. É um por tela, e é o único lugar onde `cartaoVidro` (72%)
+continua valendo.
+
+**The One Blurred Surface Rule (Rodada 5 — o cinto de segurança).** No máximo
+**uma** superfície desfocada visível por vez, decidido num ponto só
+(`app/src/tema/vidro.tsx`), nunca por quem escreve a tela:
+
+1. quem registra primeiro na camada ganha o desfoque; as demais caem para a
+   camada translúcida opaca, que não custa GPU nenhuma;
+2. uma folha aberta **toma** o desfoque da moldura — a barra está atrás do
+   escurecimento e desfocá-la seria pagar GPU por pixel que ninguém vê;
+3. o provedor **mede** o fps na thread de UI por ~3 s enquanto houver vidro na
+   tela. Abaixo de **55 fps**, o desfoque sai do app inteiro pelo resto da
+   sessão. O número medido aparece na galeria;
+4. nunca atrás de lista longa: `FlatList`/`ScrollView` com muitos itens não
+   recebe moldura desfocada por cima a não ser a barra de abas, que é uma só;
+5. "reduzir transparência" do sistema (iOS) e a chave de conforto visual do app
+   (Perfil → Aparência → Transparência) desligam o vidro em qualquer
+   plataforma.
+
+**O vidro do NutriApp é fosco, não cristalino, e isso é contraste medido, não
+gosto.** A superfície da moldura é `molduraVidro` — 94% no claro, 92% no
+escuro. A 82%, que era mais bonito, o rótulo inativo da aba dava 3.27:1 sobre
+uma foto preta deslizando por baixo e reprovava no AA. A sensação de vidro vem
+de **flutuar** (forma arredondada, sombra, conteúdo deslizando sob a borda) e
+do fosco, não de transparecer.
+
+**Android não desfoca, e é de propósito.** Em `expo-blur@58.0.7` o desfoque
+real no Android exige `blurMethod` + `blurTarget` apontando para uma
+`BlurTargetView` que envolva o conteúdo, e a própria biblioteca avisa do custo
+em SDK ≤ 30 (lido em `node_modules/expo-blur/build/BlurView.js` e no README da
+versão instalada — `docs.expo.dev` está fora da rede desta sessão). Sem
+`blurTarget` ela cai sozinha para uma camada translúcida, que é exatamente o
+padrão que queremos. No Android a moldura é translúcida e fosca por cor; o
+desfoque de GPU fica para iOS e web.
 
 **The Flat List Rule.** Item de lista longa não recebe `sombraMedia` nem vidro —
 só `sombra` nível 1. Elevação é para o que está acima do fluxo.
@@ -562,12 +636,35 @@ de teste, e trazer um (`jest-expo` ou `vitest` + `@testing-library/react-native`
 pedido de baixa prioridade no BOARD §6; até lá, a prova é visual e
 reproduzível em dois segundos.
 
+### The Nothing Important Expires Rule (Rodada 5)
+
+Visualização que se descarta sozinha é problemática para quem precisa de mais
+tempo para ler e para quem navega com tecnologia assistiva, que gasta mais
+tempo só para chegar até ela. Então **temporizador só em aviso puramente
+confirmatório**. O `Toast` desliga o próprio temporizador quando:
+
+- traz uma **ação** (um "Desfazer" que some em 3 s é um Desfazer que não existe
+  para metade das pessoas);
+- tem tom **`erro`** — o motivo da falha é informação necessária, e quem
+  precisa dela é justamente quem não conseguiu fazer a coisa funcionar;
+- quem chama pede `persistente`.
+
+Nesses casos aparece um botão de fechar de 48 px: descartar vira ação
+explícita, e ação explícita precisa de alvo. A `Celebracao` mantém o
+temporizador — ela não carrega informação necessária.
+
 ### Feedback tátil
 
-`expo-haptics` não está instalado (pedido no BOARD §6). `app/src/ui/tato.ts` é a
-fachada: `tato.leve() / .medio() / .sucesso()`. Hoje não faz nada no nativo e
-usa `navigator.vibrate` na web quando existe. Os componentes **já chamam** nos
-pontos certos; instalar a dependência depois é trocar o corpo de um arquivo.
+`app/src/ui/tato.ts` é a fachada: `tato.leve() / .medio() / .sucesso()`. Desde a
+Rodada 5 ela fala com `expo-haptics@58.0.8` de verdade — e a promessa de que
+instalar seria "trocar o corpo de um arquivo" se confirmou: nenhum componente
+mudou. Por plataforma: Android usa `performAndroidHapticsAsync` (`Virtual_Key`,
+`Reject`, `Confirm`), porque a própria biblioteca desaconselha `impactAsync` lá
+— ele passa pelo `Vibrator` e exigiria a permissão `VIBRATE`, que não vamos
+pedir para fazer um botão responder; iOS usa `impactAsync`/`notificationAsync`;
+a web fica com o que a biblioteca já resolve (`navigator.vibrate`, e o truque do
+interruptor oculto no Safari do iPhone). Tudo disparado e esquecido: aparelho
+sem motor tátil não pode derrubar uma interação.
 
 Onde vibra: ação primária (leve), meta atingida (sucesso), erro de validação
 (médio). Onde **não** vibra: rolagem, troca de aba, cada dígito de um número
@@ -604,7 +701,7 @@ verdade; aqui ficam só o propósito, as variantes e os estados.
 | `Screen` | `tela.tsx` | fundo, aurora opcional, área segura e puxar-para-atualizar |
 | `Aurora` | `aurora.tsx` | lavagem de gradiente em SVG, três paradas, sem dependência nova |
 | `Card` | `cartao.tsx` | cartão sólido, raio `lg`, pressionável com mola |
-| `GlassCard` | `cartao-vidro.tsx` | superfície translúcida com borda luminosa sobre a aurora |
+| `GlassCard` | `cartao-vidro.tsx` | o cartão herói sobre a aurora — **exceção** declarada à regra de vidro na moldura (Rodada 5) |
 | `Button` | `botao.tsx` | ação, em quatro variantes, com escala na pressão e tato |
 | `Chip` | `chip.tsx` | escolha de uma entre poucas, em pílula |
 | `ProgressRing` | `anel.tsx` | progresso de uma meta como arco que preenche |
@@ -859,13 +956,44 @@ altura (28 do ícone + 13 do rótulo + 10 de respiro, com folga para fonte
 ampliada) — alvo de toque bem acima dos 44 px do WCAG 2.5.8. "Meu plano" virou
 "Plano" só no rótulo da aba; o título da tela continua "Meu plano".
 
-### Ainda não entregues (Rodada 3 em diante)
+### Entregues na Rodada 5 (a passada do padrão Apple)
 
-`IconButton`, `LineChart`/`BarChart` (hoje `grafico.tsx` cobre o essencial),
-`Calendário de aderência`, `Sheet` com gesto, `TabBar com botão +` e `Avatar`.
-O botão "+" central e a `TabBar` dependem de
-`app/app/(paciente)/_layout.tsx`, do agente funcional: são passada de design,
-agendada pelo orquestrador.
+Ordem de construção: a da proposta `docs/DESIGN-PROPOSTA-APPLE.md` §6, da que
+muda mais percepção por menos trabalho para a mais cara.
+
+| peça | arquivo | o que mudou |
+| --- | --- | --- |
+| `tato` sobre `expo-haptics` | `app/src/ui/tato.ts` | a fachada deixou de ser inerte no nativo. No Android usa `performAndroidHapticsAsync` (o próprio pacote desaconselha `Vibrator`, que ainda exigiria a permissão `VIBRATE`); no iOS, `impactAsync`/`notificationAsync`; na web, o que a biblioteca já resolve. Vocabulário de três sinais, inalterado |
+| `Toast` que não expira | `app/src/ui/toast.tsx` | regra `The Nothing Important Expires Rule`, acima |
+| `IconButton` | `app/src/ui/botao-de-icone.tsx` | alvo de 48/56, quatro variantes, **`rotulo` obrigatório no tipo** — botão sem nome acessível não compila. `FileiraDeIcones` dá o respiro de 12 px entre vizinhos |
+| `GlassSurface` | `app/src/ui/superficie-de-vidro.tsx` | o vidro da moldura, com o cinto inteiro por dentro. Nenhuma tela chama `<BlurView/>` direto |
+| Barra de abas de vidro | `app/src/ui/barra-de-abas.tsx` + os dois `_layout.tsx` | a barra flutua (`position: absolute`) e o conteúdo desliza por baixo. É a maior mudança de percepção da rodada |
+| `Sheet` + `ItemDeFolha` | `app/src/ui/folha.tsx` | folha com arrasto (`react-native-gesture-handler`, já instalado), alça, botão de fechar visível, toque fora e confirmação opcional quando há alteração não salva |
+| `AdherenceStrip` | `app/src/ui/faixa-de-aderencia.tsx` | catorze dias, quatro estados por **forma** antes de cor, sem contagem de sequência |
+| Chave de conforto visual | `app/src/tema/vidro.tsx` + Perfil → Aparência | terceira chave, ao lado de tema e movimento: Sistema / Com vidro / Sem vidro |
+
+### O botão "+" central: descartado, e o que entrou no lugar
+
+Decisão do dono, sobre a recomendação de `DESIGN-PROPOSTA-APPLE.md` §3.4. A
+barra de abas é **navegação**, não lugar de ação, e um menu radial no centro é
+gesto personalizado — caro para leitor de tela e para controle por
+acionamento. O que ficou no lugar:
+
+- a barra de abas ganhou vidro e flutua (de onde vem quase toda a sensação que
+  o leque prometia);
+- **"Registrar"** virou botão primário largo e rotulado na tela "Hoje", que é
+  onde o paciente já está;
+- ele abre a `Sheet` com alvos de 56 px empilhados: foto do prato, escrever o
+  que comi, medidas;
+- **a água não entrou na folha**: ela já tem toque direto no cartão de água da
+  mesma tela, e esconder um toque atrás de dois seria piorar o que estava bom.
+
+### Ainda não entregues (Rodada 6 em diante)
+
+`LineChart`/`BarChart` com a manchete em texto (depende da frase, que é regra
+de negócio do agente funcional), `Avatar` na lista da nutricionista, Desfazer
+de verdade (depende de remoção no servidor), tetos de ampliação de fonte por
+papel, transição compartilhada da foto, e a fonte própria (ver §Typography).
 
 ---
 
@@ -1023,16 +1151,27 @@ que o leitor de tela anuncie o que mudou.
 
 ---
 
-## Dependências que faltam
+## Dependências (Rodada 5: as quatro foram instaladas)
 
-Nenhuma foi instalada — não é atribuição deste agente. Pedidos no BOARD §6.
+O dono aprovou e o orquestrador instalou, nas versões que o próprio SDK 58.1.2
+declara compatíveis (lidas em `node_modules/expo/bundledNativeModules.json`,
+porque `npx expo install` precisa de `api.expo.dev` e a rede desta sessão o
+bloqueia). Licenças em `docs/DECISOES.md`.
 
-| queria | substituto nesta rodada | muda o visual? |
-| --- | --- | --- |
-| `expo-linear-gradient` | `<Aurora/>` com `<LinearGradient>` do `react-native-svg` (instalado, funciona na web) | não |
-| `expo-blur` | camada translúcida + `bordaVidro`; na web, `backdropFilter` por `Platform.OS === 'web'` | vidro menos fosco no nativo |
-| `expo-haptics` | `app/src/ui/tato.ts`, inerte no nativo, `navigator.vibrate` na web | não é visual |
-| `@expo-google-fonts/*` | pilha de fonte do sistema | tipografia menos geométrica |
+| pacote | versão | usado onde | estado |
+| --- | --- | --- | --- |
+| `expo-haptics` | 58.0.8 | `app/src/ui/tato.ts` | **em uso** |
+| `expo-blur` | 58.0.7 | `app/src/ui/superficie-de-vidro.tsx` | **em uso** (iOS e web; no Android a moldura é translúcida, ver §Elevation) |
+| `expo-linear-gradient` | 58.0.4 | — | **instalado e não usado.** A `<Aurora/>` em SVG resolve, inclusive na web. Trocar renderia poucos nós de SVG; não vale mexer no que funciona |
+| `@expo-google-fonts/inter` | 0.4.3 | — | **instalado e não ligado.** Ver §Typography: 344 kB por peso, medido no disco |
+
+**A documentação lida foi a da versão instalada, não a memória.** `docs.expo.dev`
+está fora da rede desta sessão, então as fontes foram os tipos e o código em
+`node_modules/expo-blur/build/**`, `node_modules/expo-haptics/build/**` e os
+`README.md`/`LICENSE` de cada pacote. Dois achados que mudaram o código: o
+Android do `expo-haptics` pede `performAndroidHapticsAsync` em vez de
+`impactAsync` (que usa `Vibrator` e exige permissão), e o Android do
+`expo-blur` só desfoca com `blurTarget`.
 
 **Procedência e licença.** Nenhum código, asset, logo ou ilustração de terceiros
 foi copiado para o projeto nesta rodada. Tudo em `app/src/ui/**` e
@@ -1142,6 +1281,52 @@ disso, e deve subir alguns kB.
 rodada tampouco. Escrever "60 fps" sem ter medido seria inventar, e isso não
 mudou entre a Rodada 1 e a Rodada 2. O roteiro acima continua válido e
 executável agora que há uma tela que exercita todos os componentes de uma vez.
+
+#### Rodada 5 (30/12/2026) — vidro, folha e o cinto de segurança
+
+**O que foi medido de verdade nesta rodada, e com que método.**
+
+*1. Peso no bundle web.* Mesmo método da Rodada 2, agora limpo: duas árvores,
+uma em `HEAD` (via `git archive HEAD app`, com `node_modules` ligado por
+symlink) e a de trabalho, cada uma com `npx expo export --platform web
+--clear`; soma de todos os `.js` de `dist/`, concatenados e comprimidos com
+`gzip -9`.
+
+| árvore | JS web (gz) |
+| --- | --- |
+| `HEAD`, sem esta rodada | **778.165 B** |
+| com esta rodada | **785.894 B** |
+| **diferença** | **+7.729 B gz (+7,5 kB)** |
+
+Dentro do orçamento de ≤ 15 kB por rodada, e isso inclui `expo-blur`,
+`expo-haptics`, quatro componentes novos, o provedor de vidro e a folha.
+`expo-linear-gradient` e `@expo-google-fonts/inter` estão instalados e **não
+importados**: custam 0 B, o que este número confirma. O build exportou com
+`exit=0` nas duas árvores.
+
+*2. Contraste.* Calculado, não estimado: composição alfa seguida da fórmula
+WCAG 2.1, sobre os valores exatos dos tokens. Números na tabela §Contraste
+medido. Foi a medição que trocou o rótulo inativo da aba de `textoApagado` para
+`textoFraco` e a superfície da moldura de 0.82 para 0.94/0.92.
+
+*3. fps: o que existe e o que não existe.* **Continua não havendo aparelho
+Android em nenhuma rodada deste projeto, e esta não é exceção.** Em vez de
+escrever um número que eu não medi, o cinto foi para dentro do app: o provedor
+de vidro conta quadros na thread de UI (`useFrameCallback` do Reanimated) por
+~3 s enquanto houver vidro na tela, descartando o primeiro meio segundo de
+montagem, e **abaixo de 55 fps o desfoque sai do app inteiro pelo resto da
+sessão**. O número medido aparece em `/dev/gallery`, bloco "GlassSurface", ao
+lado da preferência em vigor e do motivo de o desfoque estar ou não pintado.
+
+Ou seja: o alvo de 60 fps em Android intermediário deixou de depender da
+palavra do designer e passou a depender do aparelho da pessoa, que é quem sabe.
+Três coisas reduzem o risco antes mesmo da medida: no Android não há desfoque
+de GPU nenhum (§Elevation), só uma superfície desfoca por vez, e nada da
+rodada anima leiaute — a folha anima `translateY`, a barra não anima.
+
+O roteiro de medição em aparelho real continua válido e continua pendente; o
+que mudou é que agora, se o aparelho reprovar, o app se corrige sozinho em vez
+de ficar bonito e travado.
 
 ---
 
@@ -1296,6 +1481,33 @@ Nome por estrutura, nunca por conteúdo: `Card`, não `CartaoDeRefeicao`;
 - **Sem executor de teste em `app/`** (regra: comportamento acessível se prova,
   não se promete — real: a prova de movimento reduzido é visual, na galeria /
   classificação: aceito por ora, pedido de baixa prioridade no BOARD §6).
+
+### Acrescentado na Rodada 5
+
+- **Nenhum número de fps medido em aparelho** (regra: 60 fps em Android
+  intermediário — real: nenhum aparelho Android em cinco rodadas /
+  classificação: mitigado, não cumprido). O app agora mede sozinho e desliga o
+  desfoque abaixo de 55 fps; o roteiro em aparelho real continua pendente, e
+  depende do dono ter um aparelho.
+- **Sem desfoque de GPU no Android** (regra: "vidro fosco de verdade no
+  nativo" — real: no Android a moldura é translúcida, não desfocada /
+  classificação: aceito e declarado). Ligar exigiria `BlurTargetView`
+  envolvendo o conteúdo de cada tela e traria o custo que a própria biblioteca
+  avisa. A troca foi consciente: legibilidade e quadro acima do efeito.
+- **`@expo-google-fonts/inter` instalado e não usado** (regra: dependência
+  instalada é dependência em uso — real: 344 kB por peso contra o orçamento de
+  primeira pintura / classificação: adiado, com o caminho escrito em
+  §Typography).
+- **A grade do mês continua nas telas da nutricionista** (regra: faixa de 14
+  dias como peça padrão — real: `app/app/paciente/[id]/progresso.tsx` e
+  `relatorio.tsx` seguem com `CalendarioDeAderencia` / classificação: aceito).
+  Trinta quadrados na tela do PACIENTE são um mural de culpa; na tela da
+  profissional são histórico clínico, que é outra coisa. Se o fiscal discordar,
+  a troca é de uma linha.
+- **O `Toast` ainda não é chamado por tela nenhuma** (regra: componente
+  entregue é componente em uso — real: só a galeria o monta / classificação:
+  corrigir, dono: funcional). A correção do temporizador está feita no
+  componente; ela só chega ao paciente quando as telas passarem a usá-lo.
 
 **O que a auditoria encontrou em boa forma, e vale preservar:** **zero** cor
 literal (hex, `rgb`, `hsl`) fora de `tema.ts` em 35 arquivos, e **zero**

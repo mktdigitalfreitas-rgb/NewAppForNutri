@@ -1,0 +1,134 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { espaco, molaPressao, raio, toque, useCores, useMovimento } from '@/tema';
+import { tato } from './tato';
+
+const Pressionavel = Animated.createAnimatedComponent(Pressable);
+
+export type VarianteDeIconButton = 'simples' | 'suave' | 'contorno' | 'principal';
+export type TamanhoDeIconButton = 'medio' | 'grande';
+
+/**
+ * IconButton — o botão redondo, de uma vez por todas.
+ *
+ * POR QUE existe: sem ele cada tela inventava o seu, e foi assim que nasceram
+ * os alvos de 40 px que a auditoria encontrou em três lugares. Aqui o alvo é
+ * `toque.confortavel` (48) ou `toque.grande` (56), nunca menos — o tamanho
+ * VISUAL do ícone muda, o alvo não.
+ *
+ * **`rotulo` é obrigatório no tipo.** Um botão que é só um desenho é invisível
+ * para VoiceOver, para o TalkBack e para o Controle por Voz ("tocar em quê?").
+ * Sem rótulo isto não compila, e essa é a intenção: é a regra mais fácil de
+ * esquecer e a mais cara de descobrir depois.
+ *
+ * Movimento: encolhe 4% com mola de pressão, como `Card` e `Button`. Com
+ * "reduzir movimento" a mola vira salto instantâneo (vem pronto de
+ * `useMovimento()`), e nada aqui anima leiaute.
+ */
+export function IconButton({
+  icone,
+  rotulo,
+  onPress,
+  variante = 'simples',
+  tamanho = 'medio',
+  tom,
+  desabilitado = false,
+  comTato = true,
+  style,
+}: {
+  icone: keyof typeof Ionicons.glyphMap;
+  /** Nome acessível. Obrigatório: diga a AÇÃO ("Fechar aviso"), não o desenho. */
+  rotulo: string;
+  onPress: () => void;
+  variante?: VarianteDeIconButton;
+  tamanho?: TamanhoDeIconButton;
+  /** Cor do ícone, quando o papel pede (ex.: o tom do `Toast`). */
+  tom?: string;
+  desabilitado?: boolean;
+  /** Desligue em botão que repete muito (ex.: passo a passo de quantidade). */
+  comTato?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const cores = useCores();
+  const movimento = useMovimento();
+  const escala = useSharedValue(1);
+
+  const animado = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
+
+  const alvo = tamanho === 'grande' ? toque.grande : toque.confortavel;
+  const tamanhoDoIcone = tamanho === 'grande' ? 24 : 20;
+
+  const corDoIcone = desabilitado
+    ? cores.textoApagado
+    : (tom ??
+      (variante === 'principal'
+        ? cores.principalTexto
+        : variante === 'suave'
+          ? cores.principal
+          : cores.texto));
+
+  const fundo =
+    variante === 'principal'
+      ? cores.principal
+      : variante === 'suave'
+        ? cores.principalFraco
+        : 'transparent';
+
+  return (
+    <Pressionavel
+      accessibilityRole="button"
+      accessibilityLabel={rotulo}
+      accessibilityState={{ disabled: desabilitado }}
+      disabled={desabilitado}
+      onPressIn={() => {
+        escala.value = withSpring(0.96, movimento.mola(molaPressao));
+      }}
+      onPressOut={() => {
+        escala.value = withSpring(1, movimento.mola(molaPressao));
+      }}
+      onPress={() => {
+        if (comTato) tato.leve();
+        onPress();
+      }}
+      style={[
+        {
+          width: alvo,
+          height: alvo,
+          borderRadius: raio.cheio,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: fundo,
+          borderWidth: variante === 'contorno' ? StyleSheet.hairlineWidth * 2 : 0,
+          // 1.4.11 pede 3:1 para contorno de controle: `bordaForte`, medida.
+          borderColor: variante === 'contorno' ? cores.bordaForte : 'transparent',
+          opacity: desabilitado ? 0.55 : 1,
+        },
+        animado,
+        style,
+      ]}
+    >
+      <Ionicons name={icone} size={tamanhoDoIcone} color={corDoIcone} />
+    </Pressionavel>
+  );
+}
+
+/**
+ * Respiro mínimo entre dois IconButton vizinhos.
+ *
+ * Dois alvos de 48 px encostados viram um alvo de 96 px com uma fronteira
+ * invisível no meio — a pessoa acerta o botão errado e não entende por quê.
+ */
+export function FileiraDeIcones({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }, style]}>
+      {children}
+    </View>
+  );
+}

@@ -21,9 +21,19 @@ import { FaixaDeMarcos } from '@/funcionalidades/marcos/cartao-marco';
 import { leituraDePeso, variacaoDaTendencia } from '@/funcionalidades/peso/tendencia';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
-import { dataCurta, dataRelativa, hoje, numero, plural, variacao } from '@/formato';
+import {
+  dataCurta,
+  dataRelativa,
+  diaDaSemana,
+  hoje,
+  nomeDoDiaDaSemana,
+  numero,
+  plural,
+  variacao,
+} from '@/formato';
 import { t, tn } from '@/i18n';
-import { espaco, useCores } from '@/tema';
+import { aparenciaDaAderencia, espaco, useCores } from '@/tema';
+import { AdherenceStrip } from '@/ui';
 
 interface Resposta {
   from: string;
@@ -59,6 +69,7 @@ export default function Progresso() {
   );
   const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
 
+  const [mesAberto, setMesAberto] = useState(false);
   const [peso, setPeso] = useState('');
   const [salvandoPeso, setSalvandoPeso] = useState(false);
   const [erroDoPeso, setErroDoPeso] = useState<string | null>(null);
@@ -94,6 +105,23 @@ export default function Progresso() {
   const variacao7 = variacaoDaTendencia(pesos, 7);
   const variacao30 = variacaoDaTendencia(pesos, 30);
   const comRegistro = (dados?.adherence ?? []).filter((d) => d.hasAnyRecord).length;
+  /*
+    A FAIXA DE 14 DIAS no lugar da grade do mês (design, Rodada 5).
+
+    Trinta quadrados, muitos deles "fora do plano", são um mural de culpa — e
+    a doutrina do projeto inteiro é contra isso. Duas semanas mostram ritmo,
+    que é o que a pessoa e a nutricionista precisam ver. O mês não sumiu:
+    ficou atrás de um toque, para quem quiser.
+  */
+  const ultimos14 = (dados?.adherence ?? []).slice(-14);
+  const comRegistro14 = ultimos14.filter((d) => d.hasAnyRecord).length;
+  const faixa = ultimos14.map((d) => ({
+    chave: d.date,
+    estado: d.state,
+    inicial: nomeDoDiaDaSemana(diaDaSemana(d.date), 'curto').slice(0, 1).toUpperCase(),
+    rotulo: `${dataCurta(d.date)}: ${aparenciaDaAderencia(d.state, cores).rotulo.toLowerCase()}`,
+    hoje: d.date === ate,
+  }));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
@@ -101,13 +129,26 @@ export default function Progresso() {
         <Txt tipo="titulo">{t('progresso.titulo')}</Txt>
         {erro ? <Aviso texto={erro} /> : null}
 
-        {/* Aderência do mês */}
+        {/* Aderência: a faixa de 14 dias, e o mês atrás de um toque */}
         <Cartao style={{ gap: espaco.md }}>
-          <Txt tipo="secao">{t('progresso.ultimos30')}</Txt>
+          <Txt tipo="secao">{t('progresso.ultimas2Semanas')}</Txt>
           <Txt tipo="legenda" cor="fraco">
-            {t('progresso.diasComRegistro', { dias: plural(comRegistro, 'dia') })}
+            {t('progresso.diasComRegistro14', { dias: plural(comRegistro14, 'dia') })}
           </Txt>
-          <CalendarioDeAderencia dias={dados?.adherence ?? []} />
+          <AdherenceStrip dias={faixa} />
+          <Botao
+            titulo={mesAberto ? t('progresso.esconderOMes') : t('progresso.verOMes')}
+            variante="texto"
+            onPress={() => setMesAberto((antes) => !antes)}
+          />
+          {mesAberto ? (
+            <>
+              <Txt tipo="legenda" cor="fraco">
+                {t('progresso.diasComRegistro', { dias: plural(comRegistro, 'dia') })}
+              </Txt>
+              <CalendarioDeAderencia dias={dados?.adherence ?? []} />
+            </>
+          ) : null}
           {/*
             Os dias seguidos, em corpo de legenda e sem cor de alerta: a
             contagem interrompida não é um problema a ser anunciado (spec 04).

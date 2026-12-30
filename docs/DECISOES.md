@@ -350,3 +350,43 @@ verificado por um script que proíbe qualquer dígito (porque aquele texto vai
 para a tela de bloqueio do PACIENTE). O resumo é do profissional e vive de
 números, então os textos dele moram no i18n do app, com o seu próprio teste —
 este proibindo ranking, nota e culpa.
+
+## Quatro dependências visuais, e a licença de cada uma (30/12/2026)
+
+**O que entrou**, nas versões que o SDK 58.1.2 declara compatíveis — lidas em
+`app/node_modules/expo/bundledNativeModules.json`, porque `npx expo install`
+precisa falar com `api.expo.dev` e a rede desta sessão bloqueia esse domínio:
+
+| pacote | versão | licença | onde está o texto da licença |
+| --- | --- | --- | --- |
+| `expo-blur` | 58.0.7 | **MIT** (650 Industries) | `app/node_modules/expo-blur/package.json` |
+| `expo-haptics` | 58.0.8 | **MIT** (650 Industries) | `app/node_modules/expo-haptics/package.json` |
+| `expo-linear-gradient` | 58.0.4 | **MIT** (650 Industries) | `app/node_modules/expo-linear-gradient/package.json` |
+| `@expo-google-fonts/inter` | 0.4.3 | **MIT AND OFL-1.1** — duas licenças, e isso importa | `LICENSE` (MIT, do código do pacote) e `LICENSE_FONT` (SIL Open Font License 1.1, da fonte) |
+
+**A fonte tem licença própria, e é diferente da do pacote.** O código em volta é
+MIT da Expo; o arquivo `.ttf` é da *Inter*, "Copyright 2020 The Inter Project
+Authors", sob **SIL Open Font License 1.1**. A OFL permite uso comercial,
+inclusive embarcada em aplicativo, com três condições que valem para nós: a
+fonte não pode ser **vendida sozinha** (não é o caso — ela viaja dentro do app),
+qualquer versão **modificada** não pode usar o nome reservado "Inter", e o aviso
+de copyright e a licença precisam acompanhar a distribuição. Como o `.ttf`
+entra no pacote do app, o texto da OFL vai junto com ele e esta linha fica como
+registro de que a condição foi lida, não presumida.
+
+**Duas delas estão instaladas e não são usadas, de propósito.**
+`expo-linear-gradient` porque a `<Aurora/>` em `react-native-svg` já resolve,
+inclusive na web, e trocar não devolveria nada visível. `@expo-google-fonts/inter`
+porque cada peso pesa 344 kB no disco (medido) e a primeira pintura do build web
+é o site publicado, com orçamento de 2,5 s em 3G rápido — o caminho para ligá-la
+(subconjunto da fonte, ou carregamento sem bloquear) está escrito em
+`docs/DESIGN.md` §Typography. Instalada e desligada é melhor do que ligada e
+cara, e nenhum byte dela entra no bundle enquanto ninguém a importar — o que a
+medição de `dist/` desta rodada confirma.
+
+**O Android do `expo-haptics` não usa a API que a gente usaria de memória.** A
+documentação da versão instalada desaconselha `impactAsync` no Android (usa
+`Vibrator`, que ainda exigiria a permissão `VIBRATE`) e manda usar
+`performAndroidHapticsAsync`. Pedir permissão de vibração só para um botão
+responder ao toque seria um péssimo negócio na hora da instalação, então a
+fachada `app/src/ui/tato.ts` ramifica por plataforma.

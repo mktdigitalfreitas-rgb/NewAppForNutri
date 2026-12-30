@@ -1,7 +1,12 @@
 import { View } from 'react-native';
 import { Cartao, Linha, Txt } from '@/componentes/base';
 import { t } from '@/i18n';
-import { espaco, usePreferenciaDeMovimento, usePreferenciaDeTema } from '@/tema';
+import {
+  espaco,
+  usePreferenciaDeMovimento,
+  usePreferenciaDeTema,
+  usePreferenciaDeTransparencia,
+} from '@/tema';
 import { Chip } from '@/ui';
 
 /**
@@ -18,6 +23,7 @@ import { Chip } from '@/ui';
 export function AjusteDeAparencia() {
   const tema = usePreferenciaDeTema();
   const movimento = usePreferenciaDeMovimento();
+  const transparencia = usePreferenciaDeTransparencia();
 
   return (
     <Cartao style={{ gap: espaco.md }}>
@@ -64,6 +70,40 @@ export function AjusteDeAparencia() {
           />
         </Linha>
         <Txt tipo="legenda" cor="apagado">{t('aparencia.ajudaMovimento')}</Txt>
+      </View>
+
+      {/*
+        Terceira chave de conforto visual (Rodada 5): o vidro.
+
+        Ela existe por dois motivos. O primeiro é a pessoa: quem acha a
+        translucidez cansativa, ou tem um aparelho mais simples, conserta o app
+        aqui sem ir aos ajustes do sistema. O segundo é honestidade de
+        engenharia: o desfoque é a única coisa deste design capaz de custar
+        quadro, e uma funcionalidade dessas precisa ter interruptor à mão.
+      */}
+      <View style={{ gap: espaco.sm }}>
+        <Txt tipo="legenda" cor="fraco">{t('aparencia.transparencia')}</Txt>
+        <Linha gap={espaco.sm} style={{ flexWrap: 'wrap' }}>
+          <Chip
+            texto={t('aparencia.sistema')}
+            selecionado={transparencia.preferencia === 'sistema'}
+            onPress={() => transparencia.definirPreferencia('sistema')}
+          />
+          <Chip
+            texto={t('aparencia.transparenciaVidro')}
+            selecionado={transparencia.preferencia === 'vidro'}
+            onPress={() => transparencia.definirPreferencia('vidro')}
+          />
+          <Chip
+            texto={t('aparencia.transparenciaOpaca')}
+            selecionado={transparencia.preferencia === 'opaco'}
+            onPress={() => transparencia.definirPreferencia('opaco')}
+          />
+        </Linha>
+        <Txt tipo="legenda" cor="apagado">{t('aparencia.ajudaTransparencia')}</Txt>
+        {transparencia.motivo === 'fps' ? (
+          <Txt tipo="legenda" cor="apagado">{t('aparencia.vidroDesligadoPorFps')}</Txt>
+        ) : null}
       </View>
     </Cartao>
   );
