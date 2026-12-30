@@ -38,8 +38,61 @@ function varrer(dir: string, rotulo: string): { arquivo: string; fonte: string }
     }));
 }
 
-function telasDe(...pastas: string[]): { arquivo: string; fonte: string }[] {
-  return pastas.flatMap((pasta) => varrer(join(RAIZ_DAS_ROTAS, pasta), pasta));
+/**
+ * A varredura SEGUE a delegação para `src/funcionalidades/`.
+ *
+ * Uma tela de rota pode ser uma casca de três linhas: desde a Rodada 9 as duas
+ * telas de Configurações são exatamente isso — a mesma tela, com a única
+ * diferença (para onde "Sua conta" leva) resolvida em cada rota. A varredura
+ * lia só o arquivo da rota e acusava "não usa Tela/Screen" numa casca que usa,
+ * por delegação — e, pior, deixaria passar uma casca que delegasse para um
+ * componente SEM moldura nenhuma.
+ *
+ * Então ela resolve um nível: todo import de `@/funcionalidades/...` que apareça
+ * como elemento no JSX tem a sua fonte concatenada à da tela. Um nível basta e
+ * é de propósito: seguir a cadeia inteira transformaria este teste num
+ * resolvedor de módulos, e a moldura de tela, por regra do projeto, mora no
+ * primeiro componente que a tela desenha.
+ */
+function fonteComDelegacao(fonte: string): string {
+  const imports = [
+    ...fonte.matchAll(/import\s*\{([^}]+)\}\s*from\s*'@\/funcionalidades\/([^']+)'/g),
+  ];
+  const partes: string[] = [fonte];
+  for (const achado of imports) {
+    const nomes = achado[1] ?? '';
+    const caminho = achado[2] ?? '';
+    const usados = nomes
+      .split(',')
+      .map((n) => n.trim().split(/\s+as\s+/).pop()!.trim())
+      .filter((n) => n && new RegExp(`<${n}\\b`).test(fonte));
+    if (usados.length === 0) continue;
+    for (const extensao of ['.tsx', '.ts']) {
+      const alvo = join(__dirname, '..', 'funcionalidades', `${caminho}${extensao}`);
+      try {
+        partes.push(readFileSync(alvo, 'utf8'));
+        break;
+      } catch {
+        // Caminho que não existe com esta extensão: tenta a próxima.
+      }
+    }
+  }
+  return partes.join('\n');
+}
+
+function telasDe(
+  ...pastas: string[]
+): { arquivo: string; fonte: string; fonteCrua: string }[] {
+  return pastas
+    .flatMap((pasta) => varrer(join(RAIZ_DAS_ROTAS, pasta), pasta))
+    .map(({ arquivo, fonte }) => ({
+      arquivo,
+      // `fonte` inclui o componente delegado: é nela que se procura a moldura.
+      fonte: fonteComDelegacao(fonte),
+      // `fonteCrua` é só o arquivo da rota: é nela que se procura o que a TELA
+      // escreveu à mão.
+      fonteCrua: fonte,
+    }));
 }
 
 /** As telas que vivem debaixo da pílula: tudo o que está nos dois grupos de abas. */
@@ -122,8 +175,8 @@ describe('o vão de baixo das telas', () => {
   it('nenhuma tela escreve o vão na mão', () => {
     // Um `paddingBottom` escrito à mão numa tela é um número que não segue a
     // pílula: foi assim que o vão ficou em 70 depois que a barra foi para 86.
-    for (const { arquivo, fonte } of [...comPilula, ...semPilula]) {
-      expect(fonte.includes('paddingBottom'), `${arquivo} escreve o vão na mão`).toBe(false);
+    for (const { arquivo, fonteCrua } of [...comPilula, ...semPilula]) {
+      expect(fonteCrua.includes('paddingBottom'), `${arquivo} escreve o vão na mão`).toBe(false);
     }
   });
 

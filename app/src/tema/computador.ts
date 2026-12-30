@@ -42,13 +42,28 @@ export const TRILHO_SO_ICONE = 76;
 /** Teto de largura do palco de conteúdo em tela ampla. */
 export const PALCO = 1120;
 
-/**
- * Exceção única ao teto: gráficos e o calendário de aderência.
+/*
+ * **`PALCO_LARGO` foi apagado (Rodada 9).** Ele existia como "exceção única ao
+ * teto do palco, para gráficos e o calendário de aderência", com o argumento
+ * de que neles largura é informação. O fiscal apontou que a constante era
+ * exportada, testada e **usada por nenhuma tela** — uma promessa de design que
+ * o app nunca cumpriu.
  *
- * Neles largura é INFORMAÇÃO (mais dias visíveis de uma vez), e não linha de
- * texto a percorrer com o olho.
+ * Entre aplicar e apagar, apaguei, por dois motivos que valem mais do que a
+ * simetria:
+ *
+ *  1. **O gráfico não mora sozinho no palco.** Ele mora dentro de um cartão,
+ *     dentro de uma das duas colunas de `DuasColunas`. Alargar o palco para
+ *     1320 alargaria a coluna da ação junto, e a leitura que o computador
+ *     ganhou (causa à esquerda, efeito à direita) só funciona com as duas
+ *     colunas na mesma altura de olho.
+ *  2. **Mais dias visíveis não é a mesma coisa que mais pixels.** O calendário
+ *     de aderência mostra o mês; quem precisa de mais dias precisa de outra
+ *     JANELA DE TEMPO, que é um controle, não 200 px a mais.
+ *
+ * Se um dia existir um gráfico de tela cheia, ele volta como prop de `Screen`
+ * — com a tela que a usa no mesmo commit.
  */
-export const PALCO_LARGO = 1320;
 
 /** Teto de um bloco de texto corrido: 68 caracteres no corpo de 16 px. */
 export const MEDIDA_DO_TEXTO = 620;

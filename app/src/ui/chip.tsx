@@ -6,7 +6,18 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useEffect } from 'react';
-import { curva, duracao, espaco, fonte, raio, toque, useCores, useMovimento } from '@/tema';
+import {
+  curva,
+  duracao,
+  espaco,
+  fonte,
+  raio,
+  toque,
+  useCores,
+  useFonteEscalada,
+  useMovimento,
+} from '@/tema';
+import { useAnelDeFoco } from './foco';
 import { tato } from './tato';
 
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
@@ -58,12 +69,17 @@ export function Chip({
     ),
   }));
 
+  const foco = useAnelDeFoco();
+  const tamanhoDoTexto = useFonteEscalada(fonte.corpoForte.fontSize);
+
   const estiloDoTexto = useAnimatedStyle(() => ({
     color: interpolateColor(progresso.value, [0, 1], [cores.texto, cores.principalTexto]),
   }));
 
   return (
     <Pressionavel
+      onFocus={foco.props.onFocus}
+      onBlur={foco.props.onBlur}
       accessibilityRole="radio"
       accessibilityState={{ selected: selecionado, disabled: desabilitado }}
       accessibilityLabel={texto}
@@ -85,10 +101,18 @@ export function Chip({
           opacity: desabilitado ? 0.5 : 1,
         },
         animado,
+        foco.estilo,
         style,
       ]}
     >
-      <Animated.Text style={[fonte.corpoForte, estiloDoTexto]}>{texto}</Animated.Text>
+      <Animated.Text
+        // O chip é controle, e os controles de Acessibilidade são chips: se a
+        // letra do app não valesse aqui, a própria tela que oferece "Letra
+        // grande" não mostraria o efeito dela.
+        style={[fonte.corpoForte, { fontSize: tamanhoDoTexto }, estiloDoTexto]}
+      >
+        {texto}
+      </Animated.Text>
     </Pressionavel>
   );
 }

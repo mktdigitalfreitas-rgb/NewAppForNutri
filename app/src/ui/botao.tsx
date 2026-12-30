@@ -1,8 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, type ComponentProps } from 'react';
+import { type ComponentProps } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { espaco, fonte, molaPressao, raio, tetoDeFonte, toque, useCores, useMovimento } from '@/tema';
+import { useAnelDeFoco } from './foco';
 import { tato } from './tato';
 
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
@@ -56,7 +56,7 @@ export function Button({
   const cores = useCores();
   const movimento = useMovimento();
   const escala = useSharedValue(1);
-  const [comFoco, setComFoco] = useState(false);
+  const foco = useAnelDeFoco();
   const inativo = desabilitado || carregando;
 
   const fundo =
@@ -69,15 +69,16 @@ export function Button({
 
   const animado = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
 
-  // O anel de foco só existe onde há teclado. No nativo ele apareceria sem
-  // razão, porque não há navegação por Tab.
-  const anelDeFoco: ViewStyle =
-    comFoco && Platform.OS === 'web'
-      ? {
-          borderColor: cores.foco,
-          borderWidth: 2,
-        }
-      : {};
+  /*
+    O anel de foco vem de `useAnelDeFoco()` (Rodada 9).
+
+    Duas coisas mudaram. A primeira: era `borderWidth: 2` sobre `borderWidth:
+    0`, e borda OCUPA espaço — focar um botão deslocava 2 px do conteúdo dele.
+    Agora é `outline`, que não entra no leiaute. A segunda: com "Destacar o
+    foco" ligado em Configurações → Acessibilidade, o anel engrossa para 3 px e
+    passa a valer também no celular, onde o Acesso por Switch e um teclado
+    Bluetooth movem foco de verdade.
+  */
 
   return (
     <Pressionavel
@@ -98,8 +99,8 @@ export function Button({
       onPressOut={() => {
         escala.value = withSpring(1, movimento.mola(molaPressao));
       }}
-      onFocus={() => setComFoco(true)}
-      onBlur={() => setComFoco(false)}
+      onFocus={foco.props.onFocus}
+      onBlur={foco.props.onBlur}
       style={[
         {
           backgroundColor: fundo,
@@ -116,7 +117,7 @@ export function Button({
           borderWidth: variante === 'secundario' ? StyleSheet.hairlineWidth : 0,
           borderColor: cores.bordaForte,
         },
-        anelDeFoco,
+        foco.estilo,
         animado,
         style,
       ]}

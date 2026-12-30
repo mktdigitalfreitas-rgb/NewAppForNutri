@@ -6,7 +6,6 @@ import {
   LIMIAR_DO_ROTULO,
   MEDIDA_DO_TEXTO,
   PALCO,
-  PALCO_LARGO,
   TRILHO_COM_ROTULO,
   TRILHO_SO_ICONE,
   formaDaJanela,
@@ -91,10 +90,12 @@ describe('o palco', () => {
     expect(MEDIDA_DO_TEXTO).toBeLessThan(PALCO);
   });
 
-  it('só gráfico e calendário passam do teto, e nunca o texto', () => {
-    expect(PALCO_LARGO).toBeGreaterThan(PALCO);
-    expect(MEDIDA_DO_TEXTO).toBeLessThan(PALCO_LARGO);
-  });
+  /*
+    O teste de `PALCO_LARGO` saiu junto com a constante (Rodada 9): ele era o
+    único lugar do app que a mencionava, e um teste que prova a coerência de um
+    número que tela nenhuma usa prova só que o número existe. O porquê de
+    apagar em vez de aplicar está em `computador.ts`.
+  */
 });
 
 describe('o botão de trocar de leiaute', () => {

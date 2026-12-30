@@ -203,6 +203,7 @@ export default function Raiz() {
     guardarMovimento,
     guardarTransparencia,
     guardarVisao,
+    guardarAcessibilidade,
   } = useAparenciaGuardada();
 
   /**
@@ -246,10 +247,12 @@ export default function Raiz() {
         movimento={aparencia.movimento}
         transparencia={aparencia.transparencia}
         visao={aparencia.visao}
+        acessibilidade={aparencia.acessibilidade}
         aoMudarTema={guardarTema}
         aoMudarMovimento={guardarMovimento}
         aoMudarTransparencia={guardarTransparencia}
         aoMudarVisao={guardarVisao}
+        aoMudarAcessibilidade={guardarAcessibilidade}
       >
         <Aplicativo />
       </ProvedorDeAparencia>

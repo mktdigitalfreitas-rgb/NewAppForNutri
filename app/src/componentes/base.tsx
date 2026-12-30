@@ -26,6 +26,7 @@ import {
   sombra,
   tetoDeFonte,
   useCores,
+  useFonteEscalada,
   useForma,
   type Cores,
 } from '@/tema';
@@ -57,6 +58,16 @@ export function Txt({
   tetoDeTexto?: number;
 }) {
   const cores = useCores();
+  /*
+    O tamanho de letra escolhido DENTRO do app (Rodada 9) chega às 31 telas por
+    aqui, que é o mesmo caminho pelo qual chegou o teto por papel: `Txt` é o
+    texto do app. A chave do app é um PISO da escala combinada, nunca um fator
+    que se multiplica à do aparelho — a conta e o teto de 2,0 estão em
+    `src/tema/acessibilidade.ts`, com teste, e foi essa conta que destravou um
+    pedido que o design tinha recusado com razão na Rodada 6.
+  */
+  const teto = tetoDeTexto ?? tetoDeFonte(tipo);
+  const tamanho = useFonteEscalada(fonte[tipo].fontSize, teto);
   const mapa: Record<string, string> = {
     texto: cores.texto,
     fraco: cores.textoFraco,
@@ -68,8 +79,8 @@ export function Txt({
   return (
     <Text
       numberOfLines={numberOfLines}
-      maxFontSizeMultiplier={tetoDeTexto ?? tetoDeFonte(tipo)}
-      style={[fonte[tipo], { color: mapa[cor ?? 'texto'] }, style]}
+      maxFontSizeMultiplier={teto}
+      style={[fonte[tipo], { fontSize: tamanho, color: mapa[cor ?? 'texto'] }, style]}
     >
       {children}
     </Text>

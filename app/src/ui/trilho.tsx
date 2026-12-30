@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import {
   TRILHO_COM_ROTULO,
@@ -14,8 +13,10 @@ import {
   marca,
   useCores,
   useMovimento,
+  useTamanhoDeIcone,
 } from '@/tema';
 import { Avatar } from './avatar';
+import { useAnelDeFoco } from './foco';
 import type { DestinoDeAba } from './destinos';
 import { LogoMarca } from './logo-marca';
 import { PontoDeAviso } from './ponto-de-aviso';
@@ -157,10 +158,12 @@ export function TrilhoLateral({
   );
 }
 
-/** O anel de foco de teclado. Só existe onde há Tab: a web é o build publicado. */
-function anelDeFoco(comFoco: boolean, cor: string): ViewStyle {
-  return comFoco && Platform.OS === 'web' ? { borderColor: cor, borderWidth: 2 } : {};
-}
+/*
+  O anel de foco saiu daqui para `src/ui/foco.ts` (Rodada 9), onde virou
+  `useAnelDeFoco()`: é `outline` em vez de borda (não desloca leiaute) e
+  engrossa quando "Destacar o foco" está ligado em Configurações →
+  Acessibilidade. Duas cópias da mesma ideia divergiriam na primeira correção.
+*/
 
 function ItemDoTrilho({
   destino,
@@ -176,7 +179,8 @@ function ItemDoTrilho({
   const cores = useCores();
   const movimento = useMovimento();
   const escala = useSharedValue(1);
-  const [comFoco, setComFoco] = useState(false);
+  const foco = useAnelDeFoco();
+  const tamanhoDoIcone = useTamanhoDeIcone();
   const animado = useAnimatedStyle(() => ({
     transform: [{ scale: escala.value }],
   }));
@@ -188,8 +192,8 @@ function ItemDoTrilho({
         destino.aviso && destino.rotuloDoAviso ? destino.rotuloDoAviso : destino.rotulo
       }
       accessibilityState={{ selected: ativo }}
-      onFocus={() => setComFoco(true)}
-      onBlur={() => setComFoco(false)}
+      onFocus={foco.props.onFocus}
+      onBlur={foco.props.onBlur}
       onPressIn={() => {
         escala.value = withSpring(0.98, movimento.mola(molaPressao));
       }}
@@ -214,7 +218,7 @@ function ItemDoTrilho({
           borderWidth: 0,
           backgroundColor: ativo ? cores.principalFraco : 'transparent',
         },
-        anelDeFoco(comFoco, cores.foco),
+        foco.estilo,
         animado,
       ]}
     >
@@ -222,7 +226,10 @@ function ItemDoTrilho({
       <PontoDeAviso aceso={destino.aviso === true} corDoAnel={cores.cartao}>
         <Ionicons
           name={ativo ? destino.iconeAtivo : destino.icone}
-          size={22}
+          // O trilho acompanha o tamanho de ícone escolhido em Acessibilidade,
+          // como a pílula. Aqui sobra largura, então ele cresce sem conta
+          // nenhuma a fazer: o rótulo ao lado já encolhe com reticências.
+          size={tamanhoDoIcone}
           color={ativo ? cores.principal : cores.textoFraco}
         />
       </PontoDeAviso>
@@ -255,7 +262,7 @@ function AcaoPrincipal({ acao, comRotulo }: { acao: AcaoDoTrilho; comRotulo: boo
   const cores = useCores();
   const movimento = useMovimento();
   const escala = useSharedValue(1);
-  const [comFoco, setComFoco] = useState(false);
+  const foco = useAnelDeFoco();
   const animado = useAnimatedStyle(() => ({
     transform: [{ scale: escala.value }],
   }));
@@ -264,8 +271,8 @@ function AcaoPrincipal({ acao, comRotulo }: { acao: AcaoDoTrilho; comRotulo: boo
     <Pressionavel
       accessibilityRole="button"
       accessibilityLabel={acao.rotulo}
-      onFocus={() => setComFoco(true)}
-      onBlur={() => setComFoco(false)}
+      onFocus={foco.props.onFocus}
+      onBlur={foco.props.onBlur}
       onPressIn={() => {
         escala.value = withSpring(0.97, movimento.mola(molaPressao));
       }}
@@ -288,7 +295,7 @@ function AcaoPrincipal({ acao, comRotulo }: { acao: AcaoDoTrilho; comRotulo: boo
           borderWidth: 0,
           backgroundColor: cores.principal,
         },
-        anelDeFoco(comFoco, cores.foco),
+        foco.estilo,
         animado,
       ]}
     >

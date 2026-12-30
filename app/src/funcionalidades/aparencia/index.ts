@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { gravarGuardado, lerGuardado } from '@/estado/guardado';
-import { saneiaVisao } from '@/tema';
+import { ACESSIBILIDADE_PADRAO, saneiaAcessibilidade, saneiaVisao } from '@/tema';
 import type {
+  Acessibilidade,
   PreferenciaDeMovimento,
   PreferenciaDeTema,
   PreferenciaDeTransparencia,
@@ -45,6 +46,23 @@ export interface Aparencia {
    * `limparTudoDoAparelho()`, e não mudar nada aqui.
    */
   visao: Visao;
+  /**
+   * Acessibilidade (Rodada 9): letra, ícone, alto contraste, destaque de foco.
+   *
+   * Guardada junto da aparência pelo mesmo motivo da visão — é a MESMA leitura
+   * de disco que a raiz já espera antes de desenhar, então quem precisa de
+   * letra grande vê letra grande já na primeira tela, e não depois de uma
+   * piscada. Guardá-la em chave separada custaria uma segunda espera na
+   * abertura, bem no lugar em que o app mede o tempo de abrir.
+   *
+   * **O logout apaga isto junto com o resto, e aqui a decisão incomoda mais do
+   * que nos outros campos**: quem depende de alto contraste perde o ajuste ao
+   * sair do app. Fica registrado como dívida — tirar esta chave de
+   * `limparTudoDoAparelho()` é uma linha, e é do agente funcional, dono de
+   * `estado/`. Preferência de acessibilidade não é dado de saúde e não precisa
+   * ir embora com a sessão.
+   */
+  acessibilidade: Acessibilidade;
 }
 
 const PADRAO: Aparencia = {
@@ -52,6 +70,7 @@ const PADRAO: Aparencia = {
   movimento: 'sistema',
   transparencia: 'sistema',
   visao: 'computador',
+  acessibilidade: ACESSIBILIDADE_PADRAO,
 };
 
 const TEMAS: PreferenciaDeTema[] = ['sistema', 'claro', 'escuro'];
@@ -82,6 +101,7 @@ function sanear(cru: unknown): Aparencia {
           ? (valor.transparencia as PreferenciaDeTransparencia)
           : 'sistema',
     visao: saneiaVisao(valor.visao),
+    acessibilidade: saneiaAcessibilidade(valor.acessibilidade),
   };
 }
 
@@ -92,6 +112,7 @@ export function useAparenciaGuardada(): {
   guardarMovimento: (valor: PreferenciaDeMovimento) => void;
   guardarTransparencia: (valor: PreferenciaDeTransparencia) => void;
   guardarVisao: (valor: Visao) => void;
+  guardarAcessibilidade: (valor: Acessibilidade) => void;
 } {
   const [carregada, setCarregada] = useState(false);
   const [aparencia, setAparencia] = useState<Aparencia>(PADRAO);
@@ -132,5 +153,9 @@ export function useAparenciaGuardada(): {
       aparencia,
       guardar,
     ]),
+    guardarAcessibilidade: useCallback(
+      (acessibilidade: Acessibilidade) => guardar({ ...aparencia, acessibilidade }),
+      [aparencia, guardar],
+    ),
   };
 }

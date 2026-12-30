@@ -16,7 +16,55 @@
  */
 
 // Cor
-export { useCores, useNomeDoTema, coresDoTema, temas, type Cores } from './cores';
+export {
+  useCores,
+  useNomeDoTema,
+  coresDoTema,
+  temas,
+  temasDeAltoContraste,
+  useAltoContraste,
+  type Cores,
+} from './cores';
+
+// Acessibilidade (Rodada 9): letra, ícone, alto contraste e destaque de foco.
+// A conta que impede a soma de duas ampliações mora em `acessibilidade.ts`.
+export {
+  ACESSIBILIDADE_PADRAO,
+  PISO_DE_ESCALA,
+  TAMANHO_DO_ICONE,
+  TETO_COMBINADO,
+  escalaCombinada,
+  fatorDoTextoDoApp,
+  saneiaAcessibilidade,
+  type Acessibilidade,
+  type TamanhoDoTexto,
+  type TamanhoDoIcone,
+} from './acessibilidade';
+export {
+  ProvedorDeAcessibilidade,
+  useAcessibilidade,
+  usePreferenciaDeAcessibilidade,
+  useFatorDoTexto,
+  useFonteEscalada,
+  useTamanhoDeIcone,
+  useDestaqueDeFoco,
+} from './provedor-de-acessibilidade';
+
+// A aritmética da barra de navegação: o que o leiaute precisa × o que a pílula
+// tem. É a conta que faltava quando o rótulo vazou da bolha (Rodada 9).
+export {
+  ICONE_DA_ABA,
+  GAP_DO_ROTULO,
+  RESPIRO_DO_ATIVO,
+  PISO_DO_ROTULO,
+  PIOR_ROTULO,
+  escalaEfetivaDoRotulo,
+  larguraNecessariaDaPilula,
+  larguraDoRotuloNaCaixa,
+  larguraOcupadaPelaPilula,
+  planoDaPilula,
+  type PlanoDaPilula,
+} from './pilula';
 
 // Aparência: provedores de tema e de movimento (escolha manual + galeria)
 export {
@@ -56,7 +104,6 @@ export {
   TRILHO_COM_ROTULO,
   TRILHO_SO_ICONE,
   PALCO,
-  PALCO_LARGO,
   MEDIDA_DO_TEXTO,
   LARGURA_DE_TELEFONE,
   FAIXA_DO_TOPO,

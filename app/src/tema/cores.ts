@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { useColorScheme } from 'react-native';
-import { ContextoDeTema, type NomeDeTema } from './contexto';
+import { ContextoDeAltoContraste, ContextoDeTema, type NomeDeTema } from './contexto';
 import { marca } from './marca';
 
 /**
@@ -217,11 +217,114 @@ export function useNomeDoTema(): NomeDeTema {
   return imposto ?? (sistema === 'dark' ? 'escuro' : 'claro');
 }
 
+/**
+ * ALTO CONTRASTE — a paleta inteira, não um enfeite.
+ *
+ * O dono pediu alto contraste junto com tamanho de letra e de ícone, e a
+ * tentação era clarear um texto fraco aqui e ali. O que esta tabela faz, e o
+ * que a tela de Acessibilidade promete em palavras:
+ *
+ *  1. **Texto em preto (ou branco) puro**, e os dois níveis de texto fraco
+ *     sobem para 14,8:1 e 11,7:1 — no claro eles estão hoje em 7,4:1 e 5,9:1,
+ *     que passa no AA e ainda assim some sob sol forte na tela do ônibus.
+ *  2. **Nada de translúcido.** Vidro e aurora saem: superfície de vidro vira
+ *     opaca e as três faixas da aurora viram a cor do fundo, então o gradiente
+ *     desaparece em vez de variar o contraste do que está por cima dele. Era a
+ *     única parte do app em que o contraste dependia do pixel de baixo.
+ *  3. **Borda em tudo.** `borda` sai de 1,3:1 para 6:1 e `bordaForte` para o
+ *     texto puro: cartão, campo e pílula passam a ter limite desenhado, e não
+ *     só sombra — que é o que falha para quem tem baixa visão e para quem está
+ *     com brilho no máximo.
+ *  4. **Cores de papel mais escuras/claras** (principal, alerta, aviso,
+ *     acento): todas acima de 8:1 sobre o fundo, sem mudar de MATIZ. O verde
+ *     continua verde — alto contraste não é trocar a marca.
+ *
+ * O que ele NÃO muda: tamanho, posição, espaçamento e movimento. É só cor, de
+ * propósito: assim quem liga e desliga não precisa reaprender a tela.
+ *
+ * Os números estão medidos em `docs/DESIGN.md`, seção "Alto contraste".
+ */
+const claroDeAltoContraste: Cores = {
+  ...claro,
+  fundo: '#FFFFFF',
+  fundoAurora: '#FFFFFF',
+  cartao: '#FFFFFF',
+  cartaoVidro: '#FFFFFF',
+  molduraVidro: '#FFFFFF',
+  molduraOpaca: '#FFFFFF',
+  bordaVidro: '#5A6660',
+  borda: '#5A6660',
+  bordaForte: '#000000',
+  texto: '#000000',
+  textoFraco: '#1C2B23',
+  textoApagado: '#2E3B34',
+  principal: '#0F5C37',
+  principalFraco: '#E4F2EA',
+  principalTexto: '#FFFFFF',
+  acento: '#7A3F0C',
+  acentoFraco: '#FBF0E4',
+  alerta: '#8A2A12',
+  alertaFraco: '#FBEAE5',
+  aviso: '#6B4400',
+  avisoFraco: '#FBF2DF',
+  sucesso: '#0F5C37',
+  sucessoFraco: '#E4F2EA',
+  neutroFraco: '#EFF2F0',
+  foco: '#000000',
+  auroraA: '#FFFFFF',
+  auroraB: '#FFFFFF',
+  auroraC: '#FFFFFF',
+};
+
+const escuroDeAltoContraste: Cores = {
+  ...escuro,
+  fundo: '#000000',
+  fundoAurora: '#000000',
+  cartao: '#0F1512',
+  cartaoVidro: '#0F1512',
+  molduraVidro: '#0F1512',
+  molduraOpaca: '#0F1512',
+  bordaVidro: '#C9D4CD',
+  borda: '#C9D4CD',
+  bordaForte: '#FFFFFF',
+  texto: '#FFFFFF',
+  textoFraco: '#E6EFE9',
+  textoApagado: '#C9D4CD',
+  principal: '#8FE3B0',
+  principalFraco: '#1A3326',
+  principalTexto: '#00140A',
+  acento: '#F3B378',
+  acentoFraco: '#33230F',
+  alerta: '#FF9E7A',
+  alertaFraco: '#3A170D',
+  aviso: '#FFC75A',
+  avisoFraco: '#33260A',
+  sucesso: '#8FE3B0',
+  sucessoFraco: '#1A3326',
+  neutroFraco: '#1B2420',
+  foco: '#FFFFFF',
+  auroraA: '#000000',
+  auroraB: '#000000',
+  auroraC: '#000000',
+};
+
+export const temasDeAltoContraste = {
+  claro: claroDeAltoContraste,
+  escuro: escuroDeAltoContraste,
+} as const;
+
+/** `true` quando o alto contraste está em vigor. `false` sem provedor. */
+export function useAltoContraste(): boolean {
+  return useContext(ContextoDeAltoContraste) ?? false;
+}
+
 export function useCores(): Cores {
-  return temas[useNomeDoTema()];
+  const nome = useNomeDoTema();
+  const alto = useAltoContraste();
+  return alto ? temasDeAltoContraste[nome] : temas[nome];
 }
 
 /** Útil para a galeria e para teste: o tema pelo nome, sem passar pelo sistema. */
-export function coresDoTema(nome: 'claro' | 'escuro'): Cores {
-  return temas[nome];
+export function coresDoTema(nome: 'claro' | 'escuro', altoContraste = false): Cores {
+  return altoContraste ? temasDeAltoContraste[nome] : temas[nome];
 }

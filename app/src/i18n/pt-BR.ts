@@ -119,20 +119,25 @@ export const ptBR = {
   ajustes: {
     titulo: 'Configurações',
     abrir: 'Abrir configurações',
-    subtitulo: 'Aparência, acessibilidade e a sua conta.',
+    subtitulo: 'Quatro gavetas: abra a que você veio mexer.',
     suaConta: 'Sua conta',
     textoSuaConta: 'Nome, e-mail, senha, privacidade e sair do app.',
     abrirConta: 'Abrir a minha conta',
-    acessibilidade: 'Acessibilidade',
-    textoAcessibilidade:
-      'O tamanho do texto segue o ajuste do seu aparelho, em Acessibilidade. O app acompanha até o dobro do tamanho normal, e com “Movimento reduzido” as animações acontecem sem deslocamento.',
-    tamanhoDoTexto: 'Tamanho do texto agora: {escala}× o normal',
-    sobre: 'Sobre',
+    /*
+     * `ajustes.acessibilidade`, `ajustes.textoAcessibilidade`,
+     * `ajustes.tamanhoDoTexto` e `ajustes.sobre` saíram na Rodada 9: a gaveta
+     * de Acessibilidade tem o próprio grupo de textos (`acessibilidade.*`),
+     * com um controle por chave em vez de um parágrafo explicando que o app
+     * acompanha o aparelho, e "Sobre nós" virou `sobre.*`. Chave sem tela que
+     * a use é texto que ninguém traduz e ninguém corrige.
+     */
   },
 
   /** Ajuste de aparência (tema e movimento), na tela de Perfil. */
   aparencia: {
     titulo: 'Aparência',
+    /** Uma linha do que mora na gaveta, visível com ela fechada (Rodada 9). */
+    resumo: 'Tema, movimento e transparência.',
     tema: 'Tema',
     sistema: 'Sistema',
     claro: 'Claro',
@@ -161,6 +166,82 @@ export const ptBR = {
       'O app acompanha o tamanho de texto do seu aparelho. Para mudar, procure por “Tamanho do texto” ou “Fonte” nos ajustes de acessibilidade do celular.',
     textoAmostraTitulo: 'Café da manhã',
     textoAmostraCorpo: 'Assim o texto do app fica no tamanho que você escolheu.',
+  },
+
+  /**
+   * ACESSIBILIDADE — as quatro chaves que o dono pediu, por nome.
+   *
+   * "Na acessibilidade coloque coisas funcionais, tamanho das letras, tamanho
+   * dos ícones, assistente por voz, alto contraste, destacar o foco." O
+   * assistente por voz é de outro agente e tem as chaves dele; as quatro
+   * daqui mexem em cor e tamanho, e cada ajuda abaixo DIZ o que a chave muda —
+   * um controle de acessibilidade que não explica o próprio efeito obriga a
+   * pessoa a descobrir por tentativa, que é o oposto do objetivo.
+   */
+  acessibilidade: {
+    titulo: 'Acessibilidade',
+    resumo: 'Tamanho das letras e dos ícones, contraste e foco.',
+
+    texto: 'Tamanho das letras',
+    textoDoAparelho: 'Do aparelho',
+    textoMaior: 'Maior',
+    textoMuitoMaior: 'Muito maior',
+    /*
+     * A conta, em uma frase. Ela existe porque este ajuste tinha sido RECUSADO
+     * pelo design, com razão: somado ao tamanho do sistema, quem já estava em
+     * 200% chegaria a 260% e perderia conteúdo. A solução foi o app usar o
+     * MAIOR dos dois em vez do produto — e dizer isso aqui, para a pessoa que
+     * já ampliou no aparelho entender por que o controle não muda nada para
+     * ela.
+     */
+    ajudaTexto:
+      'O app não soma com o tamanho que você já escolheu no aparelho: ele usa o maior dos dois, com teto no dobro do normal. Se o seu aparelho já está com letra grande, mexer aqui não muda nada — e nunca diminui.',
+    escalaEmVigor: 'Tamanho em vigor: {escala}× o normal.',
+    escalaDoAparelho: 'No aparelho: {escala}× o normal.',
+
+    icone: 'Tamanho dos ícones',
+    iconeNormal: 'Normal',
+    iconeGrande: 'Grande',
+    iconeMuitoGrande: 'Muito grande',
+    ajudaIcone:
+      'Os ícones da barra de baixo e dos botões crescem de 24 até 32 pixels. O alvo de toque não muda: ele já é de pelo menos 44 pixels, com ícone pequeno ou grande.',
+
+    altoContraste: 'Alto contraste',
+    ajudaAltoContraste:
+      'Texto em preto ou branco puro, borda desenhada em cartões, campos e na barra de baixo, e nada translúcido — o vidro e o fundo em degradê saem. Só a cor muda: tamanho, posição e espaçamento continuam iguais.',
+
+    destacarFoco: 'Destacar o foco',
+    ajudaDestacarFoco:
+      'Desenha um contorno grosso em volta do botão, chip ou aba onde está o foco do teclado ou do Acesso por Switch. O contorno fica por fora, então nada se desloca na tela.',
+
+    ligado: 'Ligado',
+    desligado: 'Desligado',
+    amostra: 'Esta tela usa os mesmos ajustes: o efeito aparece aqui mesmo.',
+  },
+
+  /** "Sobre nós" — a quarta gaveta da engrenagem. Pedido do dono. */
+  sobre: {
+    titulo: 'Sobre nós',
+    resumo: 'O que é o app, versão e de onde vêm os números.',
+    oQueE: 'O que é o {nome}',
+    textoOQueE:
+      'Um espaço de acompanhamento entre você e a sua nutricionista: o plano combinado na consulta, o que foi comido no dia e a evolução ao longo das semanas, no mesmo lugar.',
+    /*
+     * A ressalva, no lugar em que se procura uma. O app calcula, lembra e
+     * mostra; quem orienta é a profissional. Dizer isso é produto, não medo:
+     * um app de saúde que não deixa claro quem decide convida a pessoa a
+     * decidir sozinha com um número na mão.
+     */
+    naoSubstitui:
+      'O app não faz diagnóstico nem substitui a consulta: as metas e as orientações são da sua nutricionista.',
+    versao: 'Versão',
+    fontes: 'De onde vêm os números',
+    licencas: 'Software de terceiros',
+    textoLicencas:
+      'Feito com React Native e Expo, ícones Ionicons e a tipografia Inter — todos com licença livre (MIT e SIL Open Font License), reproduzidos sem alteração de autoria.',
+    contato: 'Contato e problemas',
+    textoContato:
+      'Fale com a sua nutricionista pela Conversa. Se for algo que parece defeito do app, diga a ela a versão mostrada acima — é por ela que o problema é encontrado.',
   },
 
   comum: {
