@@ -5,7 +5,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import './types.js';
 import { config } from './config.js';
-import { openDatabase, type Db } from './db/index.js';
+import { avisoDeEsquema, conferirEsquema, openDatabase, type Db } from './db/index.js';
 import { AppError } from './lib/errors.js';
 import { createPhotoStorage, type PhotoStorage } from './lib/photos.js';
 import { authRoutes } from './routes/auth.js';
@@ -72,6 +72,18 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
   });
 
   for (const aviso of avisosDeCors) app.log.warn(`[cors] ${aviso}`);
+
+  /**
+   * O esquema conferido na SUBIDA, e gritado como ERRO.
+   *
+   * Um banco atrás do código não deixa nenhuma tela funcionar, então isto não
+   * é aviso: é erro no log, no primeiro lugar em que alguém olha. Não derruba
+   * a subida porque um processo que não sobe não responde o `/health`, e é
+   * justamente o `/health` que precisa explicar o que está faltando.
+   */
+  const esquemaNaSubida = await conferirEsquema(db).catch(() => null);
+  const avisoDoEsquema = esquemaNaSubida ? avisoDeEsquema(esquemaNaSubida) : null;
+  if (avisoDoEsquema) app.log.error(`[esquema] ${avisoDoEsquema}`);
 
   await app.register(helmet, {
     contentSecurityPolicy: false, // API JSON, não serve HTML
@@ -210,17 +222,42 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
    * máquina e o usuário do banco.
    */
   app.get('/health', async () => {
-    let database: 'ok' | 'erro' = 'ok';
+    /**
+     * Três estados, não dois. `esquema-desatualizado` é o banco que responde
+     * mas está atrás do código: antes isso dava `database: "ok"` e
+     * `ok: true` — saúde verde num banco que não serve nenhuma tela (achado
+     * do fiscal sobre a migração 11). O esquema é CONSULTADO a cada chamada,
+     * e não guardado da subida: as migrações podem ser aplicadas com a API no
+     * ar, e aí o `/health` tem de ficar verde sem precisar reiniciar nada.
+     */
+    let database: 'ok' | 'erro' | 'esquema-desatualizado' = 'ok';
+    let esquema: Awaited<ReturnType<typeof conferirEsquema>> | null = null;
     try {
       await app.db.all('SELECT 1');
+      esquema = await conferirEsquema(app.db);
+      if (!esquema.ok) database = 'esquema-desatualizado';
     } catch (error) {
       database = 'erro';
       app.log.error({ error }, 'o banco não respondeu no /health');
     }
+    const avisoDeEsquemaAgora = esquema ? avisoDeEsquema(esquema) : null;
     return {
       ok: database === 'ok',
       env: config.env,
       database,
+      /**
+       * O que falta para o código rodar, em números e em português. Sai
+       * sempre, inclusive quando está tudo certo, porque "qual versão do
+       * esquema está no ar" é a pergunta de toda investigação de defeito.
+       */
+      esquema: esquema
+        ? {
+            exigida: esquema.exigida,
+            aplicada: esquema.aplicada,
+            faltando: esquema.faltando,
+          }
+        : null,
+      esquemaAvisos: avisoDeEsquemaAgora ? [avisoDeEsquemaAgora] : [],
       aiEnabled: config.analysis.apiKey.length > 0,
       photos: app.photos.kind,
       /**
