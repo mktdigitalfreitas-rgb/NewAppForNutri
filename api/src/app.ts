@@ -14,6 +14,7 @@ import {
 } from './db/index.js';
 import { motivoDoDefeito } from './lib/diagnostico.js';
 import { AppError } from './lib/errors.js';
+import { instalarMensagensEmPortugues } from './lib/validacao.js';
 import { createPhotoStorage, type PhotoStorage } from './lib/photos.js';
 import { authRoutes } from './routes/auth.js';
 import { foodRoutes } from './routes/foods.js';
@@ -62,6 +63,15 @@ export interface BuildOptions {
 }
 
 export async function buildApp(options: BuildOptions = {}): Promise<FastifyInstance> {
+  /**
+   * As mensagens do Zod em português, antes de qualquer esquema rodar.
+   *
+   * Sem isto o aplicativo recebia, e mostrava na tela do paciente,
+   * `"Too big: expected string to have <=80 characters"` (achado P3 do
+   * fiscal). Ver `src/lib/validacao.ts`.
+   */
+  instalarMensagensEmPortugues();
+
   const corsOrigins = options.corsOrigins ?? config.corsOrigins;
   /**
    * Conferido na SUBIDA e gritado no log. Não derruba o servidor de
