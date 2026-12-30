@@ -41,9 +41,23 @@ import 'npm:zod@4.6.7';
 // deno-lint-ignore no-explicit-any
 ((globalThis as any).Buffer ??= Buffer);
 
+/**
+ * Quanto já se passou quando a PRIMEIRA linha nossa roda.
+ *
+ * Em ESM todos os `import` acima são avaliados antes do corpo deste arquivo,
+ * e `performance.now()` conta a partir do nascimento do isolado. Então este
+ * número é o custo que não está nas nossas mãos: subir o runtime e carregar
+ * as sete bibliotecas npm declaradas lá em cima. Ele entra no relatório de
+ * partida (ver `iniciar`) para que o teto do que dá para melhorar seja
+ * visível, e não suposto.
+ */
+const MODULO_AVALIADO = performance.now();
+
 const BALDE_DO_CODIGO = 'codigo';
 const CAMINHO_DO_CODIGO = 'api-bundle.mjs';
 const CABECALHO_DE_CORRELACAO = 'x-correlacao';
+/** O relatório de tempos da partida a frio. Ver `iniciar`. */
+const CABECALHO_DE_PARTIDA = 'x-partida';
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -68,22 +82,67 @@ function paraBase64(bytes: Uint8Array): string {
   return btoa(texto);
 }
 
-async function segredo(chave: string): Promise<string | undefined> {
-  const { data } = await supabase.from('app_config').select('value').eq('key', chave).single();
-  return data?.value as string | undefined;
+/**
+ * As três chaves de `app_config` numa consulta só.
+ *
+ * Eram três `select ... eq ... single()` em fila — três idas e voltas até o
+ * PostgREST antes de a API existir, uma esperando a outra sem precisar. São
+ * sempre as mesmas três chaves, então vão juntas num `in`.
+ */
+async function segredos(chaves: string[]): Promise<Map<string, string>> {
+  const { data, error } = await supabase.from('app_config').select('key,value').in('key', chaves);
+  if (error) throw new Error(`sem a configuração: ${error.message}`);
+  const mapa = new Map<string, string>();
+  for (const linha of (data ?? []) as Array<{ key: string; value: unknown }>) {
+    if (linha.value === null || linha.value === undefined) continue;
+    mapa.set(linha.key, String(linha.value));
+  }
+  return mapa;
 }
 
-async function iniciar(): Promise<Fastify> {
-  // Os segredos nasceram dentro do Postgres, com `gen_random_bytes`: ninguém
-  // os digitou e ninguém os viu passar.
-  const jwt = await segredo('jwt_secret');
-  const banco = (await segredo('database_url')) ?? Deno.env.get('SUPABASE_DB_URL');
-  if (!jwt) throw new Error('sem o segredo das sessões');
-  if (!banco) throw new Error('sem a conexão do banco');
-
+/** Baixa o pacote da API do Storage e já o devolve como texto. */
+async function baixarCodigo(): Promise<string> {
   const { data, error } = await supabase.storage.from(BALDE_DO_CODIGO).download(CAMINHO_DO_CODIGO);
   if (error || !data) throw new Error(`sem o código da API: ${error?.message}`);
-  const codigo = new TextDecoder().decode(new Uint8Array(await data.arrayBuffer()));
+  return new TextDecoder().decode(new Uint8Array(await data.arrayBuffer()));
+}
+
+/** O relatório da última partida a frio, em milissegundos. Ver `iniciar`. */
+let relatorioDaPartida = '';
+
+/** Mede uma etapa da partida e a acrescenta ao relatório. */
+async function etapa<T>(nome: string, trabalho: () => Promise<T>): Promise<T> {
+  const comeco = performance.now();
+  try {
+    return await trabalho();
+  } finally {
+    etapas.push(`${nome}=${Math.round(performance.now() - comeco)}`);
+  }
+}
+const etapas: string[] = [];
+
+async function iniciar(): Promise<Fastify> {
+  const comeco = performance.now();
+  etapas.length = 0; // uma partida que deu errado não suja a próxima
+
+  // A configuração e o código da API não dependem um do outro: saem juntos.
+  // Em fila eram quatro idas e voltas de rede antes de a API existir (três
+  // consultas de segredo, uma por chave, mais o download do pacote); agora
+  // são duas chamadas em paralelo, ou seja, UMA espera.
+  //
+  // Os segredos nasceram dentro do Postgres, com `gen_random_bytes`: ninguém
+  // os digitou e ninguém os viu passar.
+  const [config, codigo] = await etapa('config+codigo', () =>
+    Promise.all([
+      segredos(['jwt_secret', 'database_url', 'cors_origin']),
+      baixarCodigo(),
+    ]),
+  );
+
+  const jwt = config.get('jwt_secret');
+  const banco = config.get('database_url') ?? Deno.env.get('SUPABASE_DB_URL');
+  if (!jwt) throw new Error('sem o segredo das sessões');
+  if (!banco) throw new Error('sem a conexão do banco');
 
   const ambiente: Record<string, string> = {
     NODE_ENV: 'production',
@@ -101,7 +160,7 @@ async function iniciar(): Promise<Fastify> {
     SUPABASE_SERVICE_ROLE_KEY: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     SUPABASE_STORAGE_BUCKET: 'refeicoes',
     // O app sai de outro endereço, então o navegador exige CORS.
-    CORS_ORIGIN: (await segredo('cors_origin')) ?? '',
+    CORS_ORIGIN: config.get('cors_origin') ?? '',
   };
 
   // A API lê a configuração de `process.env` no instante em que é carregada,
@@ -118,10 +177,12 @@ async function iniciar(): Promise<Fastify> {
     `  try { Object.defineProperty(globalThis.process, 'env', { value: ambiente, configurable: true, writable: true }); }\n` +
     `  catch { globalThis.process = Object.create(globalThis.process, { env: { value: ambiente } }); } }\n`;
 
-  const fonte = new TextEncoder().encode(prologo + codigo);
-  // Um módulo só entra aqui por `data:` — `blob:` este runtime recusa.
-  const modulo = await import(`data:text/javascript;base64,${paraBase64(fonte)}`);
-  const app = await modulo.buildApp();
+  const modulo = await etapa('importar', () => {
+    const fonte = new TextEncoder().encode(prologo + codigo);
+    // Um módulo só entra aqui por `data:` — `blob:` este runtime recusa.
+    return import(`data:text/javascript;base64,${paraBase64(fonte)}`);
+  });
+  const app = await etapa('buildApp', () => modulo.buildApp());
 
   // O corpo colhido na saída do Fastify, e não no fim do `inject`.
   //
@@ -142,7 +203,32 @@ async function iniciar(): Promise<Fastify> {
     },
   );
 
-  await app.ready();
+  // `app.ready()` e a primeira conexão com o Postgres, juntas.
+  //
+  // O `pg.Pool` não abre nada ao ser criado: quem paga o TCP, o TLS e a
+  // autenticação do banco é a PRIMEIRA consulta — ou seja, o primeiro pedido
+  // de verdade do usuário, depois de ele já ter esperado a partida inteira.
+  // Aqui essa conexão é aberta junto com o `ready`, e fica ociosa no pool
+  // (30 s) esperando o pedido que vem logo atrás. Se falhar, não é motivo
+  // para derrubar a partida: o pedido real tentará de novo e aí sim o erro
+  // aparece com o contexto dele.
+  await etapa('ready+banco', () =>
+    Promise.all([
+      app.ready(),
+      (async () => {
+        try {
+          await app.db?.get('select 1');
+        } catch (erro) {
+          console.error('a conexão do banco não aqueceu', erro);
+        }
+      })(),
+    ]),
+  );
+
+  relatorioDaPartida =
+    `total=${Math.round(performance.now() - comeco)} ` +
+    `runtime+npm=${Math.round(MODULO_AVALIADO)} ${etapas.join(' ')}`;
+  console.log('partida a frio', relatorioDaPartida);
   return app;
 }
 
@@ -232,6 +318,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (Array.isArray(valor)) for (const v of valor) saida.append(nome, String(v));
     else saida.set(nome, String(valor));
   }
+
+  // O relatório da partida a frio viaja na resposta, para que dê para medir
+  // o custo de subir de fora, sem depender de ler o log da função.
+  if (relatorioDaPartida) saida.set(CABECALHO_DE_PARTIDA, relatorioDaPartida);
 
   const semCorpo = r.statusCode === 204 || r.statusCode === 304;
   return new Response(semCorpo ? null : (colhido ?? null), { status: r.statusCode, headers: saida });

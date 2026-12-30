@@ -569,3 +569,47 @@ Quando as fotos existirem, o caminho está pronto: largar os arquivos em
 `api/eval/photos/`, preencher os pesos em `api/eval/casos.json` e rodar
 `npm run eval`. O README de lá explica. Não é trabalho de programação, é
 trabalho de balança.
+
+## 30. A partida a frio da função: paralelizar o que dava, e medir o resto
+
+A primeira requisição depois de a função ficar ociosa custava **1.844 ms** e
+**1.824 ms** (duas medições contra produção); as seguintes, 131 a 355 ms. O
+despertador do `pg_cron` batendo em `/health` de minuto em minuto **não
+resolveu**: as chamadas chegam (confirmadas em `net._http_response`, quatro
+seguidas, todas 200), e mesmo assim o primeiro pedido de fora continuou em
+1,8 s — a instância aquecida não é necessariamente a que atende quem chega por
+outro caminho de rede. Aquecer não garante; encurtar a partida garante.
+
+Dentro de `iniciar()` eram **quatro idas e voltas de rede em fila** antes de a
+API existir: `jwt_secret`, `database_url`, o download de 102 KB do pacote e
+`cors_origin`, cada uma esperando a anterior. Agora são **duas, em paralelo**:
+uma consulta só a `app_config` (`in` com as três chaves) ao mesmo tempo que o
+download do pacote. Três esperas a menos.
+
+Junto disso, a primeira conexão com o Postgres passou a ser aberta durante a
+partida, em paralelo com `app.ready()`. O `pg.Pool` não conecta ao ser criado:
+quem pagava o TCP, o TLS e a autenticação do banco era o primeiro pedido de
+verdade — depois de o usuário já ter esperado a partida inteira. O ganho é o
+tempo que as duas coisas se sobrepõem, não a conexão inteira; o resto apenas
+mudou de lugar.
+
+**O que não dá para cortar daqui** ficou medido em vez de suposto: a função
+responde com o cabeçalho `x-partida`, escrito uma vez por instância, com
+`total`, `runtime+npm` (subir o runtime e avaliar as sete bibliotecas npm, que
+rodam antes da nossa primeira linha), `config+codigo`, `importar` (base64 +
+`import` do módulo por `data:`), `buildApp` e `ready+banco`. A mesma linha vai
+para o log da função. É diagnóstico de desempenho, sem segredo nenhum, e é o
+que diz se o próximo passo vale a pena.
+
+Dois passos seguintes ficam à espera desse número, porque cada um tem custo:
+
+- **`@supabase/supabase-js` fora do topo da função.** Ela está lá só para duas
+  chamadas HTTP da partida; a API em si já a carrega sob demanda (`src/lib/
+  photos.ts`, `import()` dentro da função). Trocada por `fetch` cru, o pacote
+  sai do caminho da partida. Não foi feito agora porque a lista de dependências
+  da função é fechada na implantação: tirar o `import` estático pode tirar o
+  pacote do alcance do caminho da FOTO, que custou caro para consertar. Só com
+  `runtime+npm` alto é que vale arriscar, e com teste de foto no mesmo passo.
+- **O pacote dentro da própria função**, em vez do Storage. Mata uma das duas
+  idas e voltas que sobraram, e em troca toda mudança da API vira uma
+  reimplantação da função — hoje basta trocar o objeto no balde.
