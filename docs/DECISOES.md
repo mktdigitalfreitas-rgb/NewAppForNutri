@@ -656,3 +656,64 @@ resolver uma dor que ele relatou.
   `no-store`, mas parte do trabalho do navegador continua quente: a moldura
   sai em ~150 ms, mais rápido do que sairia a frio. O que vale, de novo, é a
   comparação antes/depois na mesma régua.
+
+## A galeria alcançável, e a abertura remedida com a pílula (30/12/2026)
+
+### `/dev/gallery` estava fechada desde que nasceu
+
+A galeria é onde o fiscal e o dono veem os componentes, e o roteiro §7 manda
+abri-la — mas digitar o endereço não levava a lugar nenhum: `decidirRota`
+(`app/src/estado/rota-inicial.ts`) não conhecia o grupo `dev`, então a
+navegação era desfeita no quadro seguinte (logado, voltava para a área do
+papel; deslogado, para a entrada). O portão `__DEV__` do `app/dev/_layout.tsx`
+nunca chegava a ser consultado.
+
+A exceção nova fica **antes** da checagem de sessão, de propósito: a galeria
+não lê sessão, não chama API e só mostra componentes com dados de mentira;
+exigir login para vê-la obrigaria o fiscal a inventar uma conta. E ela **não
+abre caminho para tela protegida**, por duas razões que o teste trava
+(`rota-inicial.test.ts`, bloco "a galeria de componentes"):
+
+1. A exceção é presa ao grupo `dev` e ao sinalizador `emDesenvolvimento`
+   (`__DEV__`, passado pelo roteador). Em bundle de produção o grupo `dev`
+   volta a ser um grupo como outro qualquer: sem sessão vai para a entrada,
+   com sessão volta para a área do papel.
+2. O `app/dev/_layout.tsx` continua redirecionando para a raiz quando
+   `__DEV__` é falso. São duas trancas na mesma porta, porque uma delas é
+   desenho de tela e pode ser mexida sem que ninguém se lembre da regra.
+
+Os outros grupos continuam exatamente como estavam, inclusive com
+`emDesenvolvimento` ligado — há teste para isso, porque era o risco real da
+mudança.
+
+### A abertura, remedida com a pílula no lugar
+
+Os números da rodada anterior foram medidos **antes** de a barra de abas virar
+pílula. Mesma régua (`npm run medir:abertura`), mesma máquina, duas colunas:
+
+| Abertura | API responde em | antes da pílula | com a pílula |
+| --- | --- | --- | --- |
+| 2ª, com sessão e dia guardados | 1,5 s | 267 ms (repetição: 166 ms) | **161 ms** (sonda: 163 ms) |
+| 2ª, com sessão e dia guardados | 6 s | 169 ms | **150 ms** (sonda: 153 ms) |
+| 1ª, nada guardado além da sessão | 1,5 s | 2.050 ms | 2.018 ms |
+| 1ª, nada guardado além da sessão | 6 s | 6.525 ms | 6.544 ms |
+| token sem identidade guardada | 6 s | 12.550 ms | 12.496 ms |
+
+**A barra nova não custou nada na abertura.** Todas as diferenças estão dentro
+dos ±150 ms de variação da máquina, e as duas testemunhas (marca e sonda)
+continuam discordando em 3 ms no máximo. A pílula é desenhada pelo layout das
+abas, depois do primeiro conteúdo da tela, e a animação de encolher só começa
+quando alguém rola — nada disso entra no caminho da abertura.
+
+### O vão de baixo, com a barra de 74 px
+
+O espaço reservado passou de 70 para 86 px (62 da pílula + 12 de chão + 12 de
+folga, mais a área segura), e nenhuma tela precisou ser editada: a conta mora
+em `app/src/tema/respiro.ts` e todas as telas a recebem por `Tela`/`Screen`.
+Conferidos à mão os três estados da tela "Hoje" — conteúdo vindo do cache,
+tarja de "sem internet" e o vazio da primeiríssima abertura —, os três passam
+pela mesma moldura, sem conteúdo escondido e sem buraco (o `Vazio` tem altura
+de conteúdo, não estica). Para isso não depender de conferência à mão de novo,
+`app/src/tema/respiro-das-telas.test.ts` varre os arquivos de rota: toda tela
+de aba usa a moldura e nenhuma desliga a reserva, toda tela sem barra desliga,
+e ninguém escreve `paddingBottom` na mão.
