@@ -38,6 +38,9 @@ function Roteador() {
       token,
       usuario,
       segmentos: segmentos as readonly string[],
+      // A galeria de componentes (`/dev/gallery`) só é alcançável em bundle de
+      // desenvolvimento. Ver a exceção comentada em `rota-inicial.ts`.
+      emDesenvolvimento: __DEV__,
     });
     if (decisao.tipo === 'ir') router.replace(decisao.para as never);
   }, [carregando, token, usuario, segmentos, router]);
@@ -66,6 +69,8 @@ function Roteador() {
       <Stack.Screen name="(paciente)" />
       <Stack.Screen name="(nutricionista)" />
       <Stack.Screen name="paciente/[id]" />
+      {/* A galeria. O próprio `app/dev/_layout.tsx` a fecha em produção. */}
+      <Stack.Screen name="dev" />
     </Stack>
   );
 }

@@ -27,6 +27,14 @@ export interface EstadoDaRota {
   usuario: { role: 'patient' | 'nutritionist'; mustChangePassword?: boolean } | null;
   /** `useSegments()`: `['entrada', 'trocar-senha']`, `['(paciente)', 'perfil']`… */
   segmentos: readonly string[];
+  /**
+   * `__DEV__`: estamos num bundle de desenvolvimento?
+   *
+   * Só serve para a galeria (`/dev/gallery`). Como é um campo e não uma
+   * leitura global, o teste consegue provar os DOIS mundos — e provar que em
+   * produção a exceção não existe.
+   */
+  emDesenvolvimento?: boolean;
 }
 
 const FICAR: DecisaoDeRota = { tipo: 'ficar' };
@@ -43,6 +51,29 @@ export function decidirRota(estado: EstadoDaRota): DecisaoDeRota {
   // o app parado nela para sempre.
   const naEntrada = grupo === 'entrada';
   const naTrocaDeSenha = naEntrada && estado.segmentos[1] === 'trocar-senha';
+
+  /*
+    A GALERIA (`/dev/gallery`).
+
+    É onde o fiscal e o dono veem os componentes, e estava inalcançável: o
+    roteador não conhecia o grupo `dev`, então qualquer tentativa de abri-la
+    era desfeita no quadro seguinte — logado, voltava para a área do papel;
+    deslogado, para a entrada.
+
+    A exceção vem ANTES da checagem de sessão de propósito: a galeria não lê
+    sessão, não chama API e não mostra dado de ninguém — são componentes com
+    dados de mentira. Exigir login para vê-la só faria o fiscal ter de inventar
+    uma conta.
+
+    E ela não abre caminho para tela protegida porque é presa ao grupo `dev`,
+    que em bundle de produção não renderiza (`app/dev/_layout.tsx` devolve para
+    a raiz quando `__DEV__` é falso). Aqui a mesma condição é repetida: sem
+    `emDesenvolvimento`, `dev` é um grupo como outro qualquer e quem não tem
+    sessão continua indo para a entrada. São duas trancas na mesma porta,
+    porque uma delas é desenho de tela e pode ser mexida sem que ninguém se
+    lembre desta regra.
+  */
+  if (grupo === 'dev' && estado.emDesenvolvimento) return FICAR;
 
   if (!estado.token || !estado.usuario) {
     return naEntrada ? FICAR : { tipo: 'ir', para: ROTA_ENTRAR };

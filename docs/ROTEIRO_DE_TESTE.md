@@ -140,9 +140,15 @@ nutricionista".
 
 Com o app rodando pelo Expo Go, abra o endereço `/dev/gallery`.
 
-**Tem de acontecer:** a galeria abre com 8 seções. A 8 mostra os componentes
-novos; a demonstração de movimento mostra lado a lado o normal e o reduzido.
-No **app publicado** essa rota não existe: é redirecionada para a inicial.
+**Até esta rodada isto não funcionava**: o roteador não conhecia o grupo
+`dev` e desfazia a navegação no quadro seguinte, com ou sem sessão aberta.
+Agora abre.
+
+**Tem de acontecer:** a galeria abre com 10 seções. A 8 mostra os componentes
+da Rodada 2; a 9, os da Rodada 6; a 10, a navegação em pílula (aberta e
+encolhida). A demonstração de movimento mostra lado a lado o normal e o
+reduzido. No **app publicado** essa rota não existe: é redirecionada para a
+inicial — duas vezes, pelo portão `__DEV__` da própria área e pelo roteador.
 
 ## 8. A medição da análise de foto (no computador, não no celular)
 

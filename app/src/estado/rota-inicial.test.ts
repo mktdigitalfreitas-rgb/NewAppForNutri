@@ -80,6 +80,56 @@ describe('decidirRota', () => {
     expect(em(['paciente', '[id]'])).toEqual({ tipo: 'ir', para: '/(paciente)' });
   });
 
+  /**
+   * A galeria estava inalcançável desde que existe: digitava-se `/dev/gallery`
+   * e o roteador desfazia a navegação no quadro seguinte. O fiscal reclamou
+   * duas vezes.
+   */
+  describe('a galeria de componentes', () => {
+    it('abre em desenvolvimento, com ou sem sessão', () => {
+      expect(em(['dev', 'gallery'], { emDesenvolvimento: true })).toEqual({ tipo: 'ficar' });
+      expect(em(['dev', 'gallery'], { emDesenvolvimento: true, usuario: nutri })).toEqual({
+        tipo: 'ficar',
+      });
+      expect(
+        em(['dev', 'gallery'], { emDesenvolvimento: true, token: null, usuario: null }),
+      ).toEqual({ tipo: 'ficar' });
+    });
+
+    it('em produção o grupo `dev` não tem exceção nenhuma', () => {
+      // Sem sessão: vai para a entrada, como qualquer tela.
+      expect(em(['dev', 'gallery'], { token: null, usuario: null })).toEqual({
+        tipo: 'ir',
+        para: ROTA_ENTRAR,
+      });
+      // Com sessão: volta para a área do papel.
+      expect(em(['dev', 'gallery'])).toEqual({ tipo: 'ir', para: '/(paciente)' });
+      expect(em(['dev', 'gallery'], { usuario: nutri })).toEqual({
+        tipo: 'ir',
+        para: '/(nutricionista)',
+      });
+    });
+
+    it('a exceção vale para `dev` e só para `dev`, mesmo em desenvolvimento', () => {
+      // O buraco a evitar: abrir o grupo não pode virar "sem sessão, fica onde
+      // estiver". A área do paciente continua fechada para quem não entrou.
+      expect(
+        em(['(paciente)', 'perfil'], { emDesenvolvimento: true, token: null, usuario: null }),
+      ).toEqual({ tipo: 'ir', para: ROTA_ENTRAR });
+      expect(
+        em(['(nutricionista)'], { emDesenvolvimento: true, token: null, usuario: null }),
+      ).toEqual({ tipo: 'ir', para: ROTA_ENTRAR });
+      expect(
+        em(['paciente', '[id]'], { emDesenvolvimento: true, token: null, usuario: null }),
+      ).toEqual({ tipo: 'ir', para: ROTA_ENTRAR });
+      // E a área do outro papel continua sendo devolvida.
+      expect(em(['(nutricionista)'], { emDesenvolvimento: true })).toEqual({
+        tipo: 'ir',
+        para: '/(paciente)',
+      });
+    });
+  });
+
   it('a raiz não é entrada: ela redireciona', () => {
     expect(em([])).toEqual({ tipo: 'ir', para: '/(paciente)' });
   });
