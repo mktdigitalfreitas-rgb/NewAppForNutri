@@ -5,6 +5,284 @@ copiado: cada linha tem o comando que eu rodei e a saída que eu vi.
 
 ---
 
+# PORTÃO 5 — Rodada 9 (30/12/2026) · portão de publicação
+
+## Veredito
+
+- **Código da rodada (`00eea6d` design + `232ea5f` cliente da API): APROVADO
+  COM RESSALVAS.** `npm run check` **VERDE (2 avisos conhecidos)**, rodado por
+  mim do zero; `npx expo export --platform android` limpo; os cinco pontos
+  pedidos conferidos um a um.
+- **Publicação: REPROVADA até corrigir P1.** O APK que vai subir pede
+  **RECORD_AUDIO (microfone)** e **SYSTEM_ALERT_WINDOW (sobrepor telas)** sem
+  usar nenhuma das duas. Não é defeito desta rodada; é defeito que só aparece
+  no portão de publicação, e este é o portão.
+
+## O quadro que eu rodei
+
+```
+api:testes ok (431) · api:tipos ok · api:build ok · borda:{tipos,fumaca} ok
+api:semente ok · api:eval ok · app:testes ok (80/11 arquivos) · app:tipos ok
+app:lint ok · app:textos ok · api:automacoes ok · app:marca ok
+api:documento ok · api:alimentos ok · atualizacoes:{testes,tipos,apk} ok
+app:expo-doctor AVISO (exige exp.host, bloqueado nesta rede)
+api:auditoria ok · app:auditoria AVISO (domutils, minimatch)
+VERDE (com 2 aviso(s))
+```
+
+`npx expo export --platform android` → bundle **5,14 MB** + **4,1 MB de
+assets**, código 0.
+
+## 1. O respiro de baixo, tela por tela — ✅ verificado (por leitura, não por aparelho)
+
+`Tela` (`app/src/componentes/base.tsx:265`) reserva `espaco.xxl*2 +
+areaSegura.bottom` = **64 + inset**; a barra ocupa `ALTURA_DA_BARRA + inset` =
+**58 + inset** (`app/src/ui/barra-de-abas.tsx:28`). Folga de 6 px, constante em
+qualquer aparelho.
+
+Conferi **todas as 17 telas** que ficam dentro de um navegador de abas (e
+portanto sob a barra flutuante), não uma:
+
+| papel | telas | contêiner |
+| --- | --- | --- |
+| paciente, abas | index, plano, diario, progresso, conversa, perfil | `<Tela>` |
+| paciente, sem aba mas dentro do navegador | registrar, analisar-foto, medidas, lembretes, triagem | `<Tela>` |
+| nutricionista, abas | index, feed, ferramentas, perfil | `<Tela>` |
+| nutricionista, sem aba | novo-paciente, resumo-da-semana | `<Tela>` |
+
+Nenhuma usa `ScrollView`/`FlatList` própria, nenhuma sobrescreve
+`paddingBottom` pelo `style` (as únicas telas que passam `style` a `Tela` são
+as de entrada, com `flexGrow`/`justifyContent`), e não há nada posicionado em
+`bottom` absoluto dentro das abas — o `Toast` é de topo
+(`src/ui/toast.tsx:157`). O composer da conversa rola junto, dentro de `Tela`.
+
+**Não verificado:** a aparência disso num aparelho real. Não há teste de
+leiaute (ver §6) e eu não tenho tela aqui. O que eu posso afirmar é a
+aritmética e a cobertura — não o pixel.
+
+**Ressalva A1 (cosmética):** `Tela` soma os 64 px também nas telas SEM barra de
+abas (entrada, `paciente/[id]/*`), que ganham um vão extra no fim.
+
+## 2. Os três estados do token — ✅ verificado, e a rede morde
+
+Não me contentei com "o teste existe". Mutei três coisas e conferi o vermelho:
+
+| mutação | resultado |
+| --- | --- |
+| voltar o guarda para `if (token === '')` (o bug) | **falha** `cliente.test.ts:56` — recebeu `codigo: 'unauthorized'` (foi à rede) em vez de `sem_sessao` |
+| trocar o guarda por `if (!token)` (o "conserto" que derruba o login) | **falha** "chamada pública sai sem cabeçalho" — `ErroDaApi: A sua sessão expirou` em `cliente.ts:78` |
+| apagar a linha do `Authorization` | **falha** `cliente.test.ts:45` — cabeçalho `undefined` |
+
+Os três estados estão amarrados por teste, incluindo o perigoso (`undefined` =
+chamada pública). Árvore revertida e limpa.
+
+**Ressalva A2 (baixa, mas corrige um texto que mente).** O comentário em
+`cliente.ts:70` diz que o guarda "impede que `useTrataErro` apague a sessão e o
+cache". **Não impede.** O erro que ele lança tem `status: 401`, e
+`ErroDaApi.sessaoExpirou` é exatamente `status === 401`
+(`cliente.ts:28`) — se esse erro chegar a `useTrataErro`
+(`src/estado/sessao.tsx:269`), a sessão é apagada e a pessoa vai para a
+entrada, igualzinho ao 401 do servidor. O que salva hoje é que o **único**
+chamador que passa `null` é `ProvedorDeLembretes`
+(`src/funcionalidades/lembretes/contexto.tsx:70`), e ele engole o erro num
+`catch` e cai no cache. Todas as telas passam por `useToken()`, que devolve
+`''`. Ou seja: o conserto é correto e economiza uma ida anônima ao servidor,
+mas o benefício descrito no comentário é maior do que o real. Corrigir o
+comentário, ou usar um status próprio (ex.: 0) para o caso local.
+
+## 3. Contraste — ✅ refeito por mim, com uma divergência no tema escuro
+
+Recalculei do zero (composição alfa + WCAG 2.1 sobre os valores dos tokens),
+sem olhar a tabela antes. **Claro: bate número a número.**
+
+| par | designer | eu |
+| --- | --- | --- |
+| `textoFraco` / moldura (rótulo inativo), claro | 5.53 | **5.53** |
+| `principal` / moldura (rótulo ativo), claro | 4.65 | **4.65** |
+| `textoApagado` / moldura — o reprovado | 4.37 | **4.37** |
+| `texto` / moldura, claro | 15.58 | **15.58** |
+| faixa: `principal`/`cartao` (1.4.11) | 5.32 / 7.57 | **5.32 / 7.57** |
+| faixa: `bordaForte`/`cartao` (1.4.11) | 3.51 / 3.21 | **3.51 / 3.21** |
+| faixa: `bordaForte`/`fundo` (1.4.11) | 3.26 / 3.48 | **3.26 / 3.48** |
+
+**A divergência (ressalva A3).** A coluna **escuro** da tabela nova de
+`docs/DESIGN.md:387` foi calculada com a moldura a **0.94**, mas o código
+envia **0.92** (`src/tema/cores.ts:126`, `rgba(21,27,24,0.92)`). Os valores
+reais são menores:
+
+| par, tema escuro | documento | real a 0.92 |
+| --- | --- | --- |
+| `textoFraco` / moldura | 6.60 | **6.21** |
+| `principal` / moldura | 6.44 | **6.05** |
+| `texto` / moldura | 12.84 | **12.07** |
+| `textoApagado` / moldura | 4.94 | **4.64** |
+
+Reproduzi a conta com 0.94 e os números do documento aparecem exatos — é esse
+o erro. **Ninguém reprova no AA** (todos ≥ 4.5), então não é defeito de
+acessibilidade; é um documento que promete margem que o código não tem.
+Alinhar os dois: ou o escuro vai a 0.94, ou a tabela vai a 0.92.
+
+## 4. O desfoque e o cinto — 🟡 o mecanismo existe; o cinto não aperta onde dói, e "Sem vidro" não é sem vidro
+
+O que **existe de verdade** em `src/tema/vidro.tsx`, e eu li linha a linha:
+
+- **uma superfície por vez**: `ehODaVez()` (`vidro.tsx:166`) só devolve `true`
+  para o primeiro registro, com a folha tendo precedência sobre a moldura;
+- **nunca atrás de lista longa**: só duas peças chamam `useVidro` — a barra de
+  abas e a folha. Nenhuma lista, nenhum cartão. `GlassCard` não entra na fila e
+  **não é usado por nenhuma tela de produto** (só pela galeria);
+- **piso de 55 fps**: `PISO_DE_FPS = 55` (`vidro.tsx:95`), medido por
+  `useFrameCallback` entre 0,5 s e 3,5 s, uma vez por sessão, e ao reprovar
+  liga `travadoPorFps` pelo resto da sessão.
+
+Três achados contra o que está escrito:
+
+**A4 (médio) — "Sem vidro" não desliga a translucidez, só o desfoque.** Com
+`opaco`, `GlassSurface` cai no ramo sem `BlurView`, mas pinta
+`backgroundColor: cores.molduraVidro`, que é `rgba(...,0.94)`
+(`src/ui/superficie-de-vidro.tsx:66`). Quem liga "Sem vidro" — ou "Reduzir
+transparência" do iOS — continua com uma barra translúcida a 94%. O
+`docs/DESIGN.md` e o comentário do componente dizem "a mesma caixa aparece
+**opaca**". Falta um token opaco para esse ramo.
+
+**A5 (médio) — "Sistema" e "Com vidro" são o mesmo botão.** Em
+`vidro.tsx:148`, `atual` só é consultado para `=== 'opaco'`. Com `'sistema'` ou
+com `'vidro'` o resultado é idêntico em **todos** os casos (inclusive com
+"reduzir transparência" ligado, que vence os dois). A terceira chave tem três
+opções e dois comportamentos: uma delas não faz nada.
+
+**A6 (baixo, mas é desempenho no Android).** No Android o desfoque nunca é
+pintado (`vidro.desfoqueRealNoAndroid = false`, `vidro.tsx:298`), mas o medidor
+roda assim mesmo: `alguemDesfocando` só olha `permitido && registros.length`,
+sem olhar a plataforma. Resultado: 3,5 s de `useFrameCallback` na abertura,
+medindo o custo de um desfoque que não existe, justamente no aparelho de que o
+dono reclama de lentidão — e, se reprovar, desliga algo que já estava
+desligado. Uma condição a mais resolve.
+
+**Para o dono, em português:** no Android esta rodada **não tem desfoque**. O
+que ele vai ver é a barra arredondada flutuando com o conteúdo passando por
+baixo. Isso está escrito em `docs/DESIGN.md` e é uma escolha defensável — mas
+quem ler "vidro" no relatório e abrir o Android vai procurar o vidro.
+
+## 5. As duas dependências não usadas — ✅ medido: quase não pesam. O peso está em outro lugar
+
+| pacote | entra no APK? | quanto |
+| --- | --- | --- |
+| `expo-linear-gradient` | **sim** — é módulo nativo e o autolinking do Expo o inclui mesmo sem import (confirmado em `expo-modules-autolinking search`) | o `.aar` tem **20,9 kB**. Num APK de 35–102 MB, é 0,02–0,06% |
+| `@expo-google-fonts/inter` | **não** — é JS + 18 `.ttf`, e o Metro só empacota o que é importado. Exportei e conferi: **nenhum `.ttf` da Inter** nos 46 assets; a palavra "Inter" não aparece no bundle | 0 byte no APK (7,8 MB em `node_modules`, que é tempo de instalar, não tamanho de app) |
+
+Então: **removê-las é higiene, não desempenho.** Vale registrar que
+`expo-linear-gradient` está listada no próprio BOARD §6 como "**não pedida, de
+propósito**" e foi instalada assim mesmo — processo, não risco.
+
+**O peso de verdade eu achei, e medi (P2).** O app empacota **as 19 famílias de
+ícones** do `@expo/vector-icons` (4,1 MB de `.ttf`: MaterialCommunityIcons 1,3
+MB, FontAwesome6 424 kB, Fontisto 314 kB…), e usa **uma**, a Ionicons (390 kB).
+A causa são 7 arquivos que importam o barril `@expo/vector-icons` em vez de
+`@expo/vector-icons/Ionicons` — e um deles é novo desta rodada
+(`src/ui/botao-de-icone.tsx:1`); os outros são `botao.tsx`, `toast.tsx`,
+`celebracao.tsx`, `cartao-refeicao.tsx`, `linha-de-refeicao.tsx`,
+`revisao-foto.tsx`.
+
+Troquei os sete, exportei de novo e medi (depois revertido; árvore limpa):
+
+```
+antes:  bundle 5.140.625 B + assets 4,1 MB
+depois: bundle 4.797.435 B + assets 548 kB
+ganho:  -343 kB de JS e -3,6 MB de fontes  →  ~3,9 MB a menos no APK
+```
+
+Dezenove vezes o que as duas dependências discutidas pesam juntas, com sete
+linhas de import.
+
+## 6. O que mais eu encontrei
+
+**P1 (bloqueia a publicação) — permissões que o app não usa.** `aapt dump
+permissions NutriApp-atualizavel.apk`:
+
+```
+android.permission.RECORD_AUDIO
+android.permission.SYSTEM_ALERT_WINDOW
+android.permission.WRITE_EXTERNAL_STORAGE (maxSdk 32)
+```
+
+Nenhuma delas tem uso no código. Na ficha da Play Store, um app de **saúde**
+aparecerá pedindo **microfone** e **sobrepor outras telas** — é o tipo de coisa
+que o usuário lê antes de instalar e que atrai pergunta na revisão. Vêm do
+modelo do `prebuild`; `app.json` não declara `android.permissions`. Como
+`android/` é ignorado pelo git (`app/.gitignore:44`), **editar o manifesto à mão
+não adianta**: a correção tem de ser em `app.json`
+(`android.permissions`/`blockedPermissions`), seguida de prebuild e de um novo
+`aapt dump` para conferir.
+
+**A7 (médio) — a rodada inteira de design não tem um único teste.** `app` tem
+80 testes em 11 arquivos; nenhum toca `GlassSurface`, `Sheet`,
+`AdherenceStrip`, o provedor do vidro ou o respiro de `Tela`. O BOARD registra
+que a biblioteca de teste de componente está "pendente, prioridade baixa"; eu
+registro que, com ela pendente, **a única rede sob a mudança que toca todas as
+telas é leitura humana**.
+
+**A8 (baixo) — texto fora do i18n:** `rotuloFechar = 'Fechar'`, valor padrão em
+`src/ui/folha.tsx:53`. Os dois chamadores reais passam `t('comum.fechar')`,
+então ninguém vê — mas o padrão é um texto em português no código, e
+`npm run check` não pega isso: a etapa `app:textos` só confere os textos de
+lembrete, não existe varredura geral de literal de interface.
+
+**A9 (baixo) — `/dev/gallery` continua viajando no bundle de produção.** A rota
+está trancada (`app/dev/_layout.tsx:13`, `if (!__DEV__) return <Redirect/>`),
+então não é risco de exposição; é peso. O próprio designer anotou isso no BOARD.
+
+**Sobre o `dist*/**` do eslint — ele não esconde nada hoje, e eu testei.**
+Criei `app/dist-teste-fiscal/x.js` com erro: o eslint o ignorou, como
+prometido. E pus um `const naoUsado` dentro de `src/ui/folha.tsx`: o eslint o
+**pegou** — a regra não vazou para o código de verdade, e nenhuma pasta de
+fonte do projeto começa com "dist". Duas observações, mesmo assim: (a) a pasta
+`app/dist-web-conferir/` **não está no `.gitignore`** (só `dist/`,
+`dist-android/`, `dist-ios/` estão), então ela pode ser commitada por acidente
+— apagar antes de publicar, ou acrescentar `dist*/` ao `.gitignore`; (b)
+variável não usada é **warning**, e `npm run check` passa com warning: código
+morto não derruba a régua.
+
+## Quadro do PRD §8, nesta rodada
+
+| item | estado |
+| --- | --- |
+| nada de conteúdo preso atrás da barra de abas | ✅ nas 17 telas (aritmética + cobertura; pixel ⚪) |
+| sessão nunca sai anônima; login/cadastro/troca de senha seguem públicos | ✅ com teste que morde |
+| contraste AA nos pares novos | ✅ recalculado; tabela escura desatualizada (A3) |
+| orçamento de desempenho do vidro | 🟡 existe, mas não vale no Android e custa 3,5 s lá (A4/A6) |
+| controle da pessoa sobre a transparência | 🟡 uma das três opções não faz nada (A5); "Sem vidro" não é opaco (A4) |
+| tamanho do app | ❌ 3,9 MB de fonte de ícone sem uso (P2) |
+| permissões mínimas | ❌ microfone e sobreposição sem uso (P1) |
+| tátil nos três momentos | ⚪ não verificável sem aparelho |
+
+## O que corrigir antes de publicar
+
+| # | o que | dono | prioridade |
+| --- | --- | --- | --- |
+| P1 | tirar `RECORD_AUDIO` e `SYSTEM_ALERT_WINDOW` (e rever `WRITE_EXTERNAL_STORAGE`) via `app.json`, prebuild, e conferir com `aapt dump permissions` | engenheiro | **bloqueia** |
+| P2 | sete imports `@expo/vector-icons` → `@expo/vector-icons/Ionicons`: −3,9 MB, medido | engenheiro | alta (o dono reclamou de app grande; a build vai ser refeita de qualquer jeito por causa de P1) |
+| A4 | token opaco para o ramo sem desfoque — "Sem vidro" tem de ser sem vidro | designer | média |
+| A5 | "Sistema" e "Com vidro" idênticos: ou diferenciar, ou deixar duas opções | designer | média |
+| A3 | alinhar a coluna escura da tabela de contraste com o 0.92 do código | designer | média |
+| A2 | o comentário do `cliente.ts` promete mais do que o guarda faz | engenheiro | baixa |
+| A6 | não medir fps onde o desfoque nem é pintado (Android) | designer | baixa |
+| A7 | teste de componente para o que esta rodada criou | engenheiro | média (rodada 10) |
+| A8 | `'Fechar'` para o i18n; e uma varredura de literal de interface no `check` | engenheiro | baixa |
+| A9 | `/dev/gallery` fora do bundle de produção | engenheiro | baixa |
+| — | `dist*/` no `.gitignore` e apagar `app/dist-web-conferir/` | engenheiro | baixa |
+
+## Nota de prontidão
+
+**Teste fechado.** O produto funciona de ponta a ponta e a régua está verde,
+mas o pacote que iria para a loja pede permissões que não usa e carrega 3,9 MB
+de fonte morta. Nenhum dos dois é difícil; os dois são visíveis para quem
+instala.
+
+---
+
+---
+
 # PORTÃO 4 — Rodada 8 (30/12/2026) · portão de publicação
 
 ## Veredito: **APROVADA COM RESSALVAS**
