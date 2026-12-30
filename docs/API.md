@@ -4,7 +4,7 @@
 
 # API do NutriApp
 
-**67 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
+**73 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
 Postgres embutido em desenvolvimento). Endereço local: `http://localhost:3333`.
 
 ## Como falar com ela
@@ -66,6 +66,7 @@ Tudo que o paciente vê do próprio dado. Nenhuma destas rotas aceita um id de o
 | --- | --- | --- |
 | `GET` | `/me` | paciente |
 | `POST` | `/me/analyze-photo` | paciente |
+| `POST` | `/me/analyze-text` | paciente |
 | `GET` | `/me/diary` | paciente |
 | `DELETE` | `/me/intake` | paciente |
 | `GET` | `/me/intake` | paciente |
@@ -84,10 +85,15 @@ Tudo que o paciente vê do próprio dado. Nenhuma destas rotas aceita um id de o
 | `GET` | `/me/progress` | paciente |
 | `POST` | `/me/push-token` | paciente |
 | `GET` | `/me/reminders` | paciente |
+| `GET` | `/me/removals` | paciente |
+| `POST` | `/me/removals/:id/undo` | paciente |
 | `POST` | `/me/routine-check` | paciente |
+| `GET` | `/me/shopping-list` | paciente |
+| `POST` | `/me/shopping-list/check` | paciente |
 | `GET` | `/me/today` | paciente |
 | `GET` | `/me/unread` | paciente |
 | `POST` | `/me/weight` | paciente |
+| `DELETE` | `/me/weights/:date` | paciente |
 
 ### O lado do nutricionista
 
