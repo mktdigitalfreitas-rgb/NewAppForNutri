@@ -39,6 +39,7 @@ import {
   respostaValida,
   triagemAtiva,
 } from '../intake/perguntas.js';
+import { proximoPassoDoPaciente } from '../intake/proximo-passo.js';
 import { config } from '../config.js';
 import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
 import { badRequest, forbidden, notFound, tooManyRequests } from '../lib/errors.js';
@@ -124,7 +125,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     const settings = await getSettings(app.db, patient.id);
     return {
       patient: patientForSelf(patient, settings),
-      nextStep: await proximoPassoDoPaciente(patient.id),
+      nextStep: await proximoPassoDoPaciente(app.db, patient.id),
     };
   });
 
@@ -135,17 +136,6 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
   // `nextStep` nunca vale `'intake'`. A função fica desligada de ponta a ponta,
   // como manda a decisao §23 — e não existe tela em branco com botão "pular",
   // que é pior do que não ter a função.
-
-  /**
-   * O que o app faz a seguir. Decidido no SERVIDOR, e não espalhado pelas
-   * telas, para poder ser provado por teste.
-   */
-  async function proximoPassoDoPaciente(patientId: number): Promise<'intake' | 'home'> {
-    if (!triagemAtiva()) return 'home';
-    const respostas = await listIntakeAnswers(app.db, patientId);
-    // A triagem é feita UMA vez: quem já respondeu não é perguntado de novo.
-    return respostas.length > 0 ? 'home' : 'intake';
-  }
 
   /** Recusa tudo quando o nutricionista ainda não escreveu as perguntas. */
   const exigirTriagemAtiva = (): void => {
@@ -264,6 +254,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         mealPublic(meal, {
           showNutrients: settings.show_calories === 1,
           comments: comments.get(meal.id),
+          resumido: true,
         }),
       ),
       routine: tasks.map((task) => {
@@ -533,6 +524,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         mealPublic(meal, {
           showNutrients: settings.show_calories === 1,
           comments: comments.get(meal.id),
+          resumido: true,
         }),
       ),
       // Sem calorias, o calendário mostra o estado sem os números.

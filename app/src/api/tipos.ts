@@ -38,6 +38,8 @@ export interface RespostaDeEntrada {
   token: string;
   user: Usuario;
   patient?: FichaDoPaciente;
+  /** Só para paciente: `'intake'` quando falta responder a triagem. */
+  nextStep?: 'intake' | 'home';
   inviteCode?: { code: string; pin: string };
   temporaryPassword?: string;
 }

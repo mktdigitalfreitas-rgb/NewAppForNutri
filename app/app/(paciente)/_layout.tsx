@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,25 +22,27 @@ export default function LayoutDoPaciente() {
   const cores = useCores();
   const router = useRouter();
   const areaSegura = useSafeAreaInsets();
-  const { token } = useSessao();
-  const [chaves, setChaves] = useState<Chaves | null>(null);
+  const { token, chaves: chavesDaSessao, proximoPasso } = useSessao();
+  /**
+   * As chaves já vieram na entrada (`/auth/login`) ou na abertura
+   * (`/auth/me`), guardadas em `ProvedorDeSessao`. Este `GET /me` existe só
+   * como rede de segurança para o caso de a resposta não as ter trazido —
+   * sessão antiga, API mais velha. Era ele o terceiro degrau em série da
+   * abertura (item 4 do desempenho), e hoje, no caminho normal, não sai.
+   */
+  const [chavesBuscadas, setChavesBuscadas] = useState<Chaves | null>(null);
+  const chaves = chavesDaSessao ?? chavesBuscadas;
   // Uma vez e só uma: sem isto o layout mandaria a pessoa de volta para a
   // triagem no instante em que ela saísse dela.
   const jaDecidiu = useRef(false);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || chavesDaSessao) return;
     let vivo = true;
     chamarApi<{ patient: { settings: Chaves }; nextStep?: 'intake' | 'home' }>('/me', { token })
       .then((r) => {
         if (!vivo) return;
-        setChaves(r.patient.settings);
-        /**
-         * O servidor é quem decide se há uma pergunta a fazer no primeiro
-         * acesso (decisão §23). Com o arquivo de perguntas vazio ele responde
-         * sempre `'home'`, e esta linha nunca leva ninguém a lugar nenhum —
-         * é assim que a função some de ponta a ponta, sem tela em branco.
-         */
+        setChavesBuscadas(r.patient.settings);
         if (!jaDecidiu.current && r.nextStep === 'intake') {
           jaDecidiu.current = true;
           router.replace('/(paciente)/triagem');
@@ -50,7 +52,19 @@ export default function LayoutDoPaciente() {
     return () => {
       vivo = false;
     };
-  }, [token, router]);
+  }, [token, router, chavesDaSessao]);
+
+  /**
+   * O servidor é quem decide se há uma pergunta a fazer no primeiro acesso
+   * (decisão §23). Com o arquivo de perguntas vazio ele responde sempre
+   * `'home'`, e esta linha nunca leva ninguém a lugar nenhum — é assim que a
+   * função some de ponta a ponta, sem tela em branco.
+   */
+  useEffect(() => {
+    if (jaDecidiu.current || proximoPasso !== 'intake') return;
+    jaDecidiu.current = true;
+    router.replace('/(paciente)/triagem');
+  }, [proximoPasso, router]);
 
   // Enquanto as chaves não chegam, mostramos só o que vale para todo mundo.
   // É melhor uma aba aparecer do que uma aba desaparecer na frente da pessoa.

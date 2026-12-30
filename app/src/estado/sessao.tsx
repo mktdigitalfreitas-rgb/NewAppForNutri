@@ -14,7 +14,7 @@ import { Platform } from 'react-native';
 import { chamarApi, ErroDaApi } from '@/api/cliente';
 import { limparTudoDoAparelho } from './guardado';
 import { cancelarTudo } from '@/funcionalidades/lembretes/servico';
-import type { RespostaDeEntrada, Usuario } from '@/api/tipos';
+import type { Chaves, FichaDoPaciente, RespostaDeEntrada, Usuario } from '@/api/tipos';
 
 /**
  * A sessão.
@@ -28,6 +28,11 @@ import type { RespostaDeEntrada, Usuario } from '@/api/tipos';
  * Quem guarda o token NÃO guarda o usuário: a cada abertura o app pergunta
  * `/auth/me` à API. Assim, se o nutricionista mudou a ficha ou desligou uma
  * chave, o app descobre na abertura em vez de operar com dado velho.
+ *
+ * Essa MESMA resposta já traz, para o paciente, a ficha com as chaves e o
+ * próximo passo. Guardá-las aqui é o que permite às abas do paciente abrirem
+ * sem um `GET /me` próprio: eram três idas e voltas em série na abertura
+ * (login → /me → /me/today), agora são duas.
  */
 
 const CHAVE_DO_TOKEN = 'nutriapp.token';
@@ -57,10 +62,20 @@ async function recuperar(): Promise<string | null> {
   return SecureStore.getItemAsync(CHAVE_DO_TOKEN);
 }
 
+/** O que a API manda junto da identidade, quando quem entra é paciente. */
+interface DadosDoPaciente {
+  ficha: FichaDoPaciente | null;
+  proximoPasso: 'intake' | 'home' | null;
+}
+
 interface Sessao {
   carregando: boolean;
   token: string | null;
   usuario: Usuario | null;
+  /** As chaves do paciente, vindas da entrada. `null` para nutricionista. */
+  chaves: Chaves | null;
+  /** `'intake'` quando o servidor quer a triagem antes da tela inicial. */
+  proximoPasso: 'intake' | 'home' | null;
   entrar: (email: string, senha: string) => Promise<Usuario>;
   aceitarResposta: (resposta: RespostaDeEntrada) => Promise<Usuario>;
   sair: () => Promise<void>;
@@ -74,18 +89,38 @@ interface Sessao {
   sessaoExpirou: () => Promise<void>;
 }
 
+/** O que `/auth/login` e `/auth/me` respondem sobre quem é a pessoa. */
+interface RespostaDeIdentidade {
+  user: Usuario;
+  patient?: FichaDoPaciente;
+  nextStep?: 'intake' | 'home';
+}
+
+function dadosDoPaciente(resposta: RespostaDeIdentidade): DadosDoPaciente {
+  return { ficha: resposta.patient ?? null, proximoPasso: resposta.nextStep ?? null };
+}
+
 const Contexto = createContext<Sessao | null>(null);
 
 export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [paciente, setPaciente] = useState<DadosDoPaciente>({ ficha: null, proximoPasso: null });
 
-  const aplicar = useCallback(async (novoToken: string | null, novoUsuario: Usuario | null) => {
-    await guardar(novoToken);
-    setToken(novoToken);
-    setUsuario(novoUsuario);
-  }, []);
+  const aplicar = useCallback(
+    async (
+      novoToken: string | null,
+      novoUsuario: Usuario | null,
+      dados: DadosDoPaciente = { ficha: null, proximoPasso: null },
+    ) => {
+      await guardar(novoToken);
+      setToken(novoToken);
+      setUsuario(novoUsuario);
+      setPaciente(dados);
+    },
+    [],
+  );
 
   // Na abertura: recupera o token e confirma com a API quem é o usuário.
   useEffect(() => {
@@ -97,10 +132,11 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
         return;
       }
       try {
-        const resposta = await chamarApi<{ user: Usuario }>('/auth/me', { token: guardado });
+        const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', { token: guardado });
         if (vivo) {
           setToken(guardado);
           setUsuario(resposta.user);
+          setPaciente(dadosDoPaciente(resposta));
         }
       } catch (erro) {
         // Token expirado ou revogado: apaga e manda para a entrada. Qualquer
@@ -119,7 +155,7 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
 
   const aceitarResposta = useCallback(
     async (resposta: RespostaDeEntrada) => {
-      await aplicar(resposta.token, resposta.user);
+      await aplicar(resposta.token, resposta.user, dadosDoPaciente(resposta));
       return resposta.user;
     },
     [aplicar],
@@ -148,14 +184,16 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const trocarToken = useCallback(async (novoToken: string) => {
     await guardar(novoToken);
     setToken(novoToken);
-    const resposta = await chamarApi<{ user: Usuario }>('/auth/me', { token: novoToken });
+    const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', { token: novoToken });
     setUsuario(resposta.user);
+    setPaciente(dadosDoPaciente(resposta));
   }, []);
 
   const recarregarUsuario = useCallback(async () => {
     if (!token) return;
-    const resposta = await chamarApi<{ user: Usuario }>('/auth/me', { token });
+    const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', { token });
     setUsuario(resposta.user);
+    setPaciente(dadosDoPaciente(resposta));
   }, [token]);
 
   const valor = useMemo<Sessao>(
@@ -163,6 +201,8 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
       carregando,
       token,
       usuario,
+      chaves: paciente.ficha?.settings ?? null,
+      proximoPasso: paciente.proximoPasso,
       entrar,
       aceitarResposta,
       sair,
@@ -170,7 +210,17 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
       trocarToken,
       sessaoExpirou: sair,
     }),
-    [carregando, token, usuario, entrar, aceitarResposta, sair, recarregarUsuario, trocarToken],
+    [
+      carregando,
+      token,
+      usuario,
+      paciente,
+      entrar,
+      aceitarResposta,
+      sair,
+      recarregarUsuario,
+      trocarToken,
+    ],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
