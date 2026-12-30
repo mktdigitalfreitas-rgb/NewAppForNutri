@@ -32,11 +32,35 @@ export type Manifesto = {
   extra: Record<string, unknown>;
 };
 
-/** Devolve o manifesto publicado do par (runtime, plataforma), ou `null`. */
+/**
+ * A assinatura do manifesto (§Code signing), como o publicador a guardou.
+ *
+ * `sig` é base64 PADRÃO (com `+`, `/` e `=`), não base64url: é o que
+ * `Base64.decode(..., Base64.DEFAULT)` do cliente Android espera.
+ */
+export type Assinatura = { sig: string; keyid: string; alg: string };
+
+/**
+ * O que está guardado no Storage para um par (runtime, plataforma).
+ *
+ * `texto` são **os bytes exatos** do manifesto — os mesmos que foram
+ * assinados. É este texto que vai no corpo da resposta, literalmente, sem
+ * reserializar. Veja `lerPacote`.
+ */
+export type PacoteGuardado = { texto: string; assinatura: Assinatura | null };
+
+/**
+ * Devolve o TEXTO publicado do par (runtime, plataforma), ou `null`.
+ *
+ * Texto, e não objeto já convertido, de propósito: a assinatura cobre os bytes
+ * exatos do manifesto, e converter para objeto e de volta para texto reordena
+ * campos e reescreve datas — o que invalidaria a assinatura e faria o aparelho
+ * recusar a atualização SEM MENSAGEM NENHUMA.
+ */
 export type LeitorDeManifesto = (
   versaoDeRuntime: string,
   plataforma: string,
-) => Promise<unknown | null>;
+) => Promise<string | null>;
 
 export const PLATAFORMAS = ['android', 'ios'] as const;
 
@@ -157,6 +181,110 @@ export function validarManifesto(valor: unknown): Manifesto | null {
   };
 }
 
+/** Formato do envelope que o publicador escreve no Storage. */
+export const FORMATO_DO_PACOTE = 'nutriapp-manifesto-assinado-1';
+
+/** O único algoritmo que o cliente expo-updates implementa (SHA256withRSA). */
+export const ALGORITMO = 'rsa-v1_5-sha256';
+
+/** base64 padrão e nada mais — este valor vai para dentro de um CABEÇALHO. */
+const SIG_ACEITO = /^[A-Za-z0-9+/]{43,}={0,2}$/;
+/** keyid cabe num `sf-string`: sem aspas, sem barra invertida, sem controle. */
+const KEYID_ACEITO = /^[A-Za-z0-9._:-]{1,64}$/;
+
+/**
+ * Lê o que está guardado no Storage e separa **os bytes do manifesto** da
+ * assinatura deles.
+ *
+ * Dois formatos são aceitos:
+ *
+ * 1. o envelope assinado (`formato: nutriapp-manifesto-assinado-1`), em que
+ *    `manifesto` é o TEXTO exato que foi assinado e `assinatura` são as peças
+ *    do cabeçalho `expo-signature`;
+ * 2. um manifesto cru (publicação antiga, sem assinatura) — aí o texto é o
+ *    próprio arquivo, byte por byte, e não há assinatura.
+ *
+ * Em ambos os casos o que sai daqui em `texto` é servido LITERALMENTE. Nada
+ * aqui reserializa manifesto: `JSON.stringify(JSON.parse(x))` reordena campos
+ * e normaliza números, e qualquer byte diferente derruba a verificação de
+ * assinatura no aparelho, em silêncio.
+ */
+export function lerPacote(bruto: string): PacoteGuardado | null {
+  let valor: unknown;
+  try {
+    valor = JSON.parse(bruto);
+  } catch {
+    return null;
+  }
+  if (typeof valor !== 'object' || valor === null) return null;
+  const envelope = valor as Record<string, unknown>;
+  if (envelope.formato !== FORMATO_DO_PACOTE) {
+    // Manifesto cru: os bytes do arquivo são os bytes do manifesto.
+    return { texto: bruto, assinatura: null };
+  }
+  if (!textoNaoVazio(envelope.manifesto)) return null;
+  const a = envelope.assinatura;
+  // Envelope sem assinatura é formato válido (o publicador faz um assim só em
+  // `--seco --sem-assinatura`); quem recusa é o aparelho com certificado, mais
+  // abaixo, com 204 e motivo `sem-assinatura`.
+  if (a === null || a === undefined) return { texto: envelope.manifesto, assinatura: null };
+  if (typeof a !== 'object') return null;
+  const peca = a as Record<string, unknown>;
+  if (!textoNaoVazio(peca.sig) || !SIG_ACEITO.test(peca.sig)) return null;
+  const keyid = textoNaoVazio(peca.keyid) ? peca.keyid : 'root';
+  if (!KEYID_ACEITO.test(keyid)) return null;
+  if (peca.alg !== ALGORITMO) return null;
+  return { texto: envelope.manifesto, assinatura: { sig: peca.sig, keyid, alg: ALGORITMO } };
+}
+
+/**
+ * Monta o cabeçalho `expo-signature` (§Other response headers).
+ *
+ * É um dicionário de Expo SFV: `sig="<base64>", keyid="root",
+ * alg="rsa-v1_5-sha256"`. Os três valores já vieram conferidos por `lerPacote`
+ * contra uma lista de caracteres permitidos — nada vindo do Storage entra num
+ * cabeçalho sem passar por ali, senão um `\r\n` guardado no balde viraria
+ * injeção de cabeçalho.
+ */
+export function cabecalhoDeAssinatura(a: Assinatura): string {
+  return `sig="${a.sig}", keyid="${a.keyid}", alg="${a.alg}"`;
+}
+
+export type PedidoDeAssinatura = { querAssinatura: boolean; keyid: string | null; alg: string | null };
+
+/**
+ * Lê o `expo-expect-signature` que o cliente manda quando está configurado com
+ * certificado (§Request). Exemplo real do Android:
+ * `sig=?1, keyid="root", alg="rsa-v1_5-sha256"`.
+ *
+ * Não é um parser completo de Structured Fields — é o suficiente para este
+ * dicionário de três chaves, e o que não for reconhecido é ignorado.
+ */
+export function lerExpectSignature(bruto: string | null): PedidoDeAssinatura | null {
+  if (bruto === null || bruto.trim() === '') return null;
+  const itens: Record<string, string | boolean> = {};
+  for (const parte of bruto.split(',')) {
+    const corte = parte.indexOf('=');
+    const nome = (corte === -1 ? parte : parte.slice(0, corte)).trim().toLowerCase();
+    if (nome === '') continue;
+    if (corte === -1) {
+      itens[nome] = true;
+      continue;
+    }
+    const valor = parte.slice(corte + 1).trim();
+    if (valor === '?1') itens[nome] = true;
+    else if (valor === '?0') itens[nome] = false;
+    else itens[nome] = valor.replace(/^"/, '').replace(/"$/, '');
+  }
+  return {
+    // Cabeçalho presente já significa cliente que verifica assinatura; só um
+    // `sig=?0` explícito dispensa.
+    querAssinatura: itens.sig !== false,
+    keyid: typeof itens.keyid === 'string' ? itens.keyid : null,
+    alg: typeof itens.alg === 'string' ? itens.alg : null,
+  };
+}
+
 /** Os cabeçalhos comuns (§Common response headers). Vão até no 204. */
 function cabecalhosComuns(): Record<string, string> {
   return {
@@ -165,6 +293,12 @@ function cabecalhosComuns(): Record<string, string> {
     // Curto de propósito: cache longo serve manifesto velho e a atualização
     // nunca chega (§Common response headers).
     'cache-control': 'private, max-age=0',
+    // A resposta depende INTEIRAMENTE destes cabeçalhos do pedido, não da URL.
+    // Sem `vary`, qualquer cache no caminho (CDN, proxy do celular) pode
+    // devolver ao Android o que respondemos ao iOS, ou o manifesto de outra
+    // versão de runtime — que é exatamente o pacote que quebra o app.
+    // Exigência do guardiao-seguranca (BOARD §12.1).
+    vary: 'expo-platform, expo-runtime-version, accept, expo-expect-signature',
   };
 }
 
@@ -233,15 +367,30 @@ function escolherFormato(accept: string | null): 'multipart' | string | null {
   return null;
 }
 
-/** Corpo multipart com uma única parte, de nome `manifest` (§Multipart response). */
-export function corpoMultipart(manifesto: Manifesto, fronteira: string): string {
-  const corpo = JSON.stringify(manifesto);
-  return (
-    `--${fronteira}\r\n` +
+/**
+ * Corpo multipart com uma única parte, de nome `manifest` (§Multipart
+ * response).
+ *
+ * Recebe o manifesto como TEXTO, nunca como objeto: o corpo da parte tem de
+ * ser byte a byte o que foi assinado. O cliente Android verifica a assinatura
+ * sobre `body.toByteArray()` da parte — e o `\r\n` que vem antes da próxima
+ * fronteira pertence ao delimitador (RFC 2046 §5.1.1), não ao corpo da parte,
+ * então ele não entra na conta da assinatura.
+ */
+export function corpoMultipart(
+  textoDoManifesto: string,
+  fronteira: string,
+  assinatura: Assinatura | null = null,
+): string {
+  const cabecalhoDaParte =
     `content-disposition: form-data; name="manifest"\r\n` +
     `content-type: application/json\r\n` +
+    (assinatura ? `expo-signature: ${cabecalhoDeAssinatura(assinatura)}\r\n` : '');
+  return (
+    `--${fronteira}\r\n` +
+    cabecalhoDaParte +
     `\r\n` +
-    `${corpo}\r\n` +
+    `${textoDoManifesto}\r\n` +
     `--${fronteira}--\r\n`
   );
 }
@@ -296,7 +445,9 @@ export async function responderAtualizacao(
   const formato = escolherFormato(h.get('accept'));
   if (formato === null) return erro(406, 'formato de resposta não suportado');
 
-  let bruto: unknown | null = null;
+  const pedidoDeAssinatura = lerExpectSignature(h.get('expo-expect-signature'));
+
+  let bruto: string | null = null;
   try {
     bruto = await ler(versaoDeRuntime, plataforma);
   } catch (e) {
@@ -310,7 +461,25 @@ export async function responderAtualizacao(
   // mais velho que a última mudança nativa): 204, e é o comportamento certo.
   if (bruto === null || bruto === undefined) return semAtualizacao('sem-publicacao');
 
-  const manifesto = validarManifesto(bruto);
+  // Separa os BYTES do manifesto da assinatura deles. `pacote.texto` é o que
+  // vai no corpo, literalmente, sem passar por JSON.stringify.
+  const pacote = lerPacote(bruto);
+  if (!pacote) {
+    registrar('pacote publicado é inválido', { versaoDeRuntime, plataforma });
+    return semAtualizacao('pacote-invalido');
+  }
+
+  let lido: unknown;
+  try {
+    lido = JSON.parse(pacote.texto);
+  } catch {
+    registrar('o manifesto dentro do pacote não é JSON', { versaoDeRuntime, plataforma });
+    return semAtualizacao('manifesto-invalido');
+  }
+  // A validação serve de porteiro — manifesto truncado vira 204 em vez de um
+  // pacote que o app baixa e descarta. O objeto que ela devolve é usado só
+  // para CONFERIR; o que se serve é sempre `pacote.texto`.
+  const manifesto = validarManifesto(lido);
   if (!manifesto) {
     registrar('manifesto publicado é inválido', { versaoDeRuntime, plataforma });
     return semAtualizacao('manifesto-invalido');
@@ -326,21 +495,95 @@ export async function responderAtualizacao(
     return semAtualizacao('runtime-divergente');
   }
 
+  // --------------------------------------------------------- a assinatura
+  //
+  // O aparelho que tem certificado embutido RECUSA manifesto sem assinatura
+  // (`allowUnsignedManifests` é falso por padrão em
+  // expo-updates/android/.../CodeSigningConfiguration.kt) e RECUSA assinatura
+  // de outro `keyid`. Nos dois casos ele lança e o erro só aparece no log do
+  // aparelho. Responder 204 é melhor: o app segue com o pacote que já tem e
+  // volta a perguntar na próxima abertura, e o motivo fica em
+  // `x-atualizacoes-motivo` para quem for depurar.
+  if (pedidoDeAssinatura?.querAssinatura) {
+    if (!pacote.assinatura) {
+      registrar('o cliente exige assinatura e a publicação não tem', { versaoDeRuntime, plataforma });
+      return semAtualizacao('sem-assinatura');
+    }
+    if (pedidoDeAssinatura.keyid !== null && pedidoDeAssinatura.keyid !== pacote.assinatura.keyid) {
+      registrar('keyid pedido não é o da assinatura publicada', {
+        pedido: pedidoDeAssinatura.keyid,
+        publicado: pacote.assinatura.keyid,
+      });
+      return semAtualizacao('keyid-divergente');
+    }
+    if (pedidoDeAssinatura.alg !== null && pedidoDeAssinatura.alg !== pacote.assinatura.alg) {
+      registrar('algoritmo pedido não é o da assinatura publicada', { pedido: pedidoDeAssinatura.alg });
+      return semAtualizacao('alg-divergente');
+    }
+  }
+  // Mandamos a assinatura mesmo sem pedido: não atrapalha cliente nenhum e
+  // deixa conferir pelo `curl`.
+  const assinatura = pacote.assinatura;
+
   if (formato !== 'multipart') {
-    return new Response(JSON.stringify(manifesto), {
+    // Fora do multipart o cliente lê `expo-signature` dos cabeçalhos da
+    // RESPOSTA (FileDownloader.kt), não de uma parte.
+    return new Response(pacote.texto, {
       status: 200,
-      headers: { ...cabecalhosComuns(), 'content-type': formato },
+      headers: {
+        ...cabecalhosComuns(),
+        'content-type': formato,
+        ...(assinatura ? { 'expo-signature': cabecalhoDeAssinatura(assinatura) } : {}),
+      },
     });
   }
 
   const fronteira = opcoes.fronteira ?? `nutriapp-${crypto.randomUUID()}`;
-  return new Response(corpoMultipart(manifesto, fronteira), {
+  return new Response(corpoMultipart(pacote.texto, fronteira, assinatura), {
     status: 200,
     headers: {
       ...cabecalhosComuns(),
       'content-type': `multipart/mixed; boundary=${fronteira}`,
     },
   });
+}
+
+/**
+ * Embrulha um leitor num cache em memória de poucos segundos por par
+ * (runtime, plataforma).
+ *
+ * Por quê: cada abertura de app é um pedido, e o manifesto é UM objeto do
+ * Storage. Sem isto, mil aparelhos abrindo ao mesmo tempo viram mil leituras
+ * autenticadas do Storage, e uma enxurrada de pedidos de fora (a função não
+ * pede login) vira custo e limite de taxa. Exigência do guardiao-seguranca
+ * (BOARD §12.1).
+ *
+ * O que é guardado: o texto lido E a ausência de publicação (`null`), que é
+ * justamente a resposta mais pedida por quem só quer gastar o servidor. O que
+ * NÃO é guardado: erro — falha de leitura é sempre tentada de novo, senão uma
+ * piscada do Storage congelaria "sem atualização" por um minuto inteiro.
+ */
+export function criarCacheDeLeitura(
+  ler: LeitorDeManifesto,
+  opcoes: { ttlMs?: number; agora?: () => number; maximo?: number } = {},
+): LeitorDeManifesto {
+  const ttl = opcoes.ttlMs ?? 60_000;
+  const agora = opcoes.agora ?? (() => Date.now());
+  const maximo = opcoes.maximo ?? 64;
+  const cache = new Map<string, { valor: string | null; expiraEm: number }>();
+  return async (versaoDeRuntime: string, plataforma: string) => {
+    const chave = `${versaoDeRuntime}\u0000${plataforma}`;
+    const guardado = cache.get(chave);
+    if (guardado && guardado.expiraEm > agora()) return guardado.valor;
+    const valor = await ler(versaoDeRuntime, plataforma);
+    // Teto de memória: a função é de vida longa e o par vem do pedido.
+    if (cache.size >= maximo) {
+      const maisVelha = cache.keys().next();
+      if (!maisVelha.done) cache.delete(maisVelha.value);
+    }
+    cache.set(chave, { valor, expiraEm: agora() + ttl });
+    return valor;
+  };
 }
 
 /**
