@@ -11,8 +11,9 @@ import {
 import {
   adherenceForRange,
   lastActivityDate,
+  lastActivityDateMany,
   summarize,
-  weekSummary,
+  weekSummaryMany,
 } from '../data/adherence.js';
 import { activityFeed } from '../data/feed.js';
 import {
@@ -23,13 +24,14 @@ import {
   findMealComment,
   findMealLog,
   lastWeight,
+  lastWeightMany,
   listMealLogs,
   listMeasurements,
   listWeights,
 } from '../data/logs.js';
 import {
   createMessage,
-  countUnread,
+  countUnreadMany,
   ensureQuickReplies,
   listMessages,
   markMessagesRead,
@@ -173,14 +175,31 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
       includeArchived: query.includeArchived,
     });
 
+    /**
+     * Quatro buscas para a lista INTEIRA, não por paciente.
+     *
+     * Era aqui o N+1 do item 7 da medição de desempenho: o laço fazia 9
+     * consultas por paciente (6 da aderência + 3), então 63 pacientes viravam
+     * ~570 idas ao banco. Agora são 9, independentemente do tamanho da lista.
+     */
+    const ids = patients.map((patient) => patient.id);
+    const [semanas, ultimosRegistros, naoLidas, pesos] = await Promise.all([
+      weekSummaryMany(
+        app.db,
+        patients.map((patient) => ({ id: patient.id, kcalGoal: patient.kcal_goal })),
+        query.date,
+      ),
+      lastActivityDateMany(app.db, ids),
+      countUnreadMany(app.db, ids, 'nutritionist'),
+      lastWeightMany(app.db, ids),
+    ]);
+
     const rows = await Promise.all(
       patients.map(async (patient) => {
-        const [week, lastSeen, unread, weight] = await Promise.all([
-          weekSummary(app.db, patient.id, query.date, patient.kcal_goal),
-          lastActivityDate(app.db, patient.id),
-          countUnread(app.db, patient.id, 'nutritionist'),
-          lastWeight(app.db, patient.id),
-        ]);
+        const week = semanas.get(patient.id) ?? { state: 'no_data' as const, rate: null, days: [] };
+        const lastSeen = ultimosRegistros.get(patient.id) ?? null;
+        const unread = naoLidas.get(patient.id) ?? 0;
+        const weight = pesos.get(patient.id);
         return {
           id: patient.id,
           name: patient.name,
@@ -294,6 +313,14 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
       lastActivityDate: lastSeen,
       ageYears: patient.birth_date ? ageFromBirthDate(patient.birth_date) : null,
       analysisCorrections: feedbackCount,
+      /**
+       * A triagem do primeiro acesso está ligada neste servidor?
+       *
+       * Vem aqui para a ficha não precisar descobrir isso levando um 404 de
+       * `GET /patients/:id/intake` toda vez que abre (achado C22): era uma ida
+       * e volta desperdiçada por abertura, e um erro no console do aparelho.
+       */
+      intakeEnabled: triagemAtiva(),
     };
   });
 
@@ -536,7 +563,11 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
       from,
       to: query.to,
       meals: meals.map((meal) =>
-        mealPublic(meal, { showNutrients: true, comments: comments.get(meal.id) ?? [] }),
+        mealPublic(meal, {
+          showNutrients: true,
+          comments: comments.get(meal.id) ?? [],
+          resumido: true,
+        }),
       ),
     };
   });

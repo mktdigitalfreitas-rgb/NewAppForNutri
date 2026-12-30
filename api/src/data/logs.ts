@@ -245,6 +245,31 @@ export async function lastWeight(db: Db, patientId: number): Promise<WeightLogRo
   );
 }
 
+/**
+ * O último peso de VÁRIOS pacientes, numa consulta só.
+ *
+ * `DISTINCT ON` é do Postgres e resolve "a linha mais recente de cada grupo"
+ * sem subconsulta por paciente — os dois motores deste projeto são Postgres
+ * (Supabase e PGlite), então vale nos dois.
+ */
+export async function lastWeightMany(
+  db: Db,
+  patientIds: number[],
+): Promise<Map<number, WeightLogRow>> {
+  const ids = [...new Set(patientIds)];
+  const resultado = new Map<number, WeightLogRow>();
+  if (ids.length === 0) return resultado;
+
+  const rows = await db.all<WeightLogRow>(
+    `SELECT DISTINCT ON (patient_id) * FROM weight_logs
+     WHERE patient_id = ANY(@ids)
+     ORDER BY patient_id, date DESC`,
+    { ids },
+  );
+  for (const row of rows) resultado.set(Number(row.patient_id), row);
+  return resultado;
+}
+
 export async function upsertMeasurement(
   db: Db,
   input: {

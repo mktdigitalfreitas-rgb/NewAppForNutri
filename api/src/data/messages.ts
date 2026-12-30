@@ -114,6 +114,28 @@ export async function countUnread(
   return row?.total ?? 0;
 }
 
+/** Não lidas de VÁRIOS pacientes, numa consulta só (lista do profissional). */
+export async function countUnreadMany(
+  db: Db,
+  patientIds: number[],
+  readerRole: 'nutritionist' | 'patient',
+): Promise<Map<number, number>> {
+  const ids = [...new Set(patientIds)];
+  const resultado = new Map<number, number>(ids.map((id) => [id, 0]));
+  if (ids.length === 0) return resultado;
+
+  const papeis = papeisQueContam(readerRole);
+  const rows = await db.all<{ patient_id: number; total: number }>(
+    `SELECT patient_id, COUNT(*)::int AS total FROM messages
+     WHERE patient_id = ANY(@ids) AND read_at IS NULL
+       AND sender_role = ANY(@papeis)
+     GROUP BY patient_id`,
+    { ids, papeis },
+  );
+  for (const row of rows) resultado.set(Number(row.patient_id), Number(row.total));
+  return resultado;
+}
+
 // ---------------------------------------------------------------------------
 // Respostas prontas
 

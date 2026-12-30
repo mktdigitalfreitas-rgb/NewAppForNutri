@@ -43,8 +43,33 @@ export async function adherenceForRange(
   to: string,
   kcalGoal: number | null,
 ): Promise<DayAdherence[]> {
+  const porPaciente = await adherenceForRangeMany(db, [patientId], from, to, () => kcalGoal);
+  return porPaciente.get(patientId) ?? [];
+}
+
+/**
+ * A mesma conta, para VÁRIOS pacientes, em 6 consultas no total.
+ *
+ * Existe por causa da lista do profissional: ela chamava `adherenceForRange`
+ * uma vez por paciente, e cada chamada são 6 consultas — 63 pacientes viravam
+ * ~380 idas ao banco (item 7 da medição de desempenho). No SQLite local isso
+ * custava 139 ms; num Postgres remoto cada ida paga a latência da rede.
+ *
+ * A regra de cada dia NÃO muda aqui: é a mesma função pura (`diasDoPaciente`)
+ * que o caminho de um paciente só usa, inclusive a leitura do plano com
+ * `effective_from`/`effective_to` feita por `mealsOnDate`.
+ */
+export async function adherenceForRangeMany(
+  db: Db,
+  patientIds: number[],
+  from: string,
+  to: string,
+  kcalGoalOf: (patientId: number) => number | null,
+): Promise<Map<number, DayAdherence[]>> {
   const dates = datesBetween(from, to);
-  if (dates.length === 0) return [];
+  const ids = [...new Set(patientIds)];
+  const resultado = new Map<number, DayAdherence[]>(ids.map((id) => [id, []]));
+  if (dates.length === 0 || ids.length === 0) return resultado;
 
   // O plano é lido UMA vez e filtrado por dia da semana em memória. Fazer uma
   // consulta por dia transformava o calendário de 30 dias em 30 idas ao banco.
@@ -56,39 +81,103 @@ export async function adherenceForRange(
       // acrescentar uma "Ceia" derrubava dias já cumpridos (achado N2) e
       // arquivar encolhia o dia. `mealsOnDate` cuida dos dois lados da conta,
       // e como o cumprido é filtrado pelo planejado, nunca há "5 de 4".
-      'SELECT * FROM diet_meals WHERE patient_id = @patientId',
-      { patientId },
+      'SELECT * FROM diet_meals WHERE patient_id = ANY(@ids)',
+      { ids },
     ),
-    db.all<{ date: string; diet_meal_id: number }>(
-      `SELECT date, diet_meal_id FROM meal_checks
-       WHERE patient_id = @patientId AND date BETWEEN @from AND @to`,
-      { patientId, from, to },
+    db.all<{ patient_id: number; date: string; diet_meal_id: number }>(
+      `SELECT patient_id, date, diet_meal_id FROM meal_checks
+       WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to`,
+      { ids, from, to },
     ),
-    db.all<{ date: string; diet_meal_id: number | null; kcal: number; total: number }>(
-      `SELECT date, diet_meal_id,
+    db.all<{
+      patient_id: number;
+      date: string;
+      diet_meal_id: number | null;
+      kcal: number;
+      total: number;
+    }>(
+      `SELECT patient_id, date, diet_meal_id,
               COALESCE(SUM(kcal), 0)::float8 AS kcal,
               COUNT(*)::int                  AS total
        FROM meal_logs
-       WHERE patient_id = @patientId AND date BETWEEN @from AND @to
-       GROUP BY date, diet_meal_id`,
-      { patientId, from, to },
+       WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to
+       GROUP BY patient_id, date, diet_meal_id`,
+      { ids, from, to },
     ),
-    db.all<{ date: string }>(
-      `SELECT date FROM weight_logs
-       WHERE patient_id = @patientId AND date BETWEEN @from AND @to`,
-      { patientId, from, to },
+    db.all<{ patient_id: number; date: string }>(
+      `SELECT patient_id, date FROM weight_logs
+       WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to`,
+      { ids, from, to },
     ),
-    db.all<{ date: string }>(
-      `SELECT date FROM measurements
-       WHERE patient_id = @patientId AND date BETWEEN @from AND @to`,
-      { patientId, from, to },
+    db.all<{ patient_id: number; date: string }>(
+      `SELECT patient_id, date FROM measurements
+       WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to`,
+      { ids, from, to },
     ),
-    db.all<{ date: string }>(
-      `SELECT date FROM routine_checks
-       WHERE patient_id = @patientId AND date BETWEEN @from AND @to AND done = 1`,
-      { patientId, from, to },
+    db.all<{ patient_id: number; date: string }>(
+      `SELECT patient_id, date FROM routine_checks
+       WHERE patient_id = ANY(@ids) AND date BETWEEN @from AND @to AND done = 1`,
+      { ids, from, to },
     ),
   ]);
+
+  const porPaciente = <T extends { patient_id: number }>(linhas: T[]): Map<number, T[]> => {
+    const mapa = new Map<number, T[]>();
+    for (const linha of linhas) {
+      const id = Number(linha.patient_id);
+      const lista = mapa.get(id);
+      if (lista) lista.push(linha);
+      else mapa.set(id, [linha]);
+    }
+    return mapa;
+  };
+
+  const planos = porPaciente(plan);
+  const checksDe = porPaciente(checks);
+  const logsDe = porPaciente(logs);
+  const pesosDe = porPaciente(weights);
+  const medidasDe = porPaciente(measurements);
+  const rotinaDe = porPaciente(routine);
+
+  for (const id of ids) {
+    resultado.set(
+      id,
+      diasDoPaciente(dates, kcalGoalOf(id), {
+        plan: planos.get(id) ?? [],
+        checks: checksDe.get(id) ?? [],
+        logs: logsDe.get(id) ?? [],
+        weights: pesosDe.get(id) ?? [],
+        measurements: medidasDe.get(id) ?? [],
+        routine: rotinaDe.get(id) ?? [],
+      }),
+    );
+  }
+  return resultado;
+}
+
+/** As linhas do banco de UM paciente, já separadas por tabela. */
+export interface LinhasDeAderencia {
+  plan: DietMealRow[];
+  checks: { date: string; diet_meal_id: number }[];
+  logs: { date: string; diet_meal_id: number | null; kcal: number; total: number }[];
+  weights: { date: string }[];
+  measurements: { date: string }[];
+  routine: { date: string }[];
+}
+
+/**
+ * A regra, sem banco: dadas as linhas de um paciente, o estado de cada dia.
+ *
+ * Função pura de propósito — é o coração da aderência, e o que o teste
+ * `aderencia-em-lote.test.ts` compara entre o caminho de um paciente e o de
+ * vários.
+ */
+export function diasDoPaciente(
+  dates: string[],
+  kcalGoal: number | null,
+  linhas: LinhasDeAderencia,
+): DayAdherence[] {
+  const { plan, checks, logs, weights, measurements, routine } = linhas;
 
   const checksByDate = new Map<string, Set<number>>();
   for (const row of checks) {
@@ -206,6 +295,28 @@ export async function weekSummary(
   return { ...summarize(days), days };
 }
 
+/**
+ * A semana de VÁRIOS pacientes, em 6 consultas no total (ver
+ * `adherenceForRangeMany`). É o que a lista do profissional usa.
+ */
+export async function weekSummaryMany(
+  db: Db,
+  pacientes: { id: number; kcalGoal: number | null }[],
+  to: string,
+): Promise<Map<number, WeekSummary>> {
+  const metas = new Map(pacientes.map((p) => [p.id, p.kcalGoal]));
+  const porPaciente = await adherenceForRangeMany(
+    db,
+    pacientes.map((p) => p.id),
+    addDays(to, -6),
+    to,
+    (id) => metas.get(id) ?? null,
+  );
+  const resultado = new Map<number, WeekSummary>();
+  for (const [id, days] of porPaciente) resultado.set(id, { ...summarize(days), days });
+  return resultado;
+}
+
 /** Resume uma lista de dias num estado e num percentual. */
 export function summarize(days: DayAdherence[]): { state: AdherenceState; rate: number | null } {
   const withData = days.filter((day) => day.state !== 'no_data');
@@ -255,6 +366,35 @@ export async function daysWithLog(
     null,
   );
   return days.filter((day) => day.hasAnyRecord).length;
+}
+
+/**
+ * O último dia com registro de VÁRIOS pacientes, numa consulta só.
+ *
+ * Mesma união da versão de um paciente, agrupada por `patient_id`: 63
+ * pacientes custam uma ida ao banco, não 63.
+ */
+export async function lastActivityDateMany(
+  db: Db,
+  patientIds: number[],
+): Promise<Map<number, string | null>> {
+  const ids = [...new Set(patientIds)];
+  const resultado = new Map<number, string | null>(ids.map((id) => [id, null]));
+  if (ids.length === 0) return resultado;
+
+  const rows = await db.all<{ patient_id: number; date: string | null }>(
+    `SELECT patient_id, MAX(date) AS date FROM (
+       SELECT patient_id, date FROM meal_logs      WHERE patient_id = ANY(@ids)
+       UNION ALL SELECT patient_id, date FROM meal_checks    WHERE patient_id = ANY(@ids)
+       UNION ALL SELECT patient_id, date FROM weight_logs    WHERE patient_id = ANY(@ids)
+       UNION ALL SELECT patient_id, date FROM measurements   WHERE patient_id = ANY(@ids)
+       UNION ALL SELECT patient_id, date FROM routine_checks WHERE patient_id = ANY(@ids) AND done = 1
+     ) AS tudo
+     GROUP BY patient_id`,
+    { ids },
+  );
+  for (const row of rows) resultado.set(Number(row.patient_id), row.date ?? null);
+  return resultado;
 }
 
 /** Último dia com registro, para o alerta de paciente sumido. */
