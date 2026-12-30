@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -50,7 +51,7 @@ export function Sheet({
   titulo,
   children,
   aoFechar,
-  rotuloFechar = 'Fechar',
+  rotuloFechar = t('comum.fechar'),
   confirmarAoFechar = false,
   aoPedirConfirmacao,
 }: {
