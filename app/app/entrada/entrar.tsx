@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { mensagemDoErro } from '@/api/cliente';
 import { useSessao } from '@/estado/sessao';
+import { useMarcoDeConteudo } from '@/estado/abertura';
 import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
@@ -17,6 +18,9 @@ export default function Entrar() {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
+
+  // Para quem nunca entrou, o formulário É o conteúdo: é o fim da abertura.
+  useMarcoDeConteudo(true, 'tela de entrada');
 
   async function aoEntrar() {
     setErro(null);

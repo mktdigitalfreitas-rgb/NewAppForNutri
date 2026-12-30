@@ -19,6 +19,7 @@ import {
   Vazio,
 } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
+import { useMarcoDeConteudo } from '@/estado/abertura';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, iniciais, peso, primeiroNome } from '@/formato';
 import { t, tn } from '@/i18n';
@@ -55,6 +56,11 @@ export default function Pacientes() {
     [token],
   );
   const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
+
+  // Fim da abertura, do lado do nutricionista: a lista na tela. (Esta lista
+  // NÃO fica guardada no aparelho — é dado de vários pacientes num aparelho
+  // de trabalho; a decisão está em docs/DECISOES.md.)
+  useMarcoDeConteudo(dados != null, 'lista de pacientes');
 
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busca, setBusca] = useState('');

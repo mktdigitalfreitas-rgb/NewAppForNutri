@@ -265,6 +265,11 @@ export const ptBR = {
     semPeso: 'Você ainda não registrou nenhum peso.',
     diaAnterior: 'Dia anterior',
     voltarParaHoje: 'Voltar para hoje',
+    /* Sem internet, com o dia guardado no aparelho (rodada 10). */
+    offline: 'Sem internet. Mostrando o seu dia como estava em {data}.',
+    semCacheOffline: 'Ainda não baixamos o seu dia',
+    textoSemCacheOffline:
+      'Conecte-se uma vez e o seu dia fica guardado aqui, para abrir mesmo sem internet.',
   },
 
   lembretes: {

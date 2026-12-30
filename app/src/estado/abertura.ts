@@ -18,6 +18,8 @@
  * que o app publicado não fique escrevendo no console do aparelho de ninguém.
  */
 
+import { useEffect } from 'react';
+
 export type EtapaDaAbertura =
   /** O primeiro código nosso rodou (este módulo foi avaliado). */
   | 'modulo'
@@ -25,8 +27,18 @@ export type EtapaDaAbertura =
   | 'aparencia'
   /** O token e a identidade guardada voltaram do disco. */
   | 'sessao-guardada'
-  /** A primeira tela foi desenhada (quadro seguinte ao commit do React). */
+  /**
+   * A MOLDURA apareceu: o quadro seguinte ao primeiro commit do React. É
+   * cabeçalho, abas e esqueleto — ainda pode ser "Abrindo…" ou roda girando.
+   */
   | 'primeira-tela'
+  /**
+   * O CONTEÚDO apareceu: a tela tem o que a pessoa veio ver (o nome, os
+   * números do dia, o formulário de entrada). É esta a marca que responde
+   * "quanto tempo o app leva para abrir" — `primeira-tela` responde outra
+   * pergunta, e confundir as duas já rendeu número errado no relatório.
+   */
+  | 'primeiro-conteudo'
   /** A fonte dos ícones terminou de carregar. */
   | 'fontes'
   /** `/auth/me` respondeu e a identidade foi confirmada (ou recusada). */
@@ -45,6 +57,7 @@ const ORDEM: EtapaDaAbertura[] = [
   'aparencia',
   'sessao-guardada',
   'primeira-tela',
+  'primeiro-conteudo',
   'fontes',
   'sessao-confirmada',
 ];
@@ -87,18 +100,47 @@ export function marcar(etapa: EtapaDaAbertura, nota?: string): void {
   const ultimo = marcos[marcos.length - 1]!;
   // Uma linha por etapa, com prefixo fácil de filtrar no logcat e no console.
   console.log(`ABERTURA ${ultimo.etapa} ${ultimo.em}ms${nota ? ` (${nota})` : ''}`);
-  if (etapa === 'primeira-tela') console.log(`ABERTURA-RESUMO ${formatarAbertura(marcos)}${pintura()}`);
+  // O resumo sai nas duas marcas que fecham uma etapa de percepção: a
+  // moldura e o conteúdo. A segunda linha é a que vale; a primeira existe
+  // para o caso de o conteúdo nunca chegar (rede caída, erro), e aí a
+  // ausência da segunda é, ela mesma, o resultado.
+  if (etapa === 'primeira-tela' || etapa === 'primeiro-conteudo') {
+    console.log(`ABERTURA-RESUMO ${formatarAbertura(marcos)}${pintura()}`);
+  }
 }
 
-/** O que o navegador sabe sobre o primeiro pixel. Vazio no nativo. */
+/**
+ * O que o NAVEGADOR sabe sobre o primeiro pixel (`first-contentful-paint`).
+ * Vazio no nativo. Chama-se `pintura-web` e não `primeiro-conteudo` de
+ * propósito: o navegador conta qualquer pixel de texto, inclusive o do
+ * "Abrindo…". Quem responde pelo conteúdo de verdade é a marca.
+ */
 function pintura(): string {
   try {
     const entradas = globalThis.performance?.getEntriesByType?.('paint') ?? [];
     const primeira = entradas.find((e) => e.name === 'first-contentful-paint');
-    return primeira ? ` | primeiro-conteudo=${Math.round(primeira.startTime)}ms` : '';
+    return primeira ? ` | pintura-web=${Math.round(primeira.startTime)}ms` : '';
   } catch {
     return '';
   }
+}
+
+/**
+ * O gancho que crava `primeiro-conteudo` quando uma tela tem o que mostrar.
+ *
+ * Fica numa `requestAnimationFrame` porque o que interessa é o quadro em que
+ * a pessoa VÊ, e não aquele em que o React decidiu desenhar.
+ *
+ * Usado pelas telas em que uma abertura termina: "Hoje", a lista do
+ * nutricionista e a tela de entrada. Só a primeira chamada vale (`marcar`
+ * ignora repetição), então navegar depois não mexe no número.
+ */
+export function useMarcoDeConteudo(pronto: boolean, nota?: string): void {
+  useEffect(() => {
+    if (!pronto) return;
+    const quadro = requestAnimationFrame(() => marcar('primeiro-conteudo', nota));
+    return () => cancelAnimationFrame(quadro);
+  }, [pronto, nota]);
 }
 
 /** Para quem quiser mostrar a medição numa tela de diagnóstico. */

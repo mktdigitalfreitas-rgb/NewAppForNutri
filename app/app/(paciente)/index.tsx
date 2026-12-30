@@ -14,14 +14,16 @@ import {
   Linha,
   Tela,
   Txt,
+  Vazio,
 } from '@/componentes/base';
 import { Badge, ItemDeFolha, PlanMealRow, ProgressRing, Sheet } from '@/ui';
 import { CartaoDeAgua } from '@/funcionalidades/agua/cartao-agua';
 import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
-import { useRecurso } from '@/estado/recurso';
+import { useRecursoComCache } from '@/estado/recurso';
+import { useMarcoDeConteudo } from '@/estado/abertura';
 import { useSessao, useToken } from '@/estado/sessao';
-import { dataRelativa, hoje as hojeNoAparelho, inteiro, primeiroNome } from '@/formato';
+import { dataHoraCurta, dataRelativa, hoje as hojeNoAparelho, inteiro, primeiroNome } from '@/formato';
 import { CartaoDeMarco } from '@/funcionalidades/marcos/cartao-marco';
 import { t } from '@/i18n';
 import { aparenciaDaAderencia, espaco, raio, useCores } from '@/tema';
@@ -48,7 +50,30 @@ export default function Hoje() {
     () => chamarApi<TelaDeHoje>(`/me/today?date=${data}`, { token }),
     [token, data],
   );
-  const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
+  /*
+    O DIA FICA GUARDADO NO APARELHO.
+
+    Esta tela usava `useRecurso`, sem disco: o conteúdo só existia depois da
+    resposta do servidor, e por isso o tempo até a pessoa ver o seu nome
+    acompanhava a rede — 2,3 s com a API em 1,5 s, 6,7 s com a API em 6 s. O
+    "Hoje" é a tela mais aberta do app e a primeira de toda abertura; deixá-la
+    presa à rede era deixar a abertura inteira presa à rede.
+
+    Agora é a mesma fundação do "Meu plano" (spec 02): primeiro o que está no
+    aparelho, depois a rede, por cima. Sem internet, a tela aparece com o
+    conteúdo da última vez e uma tarja dizendo de quando ele é — que é o que o
+    roteiro de teste §19.2 promete ao dono, e que até aqui não acontecia (ele
+    via cartão de erro).
+
+    A chave leva a DATA: o dia 12 não pode ser mostrado com o conteúdo do dia
+    11. São poucos KB por dia visitado, dentro da área do app, e tudo isso é
+    apagado no logout por `limparTudoDoAparelho()`.
+  */
+  const { dados, origem, guardadoEm, erro, semRede, carregando, atualizando, recarregar } =
+    useRecursoComCache<TelaDeHoje>(`hoje.cache.${data}`, buscar);
+
+  // A abertura só terminou quando ISTO aqui está na tela. Ver `abertura.ts`.
+  useMarcoDeConteudo(dados != null, 'tela Hoje');
 
   // "Fiz ✓" com resposta imediata: o toque muda a tela antes da ida ao
   // servidor, e volta atrás se a chamada falhar. Numa cozinha, com uma mão
@@ -92,13 +117,26 @@ export default function Hoje() {
     }
   }
 
-  if (carregando) return <Carregando />;
+  // Indicador de carregamento só quando não há NADA para mostrar.
+  if (carregando && !dados) return <Carregando />;
   if (!dados) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
         <Tela>
-          <Aviso texto={erro ?? t('hoje.naoCarregou')} />
-          <Botao titulo={t('comum.tentarDeNovo')} onPress={recarregar} variante="secundario" />
+          {/* Primeira abertura sem internet: não há o que guardar ainda. */}
+          {semRede ? (
+            <Vazio
+              icone="cloud-offline-outline"
+              titulo={t('hoje.semCacheOffline')}
+              texto={t('hoje.textoSemCacheOffline')}
+              acao={{ titulo: t('comum.tentarDeNovo'), onPress: recarregar }}
+            />
+          ) : (
+            <>
+              <Aviso texto={erro ?? t('hoje.naoCarregou')} />
+              <Botao titulo={t('comum.tentarDeNovo')} onPress={recarregar} variante="secundario" />
+            </>
+          )}
           {/*
             Sem rede, "Hoje" não tem o que mostrar — mas o plano está guardado
             no aparelho (spec 02). Deixar a pessoa parada numa tela de erro
@@ -116,6 +154,7 @@ export default function Hoje() {
     );
   }
 
+  const mostrandoCache = origem === 'cache' && semRede;
   const resumo = aparenciaDaAderencia(dados.adherence.state, cores);
   const cumpridas = dados.plan.filter((r) => otimista[r.id] ?? r.done).length;
   const ehHoje = data === hojeNoAparelho();
@@ -164,7 +203,17 @@ export default function Hoje() {
           <Txt cor="fraco">{dataRelativa(data)}</Txt>
         </View>
 
-        {erro ? <Aviso texto={erro} /> : null}
+        {/*
+          Sem internet, com o dia guardado: a tarja conta a verdade (de quando
+          é o que está na tela) em vez de um alerta vermelho em cima de
+          conteúdo que está certo. Erro que NÃO é falta de rede continua
+          aparecendo como aviso.
+        */}
+        {mostrandoCache && guardadoEm ? (
+          <Aviso texto={t('hoje.offline', { data: dataHoraCurta(guardadoEm) })} tipo="atencao" />
+        ) : erro ? (
+          <Aviso texto={erro} />
+        ) : null}
 
         {/* Convite para ligar os lembretes. Some depois de respondido. */}
         {ehHoje ? <ConviteDeLembretes /> : null}

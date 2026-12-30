@@ -9,8 +9,13 @@
  * COMO ELE MEDE. Exporta o app para a web, serve o resultado junto de uma API
  * de mentira com atraso controlado, abre tudo no Chrome sem janela e lê as
  * linhas `ABERTURA …` que `src/estado/abertura.ts` imprime. O que sai é o
- * tempo de cada etapa e, principalmente, `primeiro-conteudo` — o primeiro
- * pixel de conteúdo, que é o que a pessoa chama de "abriu".
+ * tempo de cada etapa. A etapa que vale é `primeiro-conteudo`: o quadro em
+ * que a tela tem o que a pessoa veio ver (o nome dela, os números do dia).
+ * `primeira-tela` é OUTRA coisa — é a moldura, que pode ser "Abrindo…" ou
+ * esqueleto com roda girando. Confundir as duas já rendeu número errado no
+ * relatório do dono, e por isso o script também LÊ O TEXTO DA TELA a cada
+ * 40 ms: se a marca e o texto discordarem, o relatório mostra a discordância
+ * em vez de escondê-la.
  *
  * O QUE ELE NÃO MEDE. O aparelho de verdade. A web não tem a partida da
  * máquina de JavaScript do Hermes nem a splash nativa, então o número
@@ -44,6 +49,10 @@ const PORTA = Number(opcao('porta', '4599'));
 const SAIDA = opcao('saida', join(tmpdir(), `nutriapp-abertura-${ROTULO}`));
 /** `--resposta 401` finge sessão revogada: serve para ver a tela cair fora. */
 const RESPOSTA = Number(opcao('resposta', '200'));
+/** `--sem-rede` derruba a API depois de plantada a sessão: é o modo avião. */
+const SEM_REDE = argumentos.includes('--sem-rede');
+/** O texto que prova que o conteúdo chegou (e não só a moldura). */
+const PROVA_DE_CONTEUDO = opcao('prova', 'Seu dia');
 
 const TIPOS = {
   '.html': 'text/html; charset=utf-8',
@@ -90,6 +99,48 @@ const USUARIO = {
   nextStep: 'home',
 };
 
+/**
+ * O dia do paciente: é o que a tela "Hoje" pede em `/me/today`, e é o que faz
+ * a diferença entre moldura e conteúdo. Sem isto, a régua só podia medir o
+ * esqueleto — que é exatamente o erro que ela cometeu na rodada passada.
+ */
+const HOJE = {
+  date: new Date().toISOString().slice(0, 10),
+  settings: USUARIO.patient.settings,
+  plan: [
+    { id: 1, name: 'Café da manhã', time: '07:30', description: 'Ovos e fruta', substitutions: null, kcal: 350, done: true },
+    { id: 2, name: 'Almoço', time: '12:30', description: 'Arroz, feijão, frango', substitutions: null, kcal: 650, done: false },
+    { id: 3, name: 'Jantar', time: '19:30', description: 'Sopa de legumes', substitutions: null, kcal: 500, done: false },
+  ],
+  meals: [],
+  routine: [],
+  streak: 3,
+  adherence: { state: 'partial', rate: 0.7 },
+  totals: { kcal: 1297, protein_g: 70, carb_g: 120, fat_g: 40, meals: 2 },
+  goals: { kcal: 1700, proteinG: 110, carbG: 180, fatG: 55 },
+  lastWeight: { weightKg: 72.4, date: new Date().toISOString().slice(0, 10) },
+  targetWeightKg: 68,
+  milestones: { novo: null },
+};
+
+/** A sonda: lê o TEXTO da tela a cada 40 ms e anuncia quando ele aparece. */
+function sonda() {
+  return `<script>(function(){
+    var alvo=${JSON.stringify(PROVA_DE_CONTEUDO)};
+    var inicio=performance.now();
+    var relogio=setInterval(function(){
+      var texto=document.body?document.body.innerText:'';
+      if(texto.indexOf(alvo)>=0){
+        clearInterval(relogio);
+        console.log('ABERTURA-SONDA texto-na-tela='+Math.round(performance.now())+'ms ('+alvo+')');
+      } else if(performance.now()-inicio>30000){
+        clearInterval(relogio);
+        console.log('ABERTURA-SONDA texto-na-tela=NUNCA (30 s olhando, sem achar: '+JSON.stringify(texto.slice(0,120))+')');
+      }
+    },40);
+  })();</script>`;
+}
+
 function construir() {
   console.log('› construindo a versão web (isto demora)…');
   const r = spawnSync(
@@ -116,15 +167,25 @@ function servir() {
     const servidor = createServer((req, res) => {
       const url = new URL(req.url, `http://localhost:${PORTA}`);
 
-      // A API de mentira: responde o que `/auth/me` responde, com atraso.
+      // A API de mentira, com atraso controlado. `/me/today` responde o dia
+      // do paciente; o resto responde a identidade.
       if (url.pathname.startsWith('/api/')) {
+        // Modo avião: a conexão cai, como cai no celular sem rede.
+        if (SEM_REDE) {
+          req.destroy();
+          return;
+        }
+        const corpo =
+          RESPOSTA !== 200
+            ? JSON.stringify({ error: 'sessao_expirou', message: 'A sua sessão expirou.' })
+            : url.pathname.startsWith('/api/me/today')
+              ? JSON.stringify(HOJE)
+              : url.pathname.startsWith('/api/me/reminders')
+                ? JSON.stringify({ meals: [] })
+                : JSON.stringify(USUARIO);
         setTimeout(() => {
           res.writeHead(RESPOSTA, { 'Content-Type': 'application/json' });
-          res.end(
-            RESPOSTA === 200
-              ? JSON.stringify(USUARIO)
-              : JSON.stringify({ error: 'sessao_expirou', message: 'A sua sessão expirou.' }),
-          );
+          res.end(corpo);
         }, ATRASO);
         return;
       }
@@ -135,7 +196,7 @@ function servir() {
         res.writeHead(200, { 'Content-Type': TIPOS['.html'] });
         res.end(
           `<!doctype html><meta charset="utf-8"><script>
-            localStorage.clear();
+            ${url.searchParams.get('manter') === 'sim' ? '/* mantém o que o aparelho já guardou: é a SEGUNDA abertura */' : 'localStorage.clear();'}
             ${url.searchParams.get('sessao') === 'nao' ? '' : `localStorage.setItem('nutriapp.token', ${JSON.stringify(TOKEN)});`}
             ${url.searchParams.get('identidade') === 'nao' ? '' : `localStorage.setItem('nutriapp.guardado.sessao.identidade', ${JSON.stringify(JSON.stringify(USUARIO))});`}
             location.replace('/');
@@ -147,16 +208,22 @@ function servir() {
       const caminho = normalize(url.pathname).replace(/^(\.\.[/\\])+/, '');
       let arquivo = join(SAIDA, caminho);
       if (!existsSync(arquivo) || statSync(arquivo).isDirectory()) arquivo = join(SAIDA, 'index.html');
-      res.writeHead(200, { 'Content-Type': TIPOS[extname(arquivo)] ?? 'application/octet-stream' });
+      const tipo = TIPOS[extname(arquivo)] ?? 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': tipo });
+      if (extname(arquivo) === '.html') {
+        // A sonda entra na página servida: é ela que lê o texto da tela, e
+        // não depende de nada que o app diga sobre si mesmo.
+        res.end(readFileSync(arquivo, 'utf8').replace('<head>', `<head>${sonda()}`));
+        return;
+      }
       res.end(readFileSync(arquivo));
     });
     servidor.listen(PORTA, () => resolve(servidor));
   });
 }
 
-function abrirNoChrome(caminho, segundos) {
+function abrirNoChrome(caminho, segundos, perfil) {
   return new Promise((resolve) => {
-    const perfil = join(tmpdir(), `nutriapp-chrome-${Date.now()}`);
     const chrome = spawn(
       'google-chrome',
       [
@@ -192,9 +259,23 @@ function linhasDeAbertura(saida) {
     .filter(Boolean);
 }
 
-async function medir(nome, caminho) {
+/**
+ * Uma medição.
+ *
+ * Com `aquecer`, o app é aberto UMA VEZ antes (mesmo perfil do Chrome, mesmo
+ * armazenamento) e só a segunda abertura é cronometrada. É o caso real do
+ * dono: ele já entrou, já usou, e abre o app de novo. A primeira abertura da
+ * vida do app não tem como ter nada guardado, e continua medida à parte.
+ */
+async function medir(nome, caminho, { aquecer = false } = {}) {
   const segundos = Math.ceil(ATRASO / 1000) + 10;
-  const saida = await abrirNoChrome(caminho, segundos);
+  const perfil = join(tmpdir(), `nutriapp-chrome-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
+  if (aquecer) await abrirNoChrome('/preparar', segundos, perfil);
+  const saida = await abrirNoChrome(caminho, segundos, perfil);
+  if (process.env.ABERTURA_DEPURAR) {
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(join(tmpdir(), `abertura-${nome.slice(0, 12).replace(/\W/g, '')}.log`), saida);
+  }
   const linhas = linhasDeAbertura(saida);
   const resumo = linhas.find((l) => l.startsWith('ABERTURA-RESUMO'));
   console.log(`\n=== ${nome} (API respondendo em ${ATRASO} ms) ===`);
@@ -210,7 +291,10 @@ async function medir(nome, caminho) {
 const servidor = await servir();
 if (!SEM_CONSTRUIR || !existsSync(SAIDA)) construir();
 
-await medir('abertura de quem já entrou (sessão guardada)', '/preparar');
+await medir('2ª abertura de quem já entrou (sessão E dia guardados) — É ESTE O NÚMERO', '/preparar?manter=sim', {
+  aquecer: true,
+});
+await medir('1ª abertura de quem já entrou (sessão guardada, nada em cache)', '/preparar');
 await medir('abertura de quem já entrou, sem identidade guardada', '/preparar?identidade=nao');
 await medir('abertura de quem nunca entrou', '/preparar?sessao=nao');
 
