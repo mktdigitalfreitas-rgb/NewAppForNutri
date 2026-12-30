@@ -157,7 +157,22 @@ export function commentPublic(comment: MealCommentRow): Record<string, unknown> 
  */
 export function mealPublic(
   meal: MealLogRow,
-  options: { showNutrients: boolean; comments?: MealCommentRow[] },
+  options: {
+    showNutrients: boolean;
+    comments?: MealCommentRow[];
+    /**
+     * Listagem (diário de 30 dias): cada item leva só o que o cartão desenha
+     * — nome, quantidade, caloria e de onde veio o número. Os macros item a
+     * item ficam de fora.
+     *
+     * Não é economia de estimação: `GET /me/diary` de 30 dias devolvia 65 KB,
+     * e a maior parte eram `protein_g`, `carb_g`, `fat_g`, `fiber_g`,
+     * `food_id` e `confidence` de cada item — campos que nenhuma tela lê. Em
+     * 4G ruim isso é mais de meio segundo com a tela ainda vazia. Os totais da
+     * refeição (`kcal`, `proteinG`, `carbG`, `fatG`) continuam vindo.
+     */
+    resumido?: boolean;
+  },
 ): Record<string, unknown> {
   const items = parseItems(meal.items_json);
   const base: Record<string, unknown> = {
@@ -184,7 +199,14 @@ export function mealPublic(
     base.proteinG = meal.protein_g;
     base.carbG = meal.carb_g;
     base.fatG = meal.fat_g;
-    base.items = items;
+    base.items = options.resumido
+      ? items.map((item) => ({
+          name: item.name,
+          grams: item.grams,
+          source: item.source,
+          kcal: item.kcal,
+        }))
+      : items;
   } else {
     base.items = items.map((item) => ({
       name: item.name,
