@@ -12,6 +12,8 @@ import { authRoutes } from './routes/auth.js';
 import { foodRoutes } from './routes/foods.js';
 import { patientRoutes } from './routes/me.js';
 import { nutritionistRoutes } from './routes/patients.js';
+import { conjuntoDeTriagem, type ConjuntoDeTriagem } from './intake/conjunto.js';
+import { PERGUNTAS, TEXTO_DE_ABERTURA } from './intake/perguntas.js';
 import { photoRoutes } from './routes/photos.js';
 import { erroParaLog } from './security/logs.js';
 import { chaveDeLimite } from './security/limites.js';
@@ -21,6 +23,15 @@ export interface BuildOptions {
   db?: Db;
   /** Destino das fotos (os testes passam o de memória). */
   photos?: PhotoStorage;
+  /**
+   * As perguntas do primeiro acesso.
+   *
+   * O padrão é a lista escrita e aprovada pelo nutricionista. Os testes
+   * passam a sua própria — inclusive a lista VAZIA, que é o estado em que a
+   * função inteira fica desligada (decisão §23) e que precisa continuar
+   * provado mesmo com as perguntas no ar.
+   */
+  triagem?: ConjuntoDeTriagem;
   databaseUrl?: string;
   logger?: boolean;
 }
@@ -38,6 +49,7 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
   const db = options.db ?? (await openDatabase(options.databaseUrl));
   app.decorate('db', db);
   app.decorate('photos', options.photos ?? createPhotoStorage());
+  app.decorate('triagem', options.triagem ?? conjuntoDeTriagem(PERGUNTAS, TEXTO_DE_ABERTURA));
   app.addHook('onClose', async () => {
     // Só fechamos o que nós abrimos: quem passou o banco cuida de fechá-lo.
     if (!options.db) await db.close();

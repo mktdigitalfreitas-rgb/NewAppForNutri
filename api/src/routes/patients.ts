@@ -56,12 +56,7 @@ import {
 } from '../data/plan.js';
 import { listIntakeAnswers } from '../data/intake.js';
 import { parseItems, type PatientWithUser } from '../data/types.js';
-import {
-  PREFIRO_NAO_RESPONDER,
-  acharPergunta,
-  sugereOcultarNumeros,
-  triagemAtiva,
-} from '../intake/perguntas.js';
+import { PREFIRO_NAO_RESPONDER } from '../intake/perguntas.js';
 import { createUser, findUserByEmail, updateUserProfile } from '../data/users.js';
 import { config } from '../config.js';
 import { addDays, ageFromBirthDate, isIsoDate, todayUtc } from '../lib/dates.js';
@@ -320,7 +315,7 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
        * `GET /patients/:id/intake` toda vez que abre (achado C22): era uma ida
        * e volta desperdiçada por abertura, e um erro no console do aparelho.
        */
-      intakeEnabled: triagemAtiva(),
+      intakeEnabled: app.triagem.ativa,
     };
   });
 
@@ -674,7 +669,7 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
    * 404 enquanto o arquivo de perguntas estiver vazio.
    */
   app.get('/patients/:id/intake', { preHandler: requireNutritionist }, async (request) => {
-    if (!triagemAtiva()) throw notFound('Recurso não encontrado.');
+    if (!app.triagem.ativa) throw notFound('Recurso não encontrado.');
     const params = idParam.parse(request.params);
     const patient = await owned(request, params.id);
     const respostas = await listIntakeAnswers(app.db, patient.id);
@@ -682,7 +677,7 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
     return {
       answered: respostas.length > 0,
       answers: respostas.map((resposta) => {
-        const pergunta = acharPergunta(resposta.question_code);
+        const pergunta = app.triagem.acharPergunta(resposta.question_code);
         const opcao = pergunta?.opcoes.find((o) => o.code === resposta.answer_code);
         return {
           questionCode: resposta.question_code,
@@ -700,7 +695,7 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
        * Sugestão, nunca ação. O app jamais muda uma chave sozinho: quem
        * decide é o profissional, nos botões da própria ficha.
        */
-      suggestHideNumbers: sugereOcultarNumeros(respostas),
+      suggestHideNumbers: app.triagem.sugereOcultarNumeros(respostas),
     };
   });
 

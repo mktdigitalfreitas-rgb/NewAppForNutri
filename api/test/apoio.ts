@@ -11,7 +11,7 @@
  * passa em produção pelo mesmo motivo.
  */
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app.js';
+import { buildApp, type BuildOptions } from '../src/app.js';
 import { upsertFoods } from '../src/data/foods.js';
 import { createPgliteDb, runMigrations, type Db } from '../src/db/index.js';
 import { addDays, todayUtc } from '../src/lib/dates.js';
@@ -24,10 +24,15 @@ export interface Harness {
   close: () => Promise<void>;
 }
 
-export async function criarApp(): Promise<Harness> {
+/**
+ * `opcoes` existe para o que precisa ser provado nos DOIS estados. Hoje: o
+ * conjunto de perguntas da triagem — vazio, a função fica desligada de ponta a
+ * ponta (decisão §23); escrito, cada rota responde.
+ */
+export async function criarApp(opcoes: Partial<BuildOptions> = {}): Promise<Harness> {
   const db = await createPgliteDb();
   await runMigrations(db);
-  const app = await buildApp({ db, logger: false });
+  const app = await buildApp({ db, logger: false, ...opcoes });
   return {
     app,
     db,

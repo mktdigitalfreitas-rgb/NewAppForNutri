@@ -2,6 +2,7 @@ import '@fastify/jwt';
 import type { Role } from './data/types.js';
 import type { Db } from './db/index.js';
 import type { PhotoStorage } from './lib/photos.js';
+import type { ConjuntoDeTriagem } from './intake/conjunto.js';
 
 /** Conteúdo do JWT. Só o id e o papel — nada de dado pessoal no token. */
 export interface TokenPayload {
@@ -20,6 +21,8 @@ declare module 'fastify' {
     db: Db;
     /** Onde as fotos das refeições são guardadas. */
     photos: PhotoStorage;
+    /** As perguntas do primeiro acesso em uso (vazio = função desligada). */
+    triagem: ConjuntoDeTriagem;
   }
   interface FastifyRequest {
     /** Preenchido por `requireAuth`. */

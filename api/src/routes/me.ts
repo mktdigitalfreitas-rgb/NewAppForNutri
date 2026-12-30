@@ -33,12 +33,6 @@ import {
   upsertRoutineCheck,
 } from '../data/plan.js';
 import type { MealItem } from '../data/types.js';
-import {
-  PERGUNTAS,
-  TEXTO_DE_ABERTURA,
-  respostaValida,
-  triagemAtiva,
-} from '../intake/perguntas.js';
 import { proximoPassoDoPaciente } from '../intake/proximo-passo.js';
 import { config } from '../config.js';
 import { addDays, isIsoDate, todayUtc, weekdayOf } from '../lib/dates.js';
@@ -125,21 +119,21 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     const settings = await getSettings(app.db, patient.id);
     return {
       patient: patientForSelf(patient, settings),
-      nextStep: await proximoPassoDoPaciente(app.db, patient.id),
+      nextStep: await proximoPassoDoPaciente(app.db, patient.id, app.triagem),
     };
   });
 
   // -------------------------------------------------------------------------
   // Triagem do primeiro acesso (spec 10)
   //
-  // Com `src/intake/perguntas.ts` vazio, TODAS as rotas abaixo respondem 404 e
+  // Com a lista de perguntas VAZIA, TODAS as rotas abaixo respondem 404 e
   // `nextStep` nunca vale `'intake'`. A função fica desligada de ponta a ponta,
   // como manda a decisao §23 — e não existe tela em branco com botão "pular",
   // que é pior do que não ter a função.
 
   /** Recusa tudo quando o nutricionista ainda não escreveu as perguntas. */
   const exigirTriagemAtiva = (): void => {
-    if (!triagemAtiva()) throw notFound('Recurso não encontrado.');
+    if (!app.triagem.ativa) throw notFound('Recurso não encontrado.');
   };
 
   app.get('/me/intake', { preHandler: requirePatient }, async (request) => {
@@ -147,8 +141,8 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     const patient = await me(request);
     const respostas = await listIntakeAnswers(app.db, patient.id);
     return {
-      intro: TEXTO_DE_ABERTURA,
-      questions: PERGUNTAS.map((pergunta) => ({
+      intro: app.triagem.intro,
+      questions: app.triagem.perguntas.map((pergunta) => ({
         code: pergunta.code,
         texto: pergunta.texto,
         opcoes: pergunta.opcoes,
@@ -181,7 +175,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     // entra: o conteúdo desta tabela é o que ele vai ler como se fosse a
     // palavra do paciente.
     for (const resposta of body.answers) {
-      if (!respostaValida(resposta.questionCode, resposta.answerCode)) {
+      if (!app.triagem.respostaValida(resposta.questionCode, resposta.answerCode)) {
         throw badRequest('Resposta não reconhecida.');
       }
     }

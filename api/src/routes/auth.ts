@@ -234,7 +234,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         // com eles aqui, as abas do paciente abrem sem pedir `GET /me` — uma
         // ida e volta a menos na abertura do app (item 4 do desempenho).
         response.patient = patientForSelf(patient, await getSettings(app.db, patient.id));
-        response.nextStep = await proximoPassoDoPaciente(app.db, patient.id);
+        response.nextStep = await proximoPassoDoPaciente(app.db, patient.id, app.triagem);
       }
     }
     return response;
@@ -254,7 +254,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       const patient = await findPatientByUserId(app.db, user.id);
       if (patient) {
         response.patient = patientForSelf(patient, await getSettings(app.db, patient.id));
-        response.nextStep = await proximoPassoDoPaciente(app.db, patient.id);
+        response.nextStep = await proximoPassoDoPaciente(app.db, patient.id, app.triagem);
       }
     } else {
       const invite = await ensureInviteCode(app.db, user.id);

@@ -1,55 +1,38 @@
 /**
  * AS PERGUNTAS DO PRIMEIRO ACESSO — este arquivo é do nutricionista.
  *
- * Ele está **vazio de propósito**, e isso é uma decisão registrada do dono do
- * projeto (`docs/DECISOES.md` §23, BOARD §4.2), não um esquecimento.
+ * O conteúdo abaixo foi **escrito para aprovação e aprovado pelo dono do
+ * projeto em 30/12/2026** (rascunho em `docs/TRIAGEM-RASCUNHO-PARA-APROVACAO.md`,
+ * decisão §23 em `docs/DECISOES.md`). Até aqui a lista esteve vazia de
+ * propósito, e a estrutura toda foi construída em volta dessa possibilidade.
  *
- * Por que vazio
- * -------------
- * A spec 10 (`docs/agentes/specs/10-triagem-de-risco-alimentar.md`) proíbe que
- * a engenharia escreva estas perguntas, e com razão: perguntar a alguém sobre
- * a relação dela com comida e com peso, mal formulado, faz mal. Instrumento
- * clínico validado tem licença, população-alvo e regra de aplicação. Isso é
- * decisão de profissional habilitado.
+ * O enquadramento é deliberado, e não é da engenharia mudá-lo
+ * -----------------------------------------------------------
+ * As perguntas falam de **conforto com os NÚMEROS DO APP** — calorias e peso
+ * na tela —, e **não** de comportamento alimentar, sintoma ou sofrimento.
+ * A decisão que o app precisa apoiar é uma só: "escondo calorias e peso desta
+ * pessoa?". Perguntar sobre sintomas exigiria instrumento validado, licença,
+ * população-alvo e profissional aplicando — nada disso é esta tela.
  *
- * A REGRA INEGOCIÁVEL
- * -------------------
- * Com a lista vazia, a função fica **desligada de ponta a ponta**:
+ * Se um dia parecer natural "melhorar" isto para perguntar sobre sintomas,
+ * pare: essa linha é do profissional, não de quem escreve o código.
+ *
+ * A REGRA INEGOCIÁVEL continua valendo
+ * ------------------------------------
+ * Com a lista **vazia**, a função fica desligada de ponta a ponta:
  *
  *   - `GET /me/intake`, `POST /me/intake`, `DELETE /me/intake` e
  *     `GET /patients/:id/intake` respondem **404**;
- *   - `GET /auth/me` devolve `nextStep: 'home'`, então o primeiro acesso vai
- *     da troca de senha direto para a tela Hoje;
+ *   - `GET /auth/me` e `GET /me` devolvem `nextStep: 'home'`;
  *   - o bloco "Respostas do primeiro acesso" não aparece na ficha.
  *
- * Nada de tela em branco com um botão "pular": isso é pior do que não ter a
- * função — o paciente leva um susto sem motivo e o nutricionista acha que
- * perguntou alguma coisa. `api/test/triagem.test.ts` prova cada uma dessas
- * quatro afirmações, e continua provando quando as perguntas forem escritas.
- *
- * Como preencher, quando chegar o dia
- * -----------------------------------
- * Três a cinco perguntas, de escolha simples, cada uma com uma opção neutra.
- * O app acrescenta sozinho "Prefiro não responder" em todas e "Pular" no
- * rodapé — não escreva essas duas aqui.
- *
- *   export const PERGUNTAS: PerguntaDeTriagem[] = [
- *     {
- *       code: 'numeros',
- *       texto: '<escrito pelo nutricionista>',
- *       opcoes: [
- *         { code: 'a', texto: '<…>' },
- *         { code: 'b', texto: '<…>' },
- *       ],
- *       // `sugereOcultarNumeros` NÃO é um escore: é a resposta que faz o app
- *       // SUGERIR ao profissional desligar calorias e peso. A decisão
- *       // continua sendo sempre dele; o app nunca muda uma chave sozinho.
- *       sugereOcultarNumeros: ['b'],
- *     },
- *   ];
+ * Isso não é história antiga: o dono pode esvaziar a lista a qualquer momento,
+ * e `api/test/triagem.test.ts` prova **os dois estados** — uma API montada com
+ * lista vazia e outra com esta lista aqui (ver `src/intake/conjunto.ts`).
  *
  * O que NÃO pode entrar aqui: pontuação, faixa, nível, cor, rótulo sobre a
- * pessoa, ou qualquer coisa que o paciente leia como diagnóstico.
+ * pessoa, ou qualquer coisa que o paciente leia como diagnóstico. "Prefiro não
+ * responder" e "Pular" são do app, não desta lista.
  */
 
 export interface OpcaoDeTriagem {
@@ -69,46 +52,59 @@ export interface PerguntaDeTriagem {
   sugereOcultarNumeros?: string[];
 }
 
-/** Escrito e aprovado pelo nutricionista dono do app. Hoje: vazio. */
-export const PERGUNTAS: PerguntaDeTriagem[] = [];
+/**
+ * Escritas e aprovadas pelo nutricionista dono do app (30/12/2026).
+ *
+ * Copiadas palavra por palavra do rascunho aprovado. Quem for reescrever:
+ * mude o texto, nunca o `code` — o código é o que está gravado no banco, e
+ * trocá-lo faz a resposta de ontem virar resposta de pergunta nenhuma.
+ */
+export const PERGUNTAS: PerguntaDeTriagem[] = [
+  {
+    code: 'calorias_na_tela',
+    texto: 'Ver a quantidade de calorias dos alimentos ajuda ou atrapalha você?',
+    opcoes: [
+      { code: 'ajuda', texto: 'Ajuda, gosto de acompanhar' },
+      { code: 'tanto_faz', texto: 'Tanto faz' },
+      { code: 'atrapalha', texto: 'Atrapalha, prefiro não ver' },
+    ],
+    sugereOcultarNumeros: ['atrapalha'],
+  },
+  {
+    code: 'peso_na_tela',
+    texto: 'Como você prefere acompanhar o seu peso?',
+    opcoes: [
+      { code: 'ver_numero', texto: 'Ver o número' },
+      { code: 'so_tendencia', texto: 'Ver só se está subindo ou descendo' },
+      { code: 'nao_ver', texto: 'Prefiro não ver peso no app' },
+    ],
+    sugereOcultarNumeros: ['nao_ver'],
+  },
+  {
+    code: 'comeco_com_menos_numeros',
+    texto: 'Você gostaria de começar com menos números na tela?',
+    opcoes: [
+      { code: 'sim', texto: 'Sim, pelo menos no começo' },
+      { code: 'nao', texto: 'Não, pode mostrar tudo' },
+    ],
+    sugereOcultarNumeros: ['sim'],
+  },
+  {
+    code: 'como_falar',
+    // Esta não sugere nada: é preferência de conversa, e quem conduz a
+    // conversa é a profissional.
+    texto: 'Como você prefere que a sua nutricionista fale sobre o seu progresso?',
+    opcoes: [
+      { code: 'com_numeros', texto: 'Com números e metas' },
+      { code: 'sem_numeros', texto: 'Sem números, falando de como me sinto' },
+      { code: 'deixo_com_ela', texto: 'Deixo com ela' },
+    ],
+  },
+];
 
 /** Texto de abertura da tela, também do nutricionista. */
-export const TEXTO_DE_ABERTURA = '';
-
-/**
- * A função está ligada? É a pergunta que toda rota faz antes de qualquer
- * outra coisa.
- */
-export function triagemAtiva(): boolean {
-  return PERGUNTAS.length > 0;
-}
-
-export function acharPergunta(code: string): PerguntaDeTriagem | undefined {
-  return PERGUNTAS.find((pergunta) => pergunta.code === code);
-}
-
-/** A resposta é uma das opções escritas pelo nutricionista? */
-export function respostaValida(questionCode: string, answerCode: string): boolean {
-  const pergunta = acharPergunta(questionCode);
-  if (!pergunta) return false;
-  // `prefiro_nao_responder` é do app, não da lista do profissional, e por
-  // isso vale para qualquer pergunta.
-  if (answerCode === PREFIRO_NAO_RESPONDER) return true;
-  return pergunta.opcoes.some((opcao) => opcao.code === answerCode);
-}
+export const TEXTO_DE_ABERTURA =
+  'Antes de começar, quero entender como você se sente com números. ' +
+  'Não há resposta certa, e você pode pular se preferir.';
 
 export const PREFIRO_NAO_RESPONDER = 'prefiro_nao_responder';
-
-/**
- * Alguma resposta sugere desligar os números?
- *
- * Note o que esta função NÃO faz: não soma, não pontua e não devolve grau.
- * Devolve sim ou não, para o app mostrar uma sugestão ao profissional.
- */
-export function sugereOcultarNumeros(
-  respostas: { question_code: string; answer_code: string }[],
-): boolean {
-  return respostas.some((resposta) =>
-    acharPergunta(resposta.question_code)?.sugereOcultarNumeros?.includes(resposta.answer_code),
-  );
-}
