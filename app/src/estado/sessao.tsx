@@ -15,10 +15,20 @@ import { Platform } from 'react-native';
 import { chamarApi, ErroDaApi } from '@/api/cliente';
 import { apagarGuardado, gravarGuardado, lerGuardado, limparTudoDoAparelho } from './guardado';
 import { decidirHidratacao, sanearIdentidade } from './hidratacao';
+import {
+  aplicarConfirmacao,
+  dadosDoPaciente,
+  decidirConfirmacao,
+  sairDaSessao,
+  type DadosDoPaciente,
+  type EfeitosDaSessao,
+  type DesfechoDaConfirmacao,
+  type RespostaDeIdentidade,
+} from './confirmacao';
 import { controleDeVigencia } from './vigencia';
 import { marcar } from './abertura';
 import { cancelarTudo } from '@/funcionalidades/lembretes/servico';
-import type { Chaves, FichaDoPaciente, RespostaDeEntrada, Usuario } from '@/api/tipos';
+import type { Chaves, RespostaDeEntrada, Usuario } from '@/api/tipos';
 
 /**
  * A sessão.
@@ -78,12 +88,6 @@ async function recuperar(): Promise<string | null> {
   return SecureStore.getItemAsync(CHAVE_DO_TOKEN);
 }
 
-/** O que a API manda junto da identidade, quando quem entra é paciente. */
-interface DadosDoPaciente {
-  ficha: FichaDoPaciente | null;
-  proximoPasso: 'intake' | 'home' | null;
-}
-
 interface Sessao {
   carregando: boolean;
   token: string | null;
@@ -103,17 +107,6 @@ interface Sessao {
   trocarToken: (novoToken: string) => Promise<void>;
   /** Chamada pelas telas quando a API responde 401. */
   sessaoExpirou: () => Promise<void>;
-}
-
-/** O que `/auth/login` e `/auth/me` respondem sobre quem é a pessoa. */
-interface RespostaDeIdentidade {
-  user: Usuario;
-  patient?: FichaDoPaciente;
-  nextStep?: 'intake' | 'home';
-}
-
-function dadosDoPaciente(resposta: RespostaDeIdentidade): DadosDoPaciente {
-  return { ficha: resposta.patient ?? null, proximoPasso: resposta.nextStep ?? null };
 }
 
 const Contexto = createContext<Sessao | null>(null);
@@ -199,8 +192,37 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   useEffect(() => {
     const atual = vigencia.current;
 
+    /**
+     * Os efeitos que a decisão da confirmação vai usar.
+     *
+     * A decisão e a ordem dos efeitos moram em `confirmacao.ts`, que tem
+     * teste; aqui fica só a ligação com os `useState`. Era isto que faltava:
+     * com a regra dentro do provedor, apagar o conserto do R4-1 ou do R4-2
+     * não deixava nenhum teste vermelho.
+     */
+    const efeitos: EfeitosDaSessao = {
+      anotarSaida: () => vigencia.current.anotarSaida(),
+      esvaziarAparelho,
+      guardarToken: guardar,
+      apagarIdentidade: () => apagarGuardado(CHAVE_DA_IDENTIDADE),
+      anotarIdentidade: (pessoa, dados) => anotarIdentidade(pessoa, dados),
+      mostrarSessao: (tokenConfirmado, pessoa, dados) => {
+        setToken(tokenConfirmado);
+        setUsuario(pessoa);
+        setPaciente(dados);
+      },
+      mostrarToken: setToken,
+      limparSessao: () => {
+        setToken(null);
+        setUsuario(null);
+        setPaciente({ ficha: null, proximoPasso: null });
+      },
+      marcar: (rotulo) => marcar('sessao-confirmada', rotulo),
+    };
+
     /** A confirmação. Roda com a tela já na frente da pessoa (ou antes dela). */
     const confirmar = async (tokenGuardado: string, jaMostrando: boolean) => {
+      let desfecho: DesfechoDaConfirmacao;
       try {
         const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', {
           token: tokenGuardado,
@@ -210,35 +232,26 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
           // ninguém pediu nada, e ninguém espera por uma confirmação.
           tempoLimite: 8,
         });
-        // `aindaVale()` é consultado AQUI, depois do `await`, e não antes:
-        // entre o pedido e a resposta cabem 8 s em que a pessoa pode ter saído
-        // da conta. Aplicar agora ressuscitaria a sessão dela.
-        if (!vigencia.current.aindaVale()) return;
-        setToken(tokenGuardado);
-        setUsuario(resposta.user);
-        const dados = dadosDoPaciente(resposta);
-        setPaciente(dados);
-        void anotarIdentidade(resposta.user, dados);
-        marcar('sessao-confirmada', 'confirmada');
+        desfecho = { tipo: 'resposta', resposta };
       } catch (erro) {
-        // Token expirado ou revogado: apaga e manda para a entrada. Qualquer
-        // outro erro (rede, servidor fora) NÃO apaga o token — seria tirar a
-        // sessão de quem só está sem internet.
-        if (erro instanceof ErroDaApi && erro.sessaoExpirou) {
-          // Sessão recusada é o MESMO desfecho de "Sair": o aparelho não pode
-          // ficar com o cache, a fila e os lembretes de quem não entra mais.
-          vigencia.current.anotarSaida();
-          await esvaziarAparelho();
-          await guardar(null);
-          await apagarGuardado(CHAVE_DA_IDENTIDADE);
-          setToken(null);
-          setUsuario(null);
-          setPaciente({ ficha: null, proximoPasso: null });
-          marcar('sessao-confirmada', 'recusada (401)');
-        } else {
-          if (!jaMostrando && vigencia.current.aindaVale()) setToken(tokenGuardado);
-          marcar('sessao-confirmada', 'sem resposta: segue com o guardado');
-        }
+        desfecho = {
+          tipo: 'erro',
+          sessaoExpirou: erro instanceof ErroDaApi && erro.sessaoExpirou,
+        };
+      }
+      try {
+        // `aindaVale` vai como FUNÇÃO: ela é consultada lá dentro, depois do
+        // `await` acima, porque entre o pedido e a resposta cabem 8 s em que a
+        // pessoa pode ter saído da conta (achado R4-1).
+        await aplicarConfirmacao(
+          decidirConfirmacao({
+            desfecho,
+            aindaVale: vigencia.current.aindaVale,
+            jaMostrando,
+            token: tokenGuardado,
+          }),
+          efeitos,
+        );
       } finally {
         setCarregando(false);
       }
@@ -306,13 +319,19 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
     [aceitarResposta],
   );
 
-  const sair = useCallback(async () => {
-    // A confirmação da abertura pode estar em viagem: o que voltar dela
-    // depois disto não vale mais (ver `vigencia.ts`, achado R4-1).
-    vigencia.current.anotarSaida();
-    await esvaziarAparelho();
-    await aplicar(null, null);
-  }, [aplicar, esvaziarAparelho]);
+  const sair = useCallback(
+    () =>
+      // A ordem (vigência → aparelho → tela) é parte do conserto e mora em
+      // `confirmacao.ts`, com teste: a confirmação da abertura pode estar em
+      // viagem, e o que voltar dela depois daqui não vale mais (R4-1); os
+      // lembretes e o cache saem do aparelho junto (R4-2).
+      sairDaSessao({
+        anotarSaida: () => vigencia.current.anotarSaida(),
+        esvaziarAparelho,
+        limparTudo: () => aplicar(null, null),
+      }),
+    [aplicar, esvaziarAparelho],
+  );
 
   const trocarToken = useCallback(
     async (novoToken: string) => {
