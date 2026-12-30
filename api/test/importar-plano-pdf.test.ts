@@ -527,6 +527,28 @@ describe('o PDF original fica guardado', () => {
       await c.h.close();
     }
   });
+
+  /**
+   * O arquivo veio de outro consultório, por um caminho que ninguém
+   * controla, e PDF é formato que executa JavaScript. É o único lugar da
+   * API que devolve documento de terceiro para um visualizador abrir.
+   */
+  it('e vem com a política mais fechada que existe', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      const resposta = await c.h.app.inject({
+        method: 'GET',
+        url: `/patients/${c.paciente.id}/plan-imports/${id}/arquivo`,
+        headers: { authorization: `Bearer ${c.nutri.token}` },
+      });
+      expect(resposta.headers['content-security-policy']).toContain('sandbox');
+      expect(resposta.headers['x-content-type-options']).toBe('nosniff');
+      expect(resposta.headers['cache-control']).toContain('no-store');
+    } finally {
+      await c.h.close();
+    }
+  });
 });
 
 describe('a revisão da nutricionista ganha da transcrição', () => {

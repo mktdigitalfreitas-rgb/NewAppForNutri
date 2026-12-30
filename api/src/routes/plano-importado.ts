@@ -331,6 +331,17 @@ export function registrarRotasDePlanoImportado(
       // do rascunho, e não quer disparar um download.
       .header('content-disposition', 'inline; filename="plano.pdf"')
       .header('cache-control', 'private, no-store')
+      /**
+       * Este arquivo veio de FORA — de outro consultório, por e-mail, em
+       * caminho que ninguém controla —, e PDF é um formato que executa
+       * JavaScript. Enquanto a resposta é JSON, a política global do
+       * helmet está desligada de propósito (`contentSecurityPolicy: false`,
+       * em app.ts); aqui, que é o único lugar da API que devolve um
+       * documento de terceiro para um visualizador abrir, ela volta — e no
+       * grau mais fechado que existe: nada carrega, nada roda, nada sai.
+       */
+      .header('content-security-policy', "default-src 'none'; sandbox")
+      .header('x-content-type-options', 'nosniff')
       .send(arquivo.bytes);
   });
 
