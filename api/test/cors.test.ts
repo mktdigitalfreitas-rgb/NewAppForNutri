@@ -8,7 +8,12 @@
  * requisição sem `Origin` (o app no celular).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listaDeOrigens, origemPermitida } from '../src/cors.js';
+import {
+  listaDeOrigens,
+  origemPermitida,
+  problemasNasOrigens,
+  varyComOrigin,
+} from '../src/cors.js';
 import { criarApp, type Harness } from './apoio.js';
 
 const SITE = 'https://nutriapp.github.io';
@@ -31,6 +36,80 @@ describe('listaDeOrigens', () => {
 
   it('barra no fim e maiúsculas não fazem diferença', () => {
     expect(listaDeOrigens('HTTPS://NutriApp.github.io/')).toEqual([SITE]);
+  });
+
+  /**
+   * O defeito que o fiscal pegou antes de o dono sentir: o site mora em
+   * SUBPASTA (`.../NewAppForNutri/`) e era assim que o nosso próprio
+   * `.env.example` mandava configurar. Mas o navegador manda `Origin` SEM
+   * caminho, então a comparação nunca batia e o site ficava mudo — sem erro,
+   * sem log, sem pista.
+   */
+  it('endereço com caminho vira a ORIGEM dele', () => {
+    expect(listaDeOrigens('https://dono.github.io/NewAppForNutri/')).toEqual([
+      'https://dono.github.io',
+    ]);
+    expect(listaDeOrigens('https://dono.github.io/a/b?c=1#d')).toEqual([
+      'https://dono.github.io',
+    ]);
+  });
+
+  it('a porta faz parte da origem, e a porta padrão some', () => {
+    expect(listaDeOrigens('http://localhost:8081/')).toEqual(['http://localhost:8081']);
+    expect(listaDeOrigens('https://x.com:443')).toEqual(['https://x.com']);
+    expect(listaDeOrigens('http://x.com:80/app')).toEqual(['http://x.com']);
+  });
+
+  it('o que não é endereço de navegador é DESCARTADO, não aceito pela metade', () => {
+    // Sem esquema o `URL` não resolve; com esquema estranho não é origem de
+    // navegador. Nos dois casos, entrar na lista seria pior: uma entrada
+    // quebrada que casa com algo.
+    expect(listaDeOrigens('localhost:8081')).toEqual([]);
+    expect(listaDeOrigens('dono.github.io')).toEqual([]);
+    expect(listaDeOrigens('file:///tmp/site')).toEqual([]);
+    expect(listaDeOrigens('javascript:alert(1)')).toEqual([]);
+  });
+
+  it('a mesma origem escrita de dois jeitos entra uma vez só', () => {
+    expect(listaDeOrigens(`${SITE},${SITE}/app/,HTTPS://NUTRIAPP.GITHUB.IO`)).toEqual([SITE]);
+  });
+});
+
+describe('problemasNasOrigens', () => {
+  it('denuncia o endereço com caminho e diz qual é o certo', () => {
+    const problemas = problemasNasOrigens('https://dono.github.io/NewAppForNutri');
+    expect(problemas).toHaveLength(1);
+    expect(problemas[0]).toContain('https://dono.github.io');
+    expect(problemas[0]).toContain('caminho');
+  });
+
+  it('denuncia o que não é endereço', () => {
+    expect(problemasNasOrigens('localhost:8081')[0]).toContain('http://');
+  });
+
+  it('cala a boca quando está certo', () => {
+    expect(problemasNasOrigens(`${SITE}, http://localhost:8081`)).toEqual([]);
+    expect(problemasNasOrigens('')).toEqual([]);
+  });
+});
+
+describe('varyComOrigin', () => {
+  it('acrescenta Origin a um Vary que já existe', () => {
+    expect(varyComOrigin('Accept-Encoding')).toBe('Accept-Encoding, Origin');
+  });
+
+  it('não repete Origin', () => {
+    expect(varyComOrigin('Origin')).toBe('Origin');
+    expect(varyComOrigin('accept-encoding, origin')).toBe('accept-encoding, origin');
+  });
+
+  it('sem Vary nenhum, escreve só Origin', () => {
+    expect(varyComOrigin(undefined)).toBe('Origin');
+    expect(varyComOrigin('')).toBe('Origin');
+  });
+
+  it('`*` já varia com tudo', () => {
+    expect(varyComOrigin('*')).toBe('*');
   });
 });
 
@@ -127,6 +206,41 @@ describe('a API responde os cabeçalhos de CORS', () => {
       headers: { origin: INTRUSO, 'access-control-request-method': 'POST' },
     });
     expect(resposta.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('a origem com caminho na CONFIGURAÇÃO continua liberando o site', async () => {
+    // É o cenário do dono: GitHub Pages em subpasta configurado com a
+    // subpasta junto. A lista reduz à origem, e o site volta a funcionar.
+    const outro = await criarApp({ corsOrigins: listaDeOrigens(`${SITE}/NewAppForNutri/`) });
+    try {
+      const resposta = await outro.app.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { origin: SITE },
+      });
+      expect(resposta.headers['access-control-allow-origin']).toBe(SITE);
+    } finally {
+      await outro.close();
+    }
+  });
+
+  it('o `Vary` do CORS não apaga o `Vary` que já estava na resposta', async () => {
+    const outro = await criarApp({ corsOrigins: [SITE] });
+    outro.app.get('/teste-vary', async (_pedido, resposta) => {
+      resposta.header('Vary', 'Accept-Encoding');
+      return { ok: true };
+    });
+    try {
+      const resposta = await outro.app.inject({
+        method: 'GET',
+        url: '/teste-vary',
+        headers: { origin: SITE },
+      });
+      expect(resposta.headers['vary']).toContain('Accept-Encoding');
+      expect(resposta.headers['vary']).toContain('Origin');
+    } finally {
+      await outro.close();
+    }
   });
 
   it('nunca responde `*` nem a lista inteira', async () => {

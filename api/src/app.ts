@@ -17,7 +17,7 @@ import { PERGUNTAS, TEXTO_DE_ABERTURA } from './intake/perguntas.js';
 import { photoRoutes } from './routes/photos.js';
 import { erroParaLog } from './security/logs.js';
 import { chaveDeLimite } from './security/limites.js';
-import { origemPermitida } from './cors.js';
+import { origemPermitida, problemasNasOrigens, varyComOrigin } from './cors.js';
 
 export interface BuildOptions {
   /** Banco já aberto (os testes passam um PGlite em memória). */
@@ -45,6 +45,13 @@ export interface BuildOptions {
 
 export async function buildApp(options: BuildOptions = {}): Promise<FastifyInstance> {
   const corsOrigins = options.corsOrigins ?? config.corsOrigins;
+  /**
+   * Conferido na SUBIDA e gritado no log. Não derruba o servidor de
+   * propósito: a mesma configuração serve o app do paciente, e recusar subir
+   * por causa do endereço do site trocaria "o site fica mudo" por "o app
+   * inteiro para". Ver `src/cors.ts`.
+   */
+  const avisosDeCors = options.corsOrigins ? [] : problemasNasOrigens(config.corsOriginBruto);
 
   const app = Fastify({
     logger:
@@ -63,6 +70,8 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
     // Só fechamos o que nós abrimos: quem passou o banco cuida de fechá-lo.
     if (!options.db) await db.close();
   });
+
+  for (const aviso of avisosDeCors) app.log.warn(`[cors] ${aviso}`);
 
   await app.register(helmet, {
     contentSecurityPolicy: false, // API JSON, não serve HTML
@@ -114,7 +123,12 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
       // `Vary: Origin` SEMPRE, inclusive quando a origem é recusada: a
       // resposta passou a depender do cabeçalho `Origin`, e sem isto um cache
       // compartilhado serviria a resposta de uma origem para outra.
-      reply.header('Vary', 'Origin');
+      //
+      // SOMANDO ao que já estiver em `Vary`, nunca sobrescrevendo: hoje nada
+      // mais escreve esse cabeçalho, mas no dia em que entrar compressão
+      // (`Vary: Accept-Encoding`) apagá-lo seria um defeito caríssimo de
+      // achar. Ver `varyComOrigin` em `src/cors.ts`.
+      reply.header('Vary', varyComOrigin(reply.getHeader('Vary') as string | string[] | undefined));
       const permitida = origemPermitida(corsOrigins, request.headers.origin);
       // Fora da lista (ou sem `Origin`): nenhum cabeçalho de CORS. O navegador
       // barra sozinho; quem não é navegador nunca precisou deles.
@@ -209,6 +223,18 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
       database,
       aiEnabled: config.analysis.apiKey.length > 0,
       photos: app.photos.kind,
+      /**
+       * Configuração de CORS com problema (endereço com caminho, endereço que
+       * não é endereço). Vem AQUI porque é a primeira tela que se abre depois
+       * de publicar, e porque o sintoma — site mudo, sem erro nenhum — não
+       * aparece em lugar nenhum além desta lista.
+       *
+       * Sai a QUANTIDADE de origens, não a lista: `/health` é aberto sem
+       * sessão. O texto do aviso cita o valor configurado porque sem ele o
+       * aviso não serve para nada, e ele só existe quando há o que consertar.
+       */
+      corsOrigens: corsOrigins.length,
+      corsAvisos: avisosDeCors,
     };
   });
 

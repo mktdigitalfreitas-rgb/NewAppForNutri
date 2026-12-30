@@ -100,7 +100,15 @@ Sem isso o navegador recusa a resposta antes de o app vê-la, e a tela mostra
 **Aceita vários endereços, separados por vírgula** — o site publicado, o
 ambiente de teste e a máquina de quem desenvolve ao mesmo tempo:
 
-    CORS_ORIGIN=https://dono.github.io/nutriapp,https://nutriapp.netlify.app,http://localhost:8081
+    CORS_ORIGIN=https://mktdigitalfreitas-rgb.github.io,https://nutriapp.netlify.app,http://localhost:8081
+
+**Origem não tem caminho.** O site do dono mora numa subpasta
+(`https://mktdigitalfreitas-rgb.github.io/NewAppForNutri/`), mas o navegador
+manda no cabeçalho `Origin` só `https://mktdigitalfreitas-rgb.github.io` — sem
+`/NewAppForNutri`. Configurar o endereço com a subpasta deixa o site **mudo,
+sem erro e sem registro**, porque quem recusa é o navegador. A API reduz o
+valor à origem e avisa (no log da subida e em `GET /health`, campo
+`corsAvisos`), mas o certo é configurar sem caminho.
 
 A resposta devolve no cabeçalho **a origem que bateu**, uma só, nunca a lista e
 nunca `*`. Quem não está na lista não recebe cabeçalho nenhum e o navegador

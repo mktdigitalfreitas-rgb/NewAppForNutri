@@ -139,6 +139,12 @@ export const config = {
    * Ver `src/cors.ts`.
    */
   corsOrigins: listaDeOrigens(env.CORS_ORIGIN ?? ''),
+  /**
+   * O valor CRU, como foi configurado. Serve para `problemasNasOrigens()`
+   * poder dizer "você escreveu X, o navegador manda Y" na subida — depois da
+   * normalização não há mais como saber o que a pessoa digitou.
+   */
+  corsOriginBruto: env.CORS_ORIGIN ?? '',
 
   analysis: {
     apiKey: env.ANTHROPIC_API_KEY ?? '',

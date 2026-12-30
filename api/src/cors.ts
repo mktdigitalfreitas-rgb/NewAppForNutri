@@ -15,29 +15,96 @@
  * nenhum, e o navegador barra. Requisição sem `Origin` (o app no celular,
  * `curl`, outro servidor) também não recebe: CORS não é para ela.
  *
- * Fica em função pura porque é regra de acesso, e regra de acesso se testa
+ * **O segundo apagão, que o fiscal pegou antes de acontecer.** O site do dono
+ * é GitHub Pages em SUBPASTA (`https://fulano.github.io/NewAppForNutri/`), e
+ * era isso que o próprio `.env.example` mandava configurar. Mas **origem não
+ * tem caminho**: o navegador manda `Origin: https://fulano.github.io`, e a
+ * comparação de texto com `https://fulano.github.io/NewAppForNutri` nunca
+ * bate. Quem seguisse o nosso README configuraria a API para um endereço que
+ * navegador nenhum envia — e o site ficaria mudo, sem erro e sem registro.
+ * Por isso `normalizar()` agora REDUZ cada item à origem (esquema + host +
+ * porta) e o que foi consertado, ou não deu para entender, é denunciado por
+ * `problemasNasOrigens()`.
+ *
+ * Fica em funções puras porque é regra de acesso, e regra de acesso se testa
  * (`test/cors.test.ts`).
  */
 
 /**
- * A lista configurada, limpa.
+ * A lista configurada, reduzida a ORIGENS.
  *
- * Tolera espaço em volta, vírgula sobrando e barra no fim — `https://x.com/`
- * e `https://x.com` são a mesma origem para o navegador, que no cabeçalho
- * `Origin` manda sempre a forma sem barra.
+ * Tolera espaço em volta, vírgula sobrando, barra no fim, caixa trocada e
+ * **caminho** — `https://x.com/app/`, `HTTPS://X.com` e `https://x.com` viram
+ * todos `https://x.com`, que é a única forma que o cabeçalho `Origin` tem.
+ * O que não dá para entender como endereço é descartado aqui e reclamado em
+ * `problemasNasOrigens()`: uma entrada inválida não pode virar uma entrada
+ * que casa com qualquer coisa.
  */
 export function listaDeOrigens(bruto: string): string[] {
-  return bruto
-    .split(',')
-    .map((origem) => normalizar(origem))
-    .filter((origem) => origem.length > 0);
+  const vistas = new Set<string>();
+  for (const pedaco of bruto.split(',')) {
+    const origem = normalizar(pedaco);
+    if (origem !== null) vistas.add(origem);
+  }
+  return [...vistas];
 }
 
-function normalizar(origem: string): string {
-  const limpa = origem.trim().replace(/\/+$/, '');
-  // Esquema e host não diferenciam maiúsculas; o resto de uma origem não
-  // existe (origem é esquema + host + porta).
-  return limpa.toLowerCase();
+/**
+ * Um endereço reduzido à origem, ou `null` quando não é endereço.
+ *
+ * `URL.origin` é o próprio navegador falando: é a mesma redução que ele faz
+ * para montar o cabeçalho `Origin`, incluindo a porta padrão omitida
+ * (`https://x.com:443` → `https://x.com`).
+ */
+function normalizar(valor: string): string | null {
+  const limpo = valor.trim();
+  if (limpo.length === 0) return null;
+  let url: URL;
+  try {
+    url = new URL(limpo);
+  } catch {
+    return null;
+  }
+  // `new URL('localhost:8081')` "funciona" e devolve esquema `localhost:`.
+  // Só http e https são origens de navegador que nos interessam.
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.hostname === '') return null;
+  return url.origin.toLowerCase();
+}
+
+/**
+ * O que está errado na configuração, em português, para o log da subida e
+ * para `/health`.
+ *
+ * **Por que isto não derruba o servidor.** A API inteira — a do paciente que
+ * está registrando o almoço — sobe com a mesma configuração. Recusar a subida
+ * por causa de uma vírgula no endereço do SITE trocaria "o site fica mudo"
+ * por "o app inteiro para", que é estritamente pior. Então o valor é
+ * consertado, e o problema é gritado onde o dono olha: o log da subida e o
+ * `/health`, que é a primeira coisa que se abre depois de publicar.
+ */
+export function problemasNasOrigens(bruto: string): string[] {
+  const problemas: string[] = [];
+  for (const pedaco of bruto.split(',')) {
+    const limpo = pedaco.trim();
+    if (limpo.length === 0) continue;
+    const origem = normalizar(limpo);
+    if (origem === null) {
+      problemas.push(
+        `CORS_ORIGIN: "${limpo}" não é um endereço de navegador. ` +
+          'Use o endereço completo, com http:// ou https://.',
+      );
+      continue;
+    }
+    if (origem !== limpo.replace(/\/+$/, '').toLowerCase()) {
+      problemas.push(
+        `CORS_ORIGIN: "${limpo}" tem caminho ou forma diferente de uma origem. ` +
+          `O navegador envia "${origem}" — é esse o valor a configurar. ` +
+          'Estamos usando ele; corrija a configuração para não depender disto.',
+      );
+    }
+  }
+  return problemas;
 }
 
 /**
@@ -53,6 +120,25 @@ export function origemPermitida(
 ): string | null {
   if (typeof origemDoPedido !== 'string') return null;
   const pedida = normalizar(origemDoPedido);
-  if (!pedida || pedida === 'null') return null;
+  if (pedida === null || pedida === 'null') return null;
   return permitidas.find((origem) => origem === pedida) ?? null;
+}
+
+/**
+ * Acrescenta um nome ao `Vary` que já existe, sem apagar o que estava lá.
+ *
+ * `reply.header('Vary', 'Origin')` SOBRESCREVE. Hoje ninguém mais escreve
+ * esse cabeçalho e por isso não havia defeito visível; no dia em que entrar
+ * compressão (`Vary: Accept-Encoding`), apagá-lo faria um cache servir a
+ * resposta comprimida a quem não a aceita — um defeito caríssimo de
+ * diagnosticar. Uma linha agora é mais barata.
+ */
+export function varyComOrigin(atual: string | string[] | undefined): string {
+  const partes = (Array.isArray(atual) ? atual.join(',') : (atual ?? ''))
+    .split(',')
+    .map((parte) => parte.trim())
+    .filter((parte) => parte.length > 0);
+  if (partes.some((parte) => parte.toLowerCase() === 'origin')) return partes.join(', ');
+  if (partes.some((parte) => parte === '*')) return '*';
+  return [...partes, 'Origin'].join(', ');
 }
