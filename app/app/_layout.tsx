@@ -42,17 +42,15 @@ function Roteador() {
     if (decisao.tipo === 'ir') router.replace(decisao.para as never);
   }, [carregando, token, usuario, segmentos, router]);
 
-  // A splash sai, e a abertura é marcada, quando há CONTEÚDO na frente da
-  // pessoa — não quando o provedor terminou de montar. Por isso é aqui, no
-  // quadro seguinte ao primeiro commit da pilha de telas.
+  // Aqui a splash sai: no quadro seguinte ao primeiro commit da pilha de
+  // telas. É a MOLDURA do app — cabeçalho, abas, esqueleto —, e a marca
+  // `primeira-tela` diz exatamente isso, nem um milissegundo a mais. O
+  // conteúdo (o nome da pessoa, os números do dia) é a marca
+  // `primeiro-conteudo`, que cada tela crava quando tem o que mostrar. Chamar
+  // esta de "conteúdo" foi um erro de medição que virou número errado no
+  // relatório do dono.
   useEffect(() => {
-    if (carregando) {
-      // Rede de segurança: se a sessão travar (confirmação antes da tela, numa
-      // rede ruim), a splash não pode ficar presa para sempre. Depois disto
-      // ela sai e a pessoa vê "Abrindo…", que ao menos se mexe.
-      const relogio = setTimeout(() => void esconderSplash(), ESPERA_MAXIMA_DA_SPLASH);
-      return () => clearTimeout(relogio);
-    }
+    if (carregando) return;
     requestAnimationFrame(() => {
       marcar('primeira-tela');
       void esconderSplash();
@@ -119,7 +117,7 @@ function Aplicativo() {
  */
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-/** Depois disto a splash sai de qualquer jeito. Ver o efeito do `Roteador`. */
+/** Depois disto a splash sai de qualquer jeito. Ver o teto, logo abaixo. */
 const ESPERA_MAXIMA_DA_SPLASH = 2500;
 
 let splashEscondida = false;
@@ -132,6 +130,20 @@ async function esconderSplash(): Promise<void> {
     // Já escondida, ou plataforma sem splash (web em desenvolvimento).
   }
 }
+
+/**
+ * O TETO DA SPLASH, onde ninguém consegue desmontá-lo.
+ *
+ * Este relógio morava dentro de um efeito do `Roteador`, e por isso não valia
+ * nos dois casos em que ele mais importa: se algo falhar acima do roteador
+ * (tema, provedores), ele nunca chega a existir; e se a tela "Da última vez, o
+ * app fechou sozinho" aparecer, ela desmonta o roteador — e a limpeza do
+ * efeito CANCELAVA o relógio, deixando a splash nativa por cima de uma tela
+ * que a pessoa não podia tocar. Aqui ele é armado no instante em que o módulo
+ * é avaliado, junto do `preventAutoHideAsync`, e não há desmontagem que o
+ * alcance: ou a primeira tela esconde a splash antes, ou ele esconde.
+ */
+setTimeout(() => void esconderSplash(), ESPERA_MAXIMA_DA_SPLASH);
 
 // Antes de qualquer tela existir: erro em função assíncrona ou em resposta a
 // um toque não passa por barreira de React, e na versão de release derruba o
