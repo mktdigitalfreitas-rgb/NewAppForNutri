@@ -1,8 +1,10 @@
 # Triagem do primeiro acesso — rascunho para a sua aprovação
 
-**Status: NÃO está no ar.** A lista de perguntas segue vazia e a função segue
-desligada de ponta a ponta. Este arquivo é só uma proposta para você ler,
-corrigir e aprovar.
+**Status: APROVADO E NO AR (30/12/2026).** O dono aprovou o texto abaixo como
+está, e ele foi copiado palavra por palavra para `api/src/intake/perguntas.ts`.
+A função está ligada; o estado desligado (lista vazia) continua provado por
+teste, porque a lista pode voltar a ficar vazia a qualquer momento. Este
+arquivo fica como registro do que foi aprovado e por quê.
 
 ## Por que não liguei direto
 
@@ -59,12 +61,14 @@ O app acrescenta sozinho "Prefiro não responder" em todas e "Pular" no rodapé.
 A marcação *sugere esconder os números* **não é pontuação**. Ela só faz a ficha
 do paciente mostrar uma sugestão para você. O app nunca muda uma chave sozinho.
 
-## O que falta para ligar
+## O que faltava para ligar — feito em 30/12/2026
 
-1. **Você aprovar ou reescrever** cada frase acima.
-2. A engenharia tornar a lista **alternável nos testes**, provando as duas
-   situações: vazia → função desligada (404 em tudo); preenchida → função ligada.
-   Hoje os testes só provam a primeira, e é por isso que preencher os quebra.
+1. **Aprovação do dono:** dada, sem reescrita.
+2. **Lista alternável nos testes:** feito. O conjunto de perguntas entra pelo
+   `buildApp` (`api/src/intake/conjunto.ts`) e `api/test/triagem.test.ts` monta
+   duas APIs — uma com a lista vazia (404 em tudo, `nextStep: 'home'`, nada
+   gravado) e outra com a lista escrita (rotas respondendo, sugestão aparecendo
+   sem mudar chave nenhuma).
 
-Enquanto o passo 1 não acontecer, a tela continua desligada — que é o
-comportamento seguro.
+Para desligar de novo, basta esvaziar `PERGUNTAS` em
+`api/src/intake/perguntas.ts`: tudo volta ao 404, e há teste provando isso.
