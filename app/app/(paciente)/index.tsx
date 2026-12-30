@@ -18,6 +18,7 @@ import {
 } from '@/componentes/base';
 import { Badge, ItemDeFolha, PlanMealRow, ProgressRing, Sheet } from '@/ui';
 import { CartaoDeAgua } from '@/funcionalidades/agua/cartao-agua';
+import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
 import { useRecursoComCache } from '@/estado/recurso';
@@ -182,14 +183,23 @@ export default function Hoje() {
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         {/* Cabeçalho */}
         <View style={{ gap: espaco.xs }}>
-          <Linha gap={espaco.md} style={{ alignItems: 'center' }}>
-            <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
-              {ehHoje
-                ? t('comum.olaNome', { nome: primeiroNome(usuario?.name ?? '') })
-                : dataRelativa(data)}
-            </Txt>
-            {/* Etiqueta de papel: diz de que lado do app a pessoa está. */}
-            <Badge texto={t('comum.papelPaciente')} tom="principal" />
+          {/*
+            O botão de Conversa está aqui pelo mesmo motivo que está nas outras
+            telas de destino (Rodada 7): ela saiu da barra de abas. "Hoje" é a
+            tela mais aberta do app, e era a única em que a Conversa não tinha
+            porta nenhuma.
+          */}
+          <Linha gap={espaco.md} style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+            <Linha gap={espaco.md} style={{ flexShrink: 1 }}>
+              <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+                {ehHoje
+                  ? t('comum.olaNome', { nome: primeiroNome(usuario?.name ?? '') })
+                  : dataRelativa(data)}
+              </Txt>
+              {/* Etiqueta de papel: diz de que lado do app a pessoa está. */}
+              <Badge texto={t('comum.papelPaciente')} tom="principal" />
+            </Linha>
+            <BotaoDeConversa />
           </Linha>
           {/*
             A CORRENTE SAIU DAQUI (spec 04).
