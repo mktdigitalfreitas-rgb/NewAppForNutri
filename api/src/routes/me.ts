@@ -22,6 +22,7 @@ import {
 import { countUnread, createMessage, listMessages, markMessagesRead } from '../data/messages.js';
 import { deleteIntakeAnswers, listIntakeAnswers, saveIntakeAnswers } from '../data/intake.js';
 import { getSettings } from '../data/patients.js';
+import { marcosDoPaciente, marcarMarcoVisto } from '../data/marcos.js';
 import {
   listDietMeals,
   listDietMealsOn,
@@ -267,6 +268,21 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       streak,
       adherence: { state: week.state, rate: week.rate },
     };
+
+    /**
+     * Marcos (spec 04). Só o marco NOVO vai para a tela Hoje, e uma vez só:
+     * é um reconhecimento, não um painel de troféus. Com a chave desligada,
+     * o campo nem existe — nenhuma tela do paciente fala de marco.
+     */
+    if (settings.milestones_enabled === 1) {
+      const marcos = await marcosDoPaciente(
+        app.db,
+        patient.id,
+        settings.show_weight === 1,
+        query.date,
+      );
+      response.milestones = { novo: marcos.novo };
+    }
 
     if (settings.show_calories === 1) {
       response.totals = totals;
@@ -773,6 +789,13 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     const response: Record<string, unknown> = {
       from,
       to: query.to,
+      /**
+       * Os dias seguidos saíram da tela Hoje e viraram informação secundária
+       * aqui (spec 04): continuam úteis, mas não são mais o primeiro número
+       * que o paciente vê, e a tela não os pinta de alerta quando a contagem
+       * é interrompida.
+       */
+      streak: await currentStreak(app.db, patient.id, query.to),
       adherence: (
         await adherenceForRange(app.db, patient.id, from, query.to, patient.kcal_goal)
       ).map((day) => dayAdherencePublic(day, settings.show_calories === 1)),
@@ -797,7 +820,38 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     if (settings.measurements_enabled === 1) {
       response.measurements = await listMeasurements(app.db, patient.id);
     }
+    /**
+     * A faixa de marcos: o que já foi conquistado e, no máximo, UM próximo.
+     * Nunca uma lista de pendências — isso viraria dívida com o app.
+     */
+    if (settings.milestones_enabled === 1) {
+      const marcos = await marcosDoPaciente(
+        app.db,
+        patient.id,
+        settings.show_weight === 1,
+        query.to,
+      );
+      response.milestones = {
+        conquistados: marcos.conquistados,
+        proximo: marcos.proximo,
+      };
+    }
     return response;
+  });
+
+  /**
+   * "Obrigado": o paciente dispensou o cartão do marco.
+   *
+   * O visto é gravado no SERVIDOR de propósito — reinstalar o app não faz o
+   * mesmo parabéns voltar.
+   */
+  app.post('/me/milestones/:code/seen', { preHandler: requirePatient }, async (request) => {
+    const { code } = z
+      .object({ code: z.string().trim().min(1).max(40).regex(/^[a-z0-9_]+$/) })
+      .parse(request.params);
+    const patient = await me(request);
+    const marcado = await marcarMarcoVisto(app.db, patient.id, code);
+    return { ok: marcado };
   });
 
   // -------------------------------------------------------------------------

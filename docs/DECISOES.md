@@ -276,3 +276,37 @@ lados.
 eventos nenhum, e nenhuma das specs anteriores criou um. Criar um só para esta
 função seria decidir sozinho o assunto mais sensível do produto (o que se mede
 sobre o paciente). Fica registrado como pendência de produto, não de código.
+
+## Os marcos são o contrário da corrente, e isso está no código (30/12/2026)
+
+**O que foi construído.** Marcos de hábito (spec 04): "10 refeições
+registradas", "4 semanas com pelo menos um registro", "primeira refeição",
+"primeiro peso registrado". Cartão de uma vez só na tela Hoje, com um botão
+"Obrigado", e uma faixa em Progresso com o que já foi conquistado mais, no
+máximo, **um** próximo marco.
+
+**O que foi retirado.** A corrente ("dias seguidos", com chama) saiu do
+cabeçalho da tela Hoje. Ela era o primeiro número que o paciente via, e um dia
+perdido virava o assunto da tela. Agora é uma linha de legenda em Progresso,
+sem cor de alerta quando é interrompida. O cálculo do `streak` continua lá: o
+que mudou é o peso que ele tem na tela.
+
+**Por que nada zera.** O catálogo (`api/src/lib/marcos.ts`) não tem uma única
+regra que olhe para dias seguidos, e `milestones` tem `UNIQUE (patient_id,
+code)` com `ON CONFLICT DO NOTHING` — um marco concedido nunca é reescrito nem
+retirado. Sumir por um mês não muda nada; voltar no dia 31 não recomeça nada.
+Não há pontuação, nível, moeda, nem "conserto" de nada.
+
+**Nenhum marco é sobre o corpo.** São todos sobre comportamento de cuidado
+(registrar, voltar). O marco de peso é sobre o ATO de registrar o peso, nunca
+sobre o valor — e com `show_weight` desligado ele não é concedido nem oferecido.
+
+**Os textos têm teste.** `app/src/funcionalidades/marcos/catalogo.test.ts`
+falha se algum texto de marco passar a falar em perder, acabar, sequência,
+melhor, recorde, ranking, caloria ou quilo. É proposital que um teste cubra
+isso: a próxima pessoa (ou modelo) que mexer nos textos vai esbarrar nele.
+
+**Interruptor por paciente.** `patient_settings.milestones_enabled`, ligado por
+padrão, desligável na ficha. Desligado, nenhuma rota do paciente devolve marco
+nenhum e nenhuma tela fala em marco — o profissional continua vendo o histórico
+na ficha.

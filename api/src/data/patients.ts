@@ -169,6 +169,7 @@ const SETTING_COLUMNS: Record<string, string> = {
   measurementsEnabled: 'measurements_enabled',
   hungerMoodEnabled: 'hunger_mood_enabled',
   shoppingListEnabled: 'shopping_list_enabled',
+  milestonesEnabled: 'milestones_enabled',
 };
 
 /**

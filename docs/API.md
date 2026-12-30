@@ -4,7 +4,7 @@
 
 # API do NutriApp
 
-**64 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
+**65 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
 Postgres embutido em desenvolvimento). Endereço local: `http://localhost:3333`.
 
 ## Como falar com ela
@@ -79,6 +79,7 @@ Tudo que o paciente vê do próprio dado. Nenhuma destas rotas aceita um id de o
 | `POST` | `/me/measurements` | paciente |
 | `GET` | `/me/messages` | paciente |
 | `POST` | `/me/messages` | paciente |
+| `POST` | `/me/milestones/:code/seen` | paciente |
 | `GET` | `/me/plan` | paciente |
 | `GET` | `/me/progress` | paciente |
 | `POST` | `/me/push-token` | paciente |

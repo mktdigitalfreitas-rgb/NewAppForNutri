@@ -179,6 +179,7 @@ describe('alterar uma chave não mexe nas outras', () => {
         measurementsEnabled: true,
         hungerMoodEnabled: true,
         shoppingListEnabled: true,
+        milestonesEnabled: true,
       },
     });
 
@@ -195,6 +196,7 @@ describe('alterar uma chave não mexe nas outras', () => {
       measurementsEnabled: true,
       hungerMoodEnabled: true,
       shoppingListEnabled: true,
+      milestonesEnabled: true,
     });
   });
 });

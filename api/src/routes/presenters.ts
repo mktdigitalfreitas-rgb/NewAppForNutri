@@ -38,6 +38,7 @@ export function settingsPublic(settings: PatientSettingsRow): Record<string, boo
     measurementsEnabled: settings.measurements_enabled === 1,
     hungerMoodEnabled: settings.hunger_mood_enabled === 1,
     shoppingListEnabled: settings.shopping_list_enabled === 1,
+    milestonesEnabled: settings.milestones_enabled === 1,
   };
 }
 

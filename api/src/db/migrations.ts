@@ -638,4 +638,36 @@ CREATE INDEX IF NOT EXISTS idx_diet_meals_validade
   ON diet_meals (patient_id, effective_from, effective_to);
 `,
   },
+  {
+    version: 9,
+    name: 'marcos_que_nunca_zeram',
+    sql: `
+-- MARCOS DE HÁBITO (spec 04) — o oposto da corrente do Duolingo.
+--
+-- Um marco é concedido pelo ACUMULADO (10 refeições registradas, 4 semanas
+-- com algum registro) e, uma vez concedido, nunca é retirado: a linha fica
+-- no banco com a data em que aconteceu. Ficar dez dias sem abrir o app não
+-- apaga nada, porque não há nada aqui que dependa de dias seguidos.
+--
+-- \`seen_at\` é do SERVIDOR, não do aparelho: é ele que garante que o cartão
+-- de parabéns apareça uma vez só, mesmo que o paciente reinstale o app.
+CREATE TABLE IF NOT EXISTS milestones (
+  id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id  bigint      NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  code        text        NOT NULL,
+  achieved_on text        NOT NULL,
+  seen_at     timestamptz,
+  UNIQUE (patient_id, code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_milestones_paciente ON milestones (patient_id);
+
+-- Interruptor por paciente: nem todo mundo quer marco nenhum, e quem decide
+-- é o profissional. Nasce ligado, como as outras chaves de leitura.
+ALTER TABLE patient_settings
+  ADD COLUMN IF NOT EXISTS milestones_enabled integer NOT NULL DEFAULT 1;
+
+ALTER TABLE milestones ENABLE ROW LEVEL SECURITY;
+`,
+  },
 ];

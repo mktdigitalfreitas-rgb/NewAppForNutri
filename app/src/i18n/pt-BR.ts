@@ -387,6 +387,39 @@ export const ptBR = {
     voce: 'você',
   },
 
+  /**
+   * Marcos de hábito (spec 04) — o oposto da corrente do Duolingo.
+   *
+   * Todo texto aqui é CONSTATAÇÃO + "No seu ritmo.". Nenhum superlativo,
+   * nenhuma comparação, nenhum número de caloria ou de peso, e nada que fale
+   * em perder, manter ou não deixar acabar. Um dia ruim não apaga nada, e o
+   * texto nunca sugere o contrário. Há teste que falha se isso mudar.
+   */
+  marcos: {
+    noSeuRitmo: 'No seu ritmo.',
+    obrigado: 'Obrigado',
+    tituloDaFaixa: 'O que você já construiu',
+    emData: 'em {data}',
+    aCaminho: 'A caminho',
+
+    primeiraRefeicao: 'Primeira refeição registrada.',
+    proximoPrimeiraRefeicao: 'Registrar a primeira refeição.',
+    primeiroPeso: 'Primeiro peso registrado.',
+    proximoPrimeiroPeso: 'Registrar o primeiro peso, quando você quiser.',
+    primeiraSemana: 'Uma semana de app, com registro.',
+    proximoPrimeiraSemana: 'Completar a primeira semana registrando.',
+    refeicoes10: '10 refeições registradas.',
+    proximoRefeicoes10: 'Chegar a 10 refeições registradas.',
+    refeicoes30: '30 refeições registradas.',
+    proximoRefeicoes30: 'Chegar a 30 refeições registradas.',
+    refeicoes60: '60 refeições registradas.',
+    proximoRefeicoes60: 'Chegar a 60 refeições registradas.',
+    refeicoes100: '100 refeições registradas.',
+    proximoRefeicoes100: 'Chegar a 100 refeições registradas.',
+    semanas4: '4 semanas com pelo menos um registro.',
+    proximoSemanas4: 'Chegar a 4 semanas com algum registro.',
+  },
+
   /** Textos do gráfico de peso (spec 09: a tendência é a leitura principal). */
   grafico: {
     meta: 'meta {valor} kg',
@@ -850,6 +883,11 @@ export const ptBR = {
     ajudaMedidas: 'Cintura, quadril, braço.',
     chaveFomeHumor: 'Fome e humor',
     ajudaFomeHumor: 'Pergunta como ele estava antes e depois de comer.',
+    chaveMarcos: 'Marcos e conquistas',
+    ajudaMarcos:
+      'Mostra ao paciente o que ele já construiu no total — "10 refeições registradas", por exemplo. Nada aqui zera, expira ou se perde: um dia sem registrar não apaga nenhum marco. Desligada, o app não fala de marco em tela nenhuma.',
+    marcosDoPaciente: 'Marcos conquistados',
+    semMarcos: 'Nenhum marco ainda.',
     chaveListaDeCompras: 'Lista de compras',
     ajudaListaDeCompras: 'Gera a lista a partir do plano da semana.',
     dadosEMetas: 'Dados e metas',

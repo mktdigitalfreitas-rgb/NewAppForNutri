@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
-import type { DiaDeAderencia, Medida, Peso } from '@/api/tipos';
+import type { DiaDeAderencia, Marco, Medida, Peso } from '@/api/tipos';
 import {
   Aviso,
   Botao,
@@ -17,17 +17,22 @@ import {
   Vazio,
 } from '@/componentes/base';
 import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
+import { FaixaDeMarcos } from '@/funcionalidades/marcos/cartao-marco';
 import { leituraDePeso, variacaoDaTendencia } from '@/funcionalidades/peso/tendencia';
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { dataCurta, dataRelativa, hoje, numero, plural, variacao } from '@/formato';
-import { t } from '@/i18n';
+import { t, tn } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 interface Resposta {
   from: string;
   to: string;
   adherence: DiaDeAderencia[];
+  /** Dias seguidos: informação secundária, sem cor de alerta (spec 04). */
+  streak?: number;
+  /** Ausente quando a chave de marcos está desligada. */
+  milestones?: { conquistados: Marco[]; proximo: string | null };
   /** Ausentes quando a chave de peso está desligada. */
   weights?: Peso[];
   targetWeightKg?: number | null;
@@ -103,7 +108,22 @@ export default function Progresso() {
             {t('progresso.diasComRegistro', { dias: plural(comRegistro, 'dia') })}
           </Txt>
           <CalendarioDeAderencia dias={dados?.adherence ?? []} />
+          {/*
+            Os dias seguidos, em corpo de legenda e sem cor de alerta: a
+            contagem interrompida não é um problema a ser anunciado (spec 04).
+          */}
+          {dados?.streak ? (
+            <Txt tipo="legenda" cor="apagado">{tn('hoje.diasSeguidos', dados.streak)}</Txt>
+          ) : null}
         </Cartao>
+
+        {/* O que já foi construído, e no máximo um próximo marco (spec 04). */}
+        {dados?.milestones ? (
+          <FaixaDeMarcos
+            conquistados={dados.milestones.conquistados}
+            proximo={dados.milestones.proximo}
+          />
+        ) : null}
 
         {/* Peso — a seção inteira depende da chave */}
         {dados?.weights !== undefined ? (

@@ -55,6 +55,7 @@ import {
   replaceRoutine,
 } from '../data/plan.js';
 import { listIntakeAnswers } from '../data/intake.js';
+import { listarMarcos } from '../data/marcos.js';
 import { parseItems, type PatientWithUser } from '../data/types.js';
 import { PREFIRO_NAO_RESPONDER } from '../intake/perguntas.js';
 import { createUser, findUserByEmail, updateUserProfile } from '../data/users.js';
@@ -110,6 +111,7 @@ const settingsSchema = z.object({
   measurementsEnabled: z.boolean().optional(),
   hungerMoodEnabled: z.boolean().optional(),
   shoppingListEnabled: z.boolean().optional(),
+  milestonesEnabled: z.boolean().optional(),
 });
 
 /**
@@ -296,15 +298,25 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
   app.get('/patients/:id', { preHandler: requireNutritionist }, async (request) => {
     const { id } = idParam.parse(request.params);
     const patient = await owned(request, id);
-    const [settings, weight, lastSeen, feedbackCount] = await Promise.all([
+    const [settings, weight, lastSeen, feedbackCount, marcos] = await Promise.all([
       getSettings(app.db, patient.id),
       lastWeight(app.db, patient.id),
       lastActivityDate(app.db, patient.id),
       countFeedback(app.db, patient.id),
+      listarMarcos(app.db, patient.id),
     ]);
     return {
       patient: patientForNutritionist(patient),
       settings: settingsPublic(settings),
+      /**
+       * Os marcos do paciente (spec 04), para o profissional saber o que o
+       * app reconheceu. Aqui aparecem TODOS, inclusive os já vistos: é
+       * histórico de comportamento, não notificação.
+       */
+      milestones: marcos.map((marco) => ({
+        code: marco.code,
+        achievedOn: marco.achieved_on,
+      })),
       lastWeightKg: weight?.weight_kg ?? null,
       lastActivityDate: lastSeen,
       ageYears: patient.birth_date ? ageFromBirthDate(patient.birth_date) : null,

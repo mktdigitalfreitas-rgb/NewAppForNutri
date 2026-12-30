@@ -61,6 +61,8 @@ export interface PatientSettingsRow {
   measurements_enabled: number;
   hunger_mood_enabled: number;
   shopping_list_enabled: number;
+  /** Marcos de hábito (spec 04). Nem todo paciente quer marco nenhum. */
+  milestones_enabled: number;
 }
 
 export interface DietMealRow {

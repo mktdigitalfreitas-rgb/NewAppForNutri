@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
-import type { Chaves, FichaCompleta, NivelDeAtividade, Sexo } from '@/api/tipos';
+import type { Chaves, FichaCompleta, Marco, NivelDeAtividade, Sexo } from '@/api/tipos';
 import {
   Aviso,
   Botao,
@@ -20,6 +20,7 @@ import {
 import { useRecurso } from '@/estado/recurso';
 import { t, type Chave } from '@/i18n';
 import { BlocoDaTriagem } from '@/funcionalidades/triagem/bloco-da-ficha';
+import { textoDoMarco } from '@/funcionalidades/marcos/catalogo';
 import { useToken } from '@/estado/sessao';
 import { dataCurta, dataRelativa, numero } from '@/formato';
 import { espaco, useCores } from '@/tema';
@@ -33,6 +34,8 @@ interface RespostaDaFicha {
   analysisCorrections: number;
   /** A triagem do primeiro acesso está ligada no servidor? */
   intakeEnabled?: boolean;
+  /** Marcos já conquistados pelo paciente (spec 04). */
+  milestones?: Marco[];
 }
 
 /**
@@ -66,6 +69,12 @@ const CHAVES: { campo: keyof Chaves; rotulo: Chave; ajuda: Chave }[] = [
     rotulo: 'fichaIndex.chaveListaDeCompras',
     ajuda: 'fichaIndex.ajudaListaDeCompras',
   },
+  /**
+   * Marcos (spec 04). Desligada, o app não fala de marco em tela nenhuma —
+   * e nem todo paciente quer marco: para quem já chega com uma relação difícil
+   * com o próprio desempenho, reconhecimento automático pode pesar.
+   */
+  { campo: 'milestonesEnabled', rotulo: 'fichaIndex.chaveMarcos', ajuda: 'fichaIndex.ajudaMarcos' },
 ];
 
 const SEXOS: { valor: Sexo; rotulo: Chave }[] = [
@@ -327,6 +336,27 @@ export default function Ficha() {
               <Txt tipo="legenda" cor="apagado">{t(chave.ajuda)}</Txt>
             </View>
           ))}
+
+          {/*
+            O que o app já reconheceu do comportamento dele. Histórico, não
+            placar: sem ordem de mérito e sem comparação com outro paciente.
+          */}
+          <Separador />
+          <Txt tipo="corpoForte">{t('fichaIndex.marcosDoPaciente')}</Txt>
+          {(dados.milestones ?? []).length === 0 ? (
+            <Txt tipo="legenda" cor="apagado">{t('fichaIndex.semMarcos')}</Txt>
+          ) : (
+            (dados.milestones ?? []).map((marco) => {
+              const texto = textoDoMarco(marco.code);
+              if (texto === null) return null;
+              return (
+                <Linha key={marco.code} style={{ justifyContent: 'space-between', gap: espaco.md }}>
+                  <Txt tipo="legenda" style={{ flex: 1 }}>{t(texto.titulo)}</Txt>
+                  <Txt tipo="legenda" cor="apagado">{dataCurta(marco.achievedOn)}</Txt>
+                </Linha>
+              );
+            })
+          )}
         </Cartao>
 
         <Cartao style={{ gap: espaco.lg }}>

@@ -32,6 +32,15 @@ export interface Chaves {
   measurementsEnabled: boolean;
   hungerMoodEnabled: boolean;
   shoppingListEnabled: boolean;
+  /** Marcos de hábito (spec 04). Desligada, nenhuma tela mostra marco. */
+  milestonesEnabled: boolean;
+}
+
+/** Um marco conquistado, como a API o devolve. */
+export interface Marco {
+  code: string;
+  achievedOn: string;
+  seen?: boolean;
 }
 
 export interface RespostaDeEntrada {
@@ -175,6 +184,8 @@ export interface TelaDeHoje {
   /** Ausentes quando a exibição de peso está desligada. */
   lastWeight?: { weightKg: number; date: string } | null;
   targetWeightKg?: number | null;
+  /** Ausente quando a chave de marcos está desligada (spec 04). */
+  milestones?: { novo: Marco | null };
 }
 
 export interface DiaDeAderencia {

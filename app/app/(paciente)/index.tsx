@@ -22,7 +22,8 @@ import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, hoje as hojeNoAparelho, inteiro, primeiroNome } from '@/formato';
-import { t, tn } from '@/i18n';
+import { CartaoDeMarco } from '@/funcionalidades/marcos/cartao-marco';
+import { t } from '@/i18n';
 import { aparenciaDaAderencia, espaco, raio, useCores } from '@/tema';
 
 /**
@@ -149,23 +150,30 @@ export default function Hoje() {
             {/* Etiqueta de papel: diz de que lado do app a pessoa está. */}
             <Badge texto={t('comum.papelPaciente')} tom="principal" />
           </Linha>
-          <Linha style={{ justifyContent: 'space-between' }}>
-            <Txt cor="fraco">{dataRelativa(data)}</Txt>
-            {dados.streak > 0 ? (
-              <Linha gap={espaco.xs}>
-                <Ionicons name="flame" size={16} color={cores.principal} />
-                <Txt tipo="legenda" cor="principal">
-                  {tn('hoje.diasSeguidos', dados.streak)}
-                </Txt>
-              </Linha>
-            ) : null}
-          </Linha>
+          {/*
+            A CORRENTE SAIU DAQUI (spec 04).
+
+            Os "dias seguidos" eram a primeira coisa que o paciente via, com
+            chama e tudo — e um dia perdido virava o assunto da tela. Agora a
+            contagem é informação secundária em Progresso, sem cor de alerta
+            quando é interrompida, e o que aparece aqui é o reconhecimento do
+            ACUMULADO, que não zera.
+          */}
+          <Txt cor="fraco">{dataRelativa(data)}</Txt>
         </View>
 
         {erro ? <Aviso texto={erro} /> : null}
 
         {/* Convite para ligar os lembretes. Some depois de respondido. */}
         {ehHoje ? <ConviteDeLembretes /> : null}
+
+        {/*
+          Um marco recém-alcançado, uma vez só (spec 04). Some ao ser
+          dispensado e não volta: o visto fica no servidor.
+        */}
+        {ehHoje && dados.milestones?.novo ? (
+          <CartaoDeMarco marco={dados.milestones.novo} aoDispensar={recarregar} />
+        ) : null}
 
         {/*
           Resumo do dia, em ANEL e não em barra.

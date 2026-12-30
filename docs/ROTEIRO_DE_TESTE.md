@@ -446,6 +446,54 @@ desligado) → **Progresso**.
 
 ---
 
+## 17. A Rodada 8: marcos que nunca zeram
+
+**17.1 O reconhecimento aparece uma vez.** Na conta de um paciente de
+demonstração, registre uma refeição e volte para **Hoje**.
+
+- *Tem de acontecer:* um cartão discreto com o que foi feito ("Primeira
+  refeição registrada.") e, embaixo, **"No seu ritmo."**, com um botão
+  **"Obrigado"**. Sem confete, sem som, sem contagem.
+- *Toque em "Obrigado":* o cartão some. **Feche o app, abra de novo: ele não
+  volta.** O visto fica no servidor, então nem reinstalar o traz de volta.
+
+**17.2 A corrente saiu da tela Hoje.** Olhe o cabeçalho de **Hoje**.
+
+- *Tem de acontecer:* **não há mais** a chama com "N dias seguidos" ali. A
+  contagem virou uma linha pequena, cinza, no fim do cartão de aderência em
+  **Progresso** — sem cor de alerta quando é interrompida.
+- *Anote se:* aparecer qualquer frase do tipo "não perca", "você vai perder",
+  "falta 1 dia" ou qualquer urgência. Isso é proibido no projeto.
+
+**17.3 Nada se perde quando a pessoa some.** Anote os marcos que aparecem em
+**Progresso** e as datas. Passe alguns dias sem registrar nada (ou peça ao
+orquestrador para simular) e abra de novo.
+
+- *Tem de acontecer:* **a mesma lista, com as mesmas datas.** Nenhum marco
+  volta a ficar pendente e nada recomeça do zero.
+
+**17.4 O próximo marco é UM só.** Na faixa de Progresso.
+
+- *Tem de acontecer:* abaixo dos conquistados, no máximo **um** item em cinza,
+  com "A caminho". Nunca uma lista de coisas a conquistar.
+
+**17.5 Desligar os marcos.** Na conta da nutricionista, abra a ficha do
+paciente → cartão **"O que este paciente vê no app"** → desligue **"Marcos e
+conquistas"**.
+
+- *Tem de acontecer:* na conta do paciente, **nenhuma tela** fala em marco:
+  nem cartão em Hoje, nem faixa em Progresso. Sem nenhuma explicação ao
+  paciente de que algo foi desligado.
+- *E na ficha:* você, profissional, continua vendo a lista "Marcos
+  conquistados", com as datas. É histórico de comportamento, não placar.
+
+**17.6 Quem não vê peso.** No paciente com peso desligado.
+
+- *Tem de acontecer:* o marco "Primeiro peso registrado" **nunca** aparece, nem
+  como conquistado nem como próximo.
+
+---
+
 ## O que este roteiro NÃO cobre
 
 - **Push remoto** (notificação enviada pelo servidor): depende de uma conta
