@@ -17,6 +17,7 @@ import {
   criarNutricionista,
   criarPaciente,
   criarPlano,
+  planoDesdeSempre,
   type Harness,
   type Nutricionista,
   type Paciente,
@@ -37,6 +38,9 @@ beforeAll(async () => {
   ana = await criarNutricionista(h.app);
   joao = await criarPaciente(h.app, ana);
   plano = await criarPlano(h.app, ana, joao.id);
+  // O plano da paciente de teste é de antes: estes testes julgam dias de
+  // novembro, e um plano salvo hoje não vale para novembro (achado N2).
+  await planoDesdeSempre(h.db);
 });
 
 afterAll(async () => {

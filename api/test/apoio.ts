@@ -180,6 +180,19 @@ export async function criarPlano(
   return resposta.body.meals;
 }
 
+/**
+ * Faz o plano atual valer DESDE SEMPRE.
+ *
+ * Desde a migração 8 cada refeição sabe desde quando faz parte do plano, e um
+ * plano salvo agora vale a partir de HOJE — é isso que impede o nutricionista
+ * de reescrever o passado do paciente (achado N2). Um teste que julga dias
+ * passados precisa, então, de um plano que já existia naqueles dias: é o que
+ * esta função faz, e é o que acontece na vida real, onde o plano é de antes.
+ */
+export async function planoDesdeSempre(db: Db): Promise<void> {
+  await db.run('UPDATE diet_meals SET effective_from = NULL WHERE archived_at IS NULL');
+}
+
 /** Carrega os alimentos que os testes de busca e de análise usam. */
 export async function carregarAlimentos(db: Db): Promise<void> {
   await upsertFoods(db, [

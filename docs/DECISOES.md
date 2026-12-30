@@ -136,3 +136,46 @@ duplicidade que permite testar a resposta inteira sem Deno e sem aparelho. Uma
 importação que só resolve em um dos dois mataria o teste. O que se valida aqui
 também não é entrada de usuário: são três cabeçalhos HTTP e um arquivo que o
 nosso próprio publicador escreveu. A API, essa sim, segue com zod em tudo.
+
+## Cada refeição do plano tem validade: o passado não é reescrito (30/12/2026)
+
+**O problema (achado N2 do testador).** A aderência de um dia era calculada
+contra o plano de **hoje**. Então o nutricionista acrescentava "Ceia 22:00" e o
+dia 26/12, que a paciente tinha cumprido inteiro, virava "3 de 4": a adesão
+dela caiu de 79% para 50% na lista do profissional, sem ela ter feito nada.
+Tirar uma refeição fazia o espelho disso — o dia encolhia. É a mesma doença do
+B3, pelo outro lado da edição: um número que muda sozinho destrói a confiança
+no app inteiro, e a aderência é o centro do produto.
+
+**O que foi decidido.** `diet_meals` ganhou `effective_from` e `effective_to`
+(migração 8). Cada dia passa a ser julgado pelo plano **como ele era naquele
+dia**:
+
+- refeição nova vale **a partir de hoje** (`effective_from` = o dia da edição);
+- refeição tirada do plano valeu **até ontem** (`effective_to` = véspera), além
+  de continuar arquivada, como já estava;
+- `NULL` dos dois lados = "desde sempre" / "ainda vale", que é o dado anterior
+  à migração e o plano de demonstração do `npm run seed`.
+
+Isso resolve os dois sentidos com uma regra só, e mantém a garantia do B3: o
+cumprido é sempre filtrado pelo planejado daquele dia, então nunca existe
+"5 de 4". A tela "Dia anterior" passou a mostrar o plano daquele dia, não o de
+hoje: ver 29/12 não mostra mais uma Ceia que em 29/12 não existia.
+
+**O caso de borda:** refeição arquivada e **recriada com o mesmo nome** nasce
+como linha nova, com validade a partir de hoje — o casamento por nome só olha
+refeições ativas. O "Fiz ✓" antigo continua pertencendo à linha antiga e vale
+no dia em que foi feito; ele **não ressuscita** na refeição nova.
+
+**O que muda em relação ao que o testador viu na rodada 4.** Lá, arquivar uma
+refeição a tirava também dos dias passados (25/12 foi de `3/4` para `2/3`).
+Agora o dia passado não se mexe (`3/4` continua `3/4`), que é o comportamento
+correto pela mesma razão que vale para o acréscimo: naquele dia a refeição
+estava mesmo no plano.
+
+**O que se perde.** A mudança de plano "entra" sempre no dia inteiro, não na
+hora: tirar uma refeição às 23h já não a cobra naquele dia. Precisão por hora
+exigiria carimbar validade com hora, e o dia do paciente é a unidade que todo o
+resto do app usa. Se o nutricionista quiser corrigir um plano *retroativamente*
+(erro de digitação de ontem), hoje não há como — fica registrado como próximo
+pedido, se alguém sentir falta.

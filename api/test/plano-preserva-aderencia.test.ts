@@ -21,6 +21,7 @@ import {
   criarPaciente,
   diasAtras,
   hojeISO,
+  planoDesdeSempre,
   type Harness,
   type Nutricionista,
   type Paciente,
@@ -67,6 +68,9 @@ beforeEach(async () => {
   await h.db.run('DELETE FROM meal_checks');
   await h.db.run('DELETE FROM routine_checks');
   await salvarPlano(PLANO);
+  // O plano já existia antes de hoje: sem isto as refeições só valeriam a
+  // partir de hoje e os dias passados destes testes ficariam sem plano.
+  await planoDesdeSempre(h.db);
 });
 
 describe('salvar o plano preserva o que o paciente já cumpriu', () => {
