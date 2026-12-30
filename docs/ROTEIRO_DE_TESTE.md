@@ -687,23 +687,29 @@ quando "Seu dia" apareceu. Se as duas discordarem, acredite na sonda.
    no estado **sem nada guardado** — ou limpe os dados do app e entre de novo
    em modo avião.
 3. *Tem de acontecer:* mesmo na tela de "não conseguimos carregar", o
-   cabeçalho está lá com o seu nome e o **botão de Conversa**. Toque: a
-   Conversa abre com as mensagens guardadas, e o que você escrever fica na
-   fila para sair quando a internet voltar.
-4. *O que se consertou:* esse estado não tinha porta nenhuma para a Conversa,
-   e é justamente quando mais se quer perguntar alguma coisa. O cabeçalho
-   também subiu para o lugar certo — antes, só nesse estado, a área de cima do
-   celular era contada duas vezes e o conteúdo descia um pouco.
+   cabeçalho está lá com o seu nome e com a **engrenagem**, e a **Conversa
+   continua na barra de baixo**. Toque nela: a Conversa abre com as mensagens
+   guardadas, e o que você escrever fica na fila para sair quando a internet
+   voltar.
+4. *O que se consertou:* esse estado não tinha cabeçalho nenhum, e portanto
+   nenhuma porta para a Conversa — que é justamente quando mais se quer
+   perguntar alguma coisa. O cabeçalho também subiu para o lugar certo —
+   antes, só nesse estado, a área de cima do celular era contada duas vezes e
+   o conteúdo descia um pouco.
+5. *Mudou na rodada seguinte:* aquele botão de Conversa do cabeçalho virou a
+   engrenagem, porque a Conversa voltou a ser item da barra. O ponto de
+   mensagem nova foi junto: agora ele fica sobre o ícone da Conversa, na
+   barra.
 
-### 20.3 O sininho da Conversa com as mensagens desligadas
+### 20.3 A Conversa com as mensagens desligadas
 
 Precisa da conta da nutricionista.
 
 1. Na ficha do paciente, desligue "Mensagens".
 2. No celular do paciente, puxe para atualizar.
-3. *Tem de acontecer:* o botão de Conversa some. Se você espiar o servidor,
-   `GET /me/unread` agora responde 403 — antes continuava contando mensagens
-   não lidas de uma tela que a conta já não abre.
+3. *Tem de acontecer:* o item **Conversa some da barra** (antes era um botão
+   no cabeçalho que sumia). Se você espiar o servidor, `GET /me/unread` nem
+   chega a ser pedido pelo app — e, se alguém o pedir à mão, responde 403.
 
 ### 20.4 O site no computador continua entrando (depois de mexer no endereço)
 
@@ -714,3 +720,61 @@ Precisa da conta da nutricionista.
    Agora `app_config.cors_origin` aceita vários, separados por vírgula: ao
    mudar de hospedagem, acrescente o novo, confira que o antigo ainda entra, e
    só então tire o velho.
+
+## 21. A Rodada 10: o computador ganha forma (15 minutos, no navegador)
+
+Tudo desta seção é **no computador**, numa janela larga. No celular nada
+mudou, e isso também é coisa de conferir: o item 21.5 é só isso.
+
+### 21.1 A lista não sai mais da tela (é o maior ganho para quem atende)
+
+1. Entre como **nutricionista** numa janela de pelo menos 1200 px de largura.
+2. *Tem de acontecer:* a lista de pacientes ocupa uma coluna à esquerda, de
+   largura fixa, e à direita está escrito "Escolha um paciente".
+3. Clique num paciente.
+4. *Tem de acontecer:* a ficha abre **à direita**, e a lista continua no mesmo
+   lugar, do mesmo tamanho, com o paciente aberto marcado em verde. A lista
+   não pisca nem muda de largura.
+5. Clique em outro paciente, e em outro. *Tem de acontecer:* só o lado direito
+   troca.
+
+### 21.2 O "voltar" do navegador, e o link colado
+
+1. Com três pacientes abertos em sequência, aperte o **voltar do navegador**.
+   *Tem de acontecer:* volta ao paciente anterior, depois ao anterior, e por
+   fim à lista. Nunca sai do painel nem cai numa tela branca.
+2. Copie o endereço de uma ficha (algo como `.../paciente/3`), abra uma aba
+   nova e cole.
+3. *Tem de acontecer:* abre a ficha certa, **com a lista já montada ao lado**.
+4. Nessa aba nova, clique em "Pacientes" no alto da ficha. *Tem de acontecer:*
+   vai para a lista — mesmo sem haver histórico para voltar. (Era aqui que o
+   botão ficava inerte.)
+
+### 21.3 A janela espremida (1024–1199 px)
+
+1. Com uma ficha aberta, estreite a janela até algo em torno de 1100 px.
+2. *Tem de acontecer:* a ficha passa a entrar **por cima** da lista, que
+   continua visível atrás; o trilho da esquerda encolhe para só ícones.
+3. Aperte **Esc**. *Tem de acontecer:* a ficha fecha e a lista volta inteira.
+4. Alargue de novo até passar de 1200. *Tem de acontecer:* a ficha volta a ser
+   coluna fixa, sem fechar e sem recarregar nada.
+
+### 21.4 O dia e a semana lado a lado (conta de paciente)
+
+1. Entre como **paciente** (Mariana) numa janela larga.
+2. *Tem de acontecer:* "Hoje" fica em duas colunas — à esquerda o plano, o
+   botão de registrar e a rotina; à direita o anel do dia, **"Sua semana"** e o
+   peso. A semana é informação que no celular mora em Progresso.
+3. No canto superior direito há a **engrenagem** (não mais o ícone de
+   conversa): ela abre Configurações.
+4. Se houver mensagem não lida, o item **Conversa** do trilho tem um pontinho
+   vermelho. Abra a Conversa e volte: o ponto some.
+
+### 21.5 No celular nada disso aparece
+
+1. Abra as mesmas telas no celular (ou aperte "Ver em celular" no alto da
+   janela).
+2. *Tem de acontecer:* "Hoje" é a pilha de sempre, **começando pelo anel**, sem
+   o cartão "Sua semana"; a ficha de um paciente é a página empilhada de
+   sempre, sem lista ao lado. Se alguma dessas duas coisas aparecer no
+   celular, é defeito.

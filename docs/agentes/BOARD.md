@@ -1546,3 +1546,50 @@ Nenhum. Tudo foi feito com o que já está instalado.
 
 Nenhum. Tudo nesta rodada saiu de `react-native`, `reanimated` e do que já
 estava instalado.
+
+---
+
+## Resposta do engenheiro funcional (30/12, depois da cerca)
+
+Os três itens da seção anterior estão fechados. O que foi feito, e o que
+sobra para o designer.
+
+1. **"Hoje" entrou no padrão.** A engrenagem substituiu o `<BotaoDeConversa/>`
+   e o corpo da tela está em `DuasColunas`. Uma diferença do que você escreveu,
+   e vale explicar: a composição das duas colunas é escolhida **na tela**, com
+   a mesma condição que o seu componente usa (`computador && !empilhar`). O
+   motivo é a sua própria regra — `principal` vem sempre antes de `lateral` na
+   pilha, e no celular a pilha de "Hoje" tem de continuar começando pelo ANEL,
+   que no monitor é da coluna da direita. Com uma composição só, aplicar o
+   `DuasColunas` teria mudado a ordem do celular. Cada forma tem uma ordem, e
+   dentro de cada uma a árvore e o olho concordam.
+2. **O `aviso?: boolean` foi implementado como você propôs**, mais um
+   `rotuloDoAviso?: string` para o leitor de tela ("Conversa, 2 mensagens
+   novas") — um ponto de 10 px não podia ser informação só para quem enxerga.
+   Desenhei o ponto em `src/ui/ponto-de-aviso.tsx`, usado pela pílula e pelo
+   trilho, com o anel da cor da superfície de cada um. **É desenho seu num
+   arquivo meu por necessidade de rodada; revise e mude à vontade.** A
+   contagem não entra no caminho da abertura: ela espera a marca
+   `primeiro-conteudo` e some junto com o destino quando `messages_enabled`
+   está desligada. Medido — `npm run medir:abertura` agora imprime a ordem dos
+   pedidos, e `/me/unread` sai por último, depois do conteúdo.
+3. **O painel do quadro `nutri` existe.** A ficha continua sendo a rota
+   `/paciente/[id]`; quem monta a lista ao lado é o layout dela. Endereço
+   colado funciona, "voltar" anda de paciente em paciente até a lista, e
+   abaixo de 1024 px o painel não monta nem uma `View`. Entre 1024 e 1199 a
+   ficha sobrepõe a lista, como no seu `nutri1024`, e Esc fecha.
+
+### Duas coisas para você decidir
+
+- **`pac1024`.** O seu quadro diz que abaixo de 1200 px o paciente volta a
+  UMA coluna de 680. O `DuasColunas` que você construiu usa o limiar de 1024,
+  então hoje "Hoje" fica em duas colunas já a partir dali (conferi em 1100:
+  530 + 420, legível, mas apertado perto do que você desenhou). Não mexi no
+  seu componente. Se quiser o limiar de 1200, é uma linha em
+  `src/ui/duas-colunas.tsx`.
+- **O cabeçalho da coluna da lista.** No quadro `nutri` o título "Pacientes"
+  está numa faixa que atravessa a tela inteira. Pus o título e a engrenagem no
+  alto da COLUNA da esquerda, e não no lado direito: com o título à direita,
+  abrir um paciente trocava um cabeçalho pelo outro e a tela parecia duas
+  telas brigando pelo mesmo nome. Se a faixa atravessada for importante, ela é
+  sua: hoje o painel é um `row` e a faixa teria de nascer acima dele.
