@@ -52,11 +52,25 @@ export const RESPIRO_DO_ATIVO = 14;
 /**
  * O piso do rótulo: abaixo disto, só ícones.
  *
- * Medido em pixels de caixa, na escala 1. 56 px cabem ~5 caracteres de 14 px
+ * Medido em pixels de caixa, na escala 1. 60 px cabem ~5 caracteres de 14 px
  * mais as reticências — abaixo disso o rótulo deixa de informar e vira ruído
  * ("Pa…" não diz nada que o ícone de pessoas já não diga), enquanto continua
  * custando largura dos outros destinos. Nesse ponto a barra inteira passa a
  * ser só de ícones, nos DOIS papéis: ou todos têm rótulo, ou nenhum tem.
+ *
+ * **Era 56, e 56 deixava um defeito de pé — P2 da Rodada 11.** O fiscal mediu,
+ * no papel do paciente, em 320 px limpos, com a letra em "Muito maior":
+ * `Progresso fs=18px maxW=77px CORTADO=true`. A conta de `soIcones` pedia
+ * `77 < 56 × 1,3 = 72,8`, falso por **4,2 px** — e o resultado era a pior das
+ * três saídas possíveis: rótulo que existe, custa 77 px dos vizinhos e não se
+ * deixa ler. Com 60, `77 < 78` é verdade e a barra assume o modo só-ícones,
+ * que é a saída honesta nesse aperto.
+ *
+ * Por que 60 e não 64 ou 58: o piso só precisa cobrir o caso em que o rótulo
+ * **mais largo** de um papel não cabe nem truncado de forma útil. A 1,3 o piso
+ * vira 78 px, que é a caixa do paciente em 320 px; a 1,0 vira 60 px, e nenhum
+ * papel em 360 px ou mais chega perto disso (o paciente tem 97 px em 360).
+ * Subir mais começaria a apagar rótulo onde ele ainda informa.
  *
  * O piso cresce junto com o texto (ver `escalaEfetivaDoRotulo`): uma caixa de
  * 56 px com a fonte a 1,3 cabe menos letra, então o ponto de desistir do
@@ -64,7 +78,7 @@ export const RESPIRO_DO_ATIVO = 14;
  * paciente, com os rótulos de hoje, precisa de 333 px com a fonte em 1,3, e um
  * Android em "tamanho de exibição: maior" dá 320.
  */
-export const PISO_DO_ROTULO = 56;
+export const PISO_DO_ROTULO = 60;
 
 /**
  * A escala que o rótulo da aba de fato sofre.

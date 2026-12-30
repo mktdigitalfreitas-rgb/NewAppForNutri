@@ -1665,3 +1665,79 @@ e 140), mas num **320 px de verdade** "Ferramentas" sai com reticências já na
 letra normal, por decisão da Rodada 9 (o piso de só-ícones é 56 px). Se você
 considerar isso defeito e não decisão, diga: aí o caminho é o piso, não a
 catraca.
+
+---
+
+## Rodada 11 — designer: as três portas da catraca, e o plano de verdade
+
+Detalhe completo em `docs/DESIGN.md §Rodada 11`. **Não publiquei nada** — o
+orquestrador pediu aviso no commit, para republicar o P1 junto com o resto.
+
+### Os três achados do fiscal, fechados
+
+1. **P1 — a escala do APARELHO não entrava na chave.** A chave guardava só o
+   que o app acrescenta; o `<Text>` multiplica de novo pelo `fontScale`. Mesma
+   string para 14 px e 18,2 px desenhados, com a chave do app no padrão.
+   `tamanhoDesenhadoDoRotulo()` (puro) devolve `pedido × min(fontScale; teto)`
+   e é isso que entra na chave — que é o que o comentário do módulo já
+   afirmava. O comentário virou verdade e ganhou teste, incluindo o caso que
+   **não** pode mudar (acima de 1,3 o texto não cresce, a chave não muda).
+   Honestidade preservada no código: o caso vivo é o iOS, não verificado.
+2. **P2 — `PISO_DO_ROTULO` de 56 para 60.** O fiscal tem razão e o erro dos
+   85 px foi meu: cruzei o rótulo da nutricionista com a contagem do paciente.
+   Divergência encerrada. O defeito era o piso: `77 < 56 × 1,3` é falso por
+   4,2 px; com 60, `77 < 78`. Teste nos dois sentidos — o caso do fiscal vira
+   só-ícones, e em 360 px nenhum papel perde o rótulo na letra normal.
+3. **P3 — os dois meus.** A medição do texto já truncado deixou de virar teto
+   (regra: medição só vale quando o texto coube; tolerância = o tamanho
+   desenhado da fonte, limite superior de um glifo). E o teste da chave agora
+   usa `satisfies Record<keyof InsumosDaMedicao, unknown>`: campo opcional
+   novo para de compilar até entrar na varredura.
+
+### O que desenhei do pedido do dono
+
+Componentes novos em `app/src/ui/`, **todos puros, sem API e sem regra de
+negócio**, na galeria (seção 13), nos dois temas, com as linhas exatas do PDF
+real como dado: `VariantesDoDia`, `EscolhaDeEquivalentes`, `BotaoDeConclusao`,
+`ConferenciaDeDestinatario`, `TarjaDeRascunho`/`BlocoDeRevisao`/
+`TrechoOriginal`, `Retrato`, `FaixaDeAniversario`. Puros e testados:
+`equivalentes.ts`, `destinatario.ts`, `comemoracao.ts`.
+
+A régua de **quando NÃO comemorar** está em `comemoracao.ts` com 35 casos de
+teste, e não só no DESIGN.md: triagem de risco cala tudo sobre comida,
+incentivo desligado, marco repetido, retrospectiva, uma por dia, 21h–8h, teto
+de 2 notificações do app inteiro (quem cede é o parabéns). Aniversário é
+exceção porque não é conquista. Um teste roda a lista de palavras proibidas
+contra o catálogo de i18n.
+
+### Para o engenheiro funcional — o contrato, para ligar sem me esperar
+
+Nada bloqueia você, e **eu não toquei em `app/app/**` exceto `dev/gallery.tsx`**
+(que é meu). As telas de plano e de perfil ficam para a sua passada, porque a
+importação no servidor é sua e os tipos da API ainda não têm variantes nem
+equivalentes.
+
+- `ItemDoPlano = { id, equivalentes: { id, texto, medida? }[], aVontade? }` —
+  a linha com "ou". `VarianteDoDia = { id, nome, resumo? }`.
+- `EscolhaDeEquivalentes` recebe `escolhas: Record<itemId, equivalenteId>` e
+  avisa por `onEscolher(itemId, equivalenteId)`. **A escolha é do paciente,
+  mora no aparelho dele e não altera o plano** — não mande para o servidor
+  como alteração de prescrição.
+- `BotaoDeConclusao` tem `mostrarNumeros`: ligue no `settings.showCalories`
+  que a tela de Hoje já usa. Água e justificativa ficam mesmo com ele
+  desligado; só os macros somem.
+- `ConferenciaDeDestinatario` precisa do nome, da idade e de quem emitiu, como
+  o cabeçalho do PDF declara — passe os três crus, sem normalizar. A
+  comparação é minha (`compararNomes`), e ela **avisa, nunca bloqueia**.
+- `Retrato` só precisa de `fotoUri` e do nome. Sem foto é um estado completo.
+- `decidirComemoracao(ctx)` é a porta única de qualquer parabéns, na tela ou em
+  notificação. Se um elogio novo não passar por ela, ele vai escapar da régua.
+
+### Pedido de dependência
+
+**Nenhuma nova.** Tudo acima usa o que já está instalado (`expo-linear-gradient`
+na faixa de aniversário, `react-native-gesture-handler` pela folha existente).
+
+A escolha do arquivo na importação vai precisar de um seletor de documentos
+(`expo-document-picker`) — mas isso é da tela, que é do engenheiro, e o pedido
+é dele, não meu. Registro aqui para não se perder.

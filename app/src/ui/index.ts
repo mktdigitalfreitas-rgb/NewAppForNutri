@@ -62,6 +62,51 @@ export {
 } from './cartao-refeicao';
 export { PhotoReview, type ItemAnalisado, type Confianca } from './revisao-foto';
 export { Celebracao } from './celebracao';
+
+/**
+ * Rodada 11 — o plano de verdade: variantes do dia, equivalentes ligados por
+ * "ou", a conclusão atrás de um botão, a revisão do que foi importado, o
+ * retrato e o aniversário. A régua de quando NÃO comemorar é código, não
+ * recomendação: `comemoracao.ts`.
+ */
+export {
+  equivalenteEmVigor,
+  foiDecidida,
+  quantasAlternativas,
+  quantasEscondidas,
+  temEscolha,
+  textoDoEquivalente,
+  varianteEmVigor,
+  type EscolhasDoPaciente,
+  type Equivalente,
+  type ItemDoPlano,
+  type VarianteDoDia,
+} from './equivalentes';
+export { EscolhaDeEquivalentes } from './escolha-de-equivalentes';
+export { VariantesDoDia } from './variantes-do-dia';
+export { BotaoDeConclusao, type MacroDaConclusao } from './conclusao-do-plano';
+export {
+  BlocoDeRevisao,
+  ConferenciaDeDestinatario,
+  TarjaDeRascunho,
+  TrechoOriginal,
+  type BlocoImportado,
+  type ConfiancaDaLeitura,
+} from './revisao-de-importacao';
+export { compararNomes, pedacosDoNome, type RelacaoDeNomes } from './destinatario';
+export { Retrato } from './retrato';
+export { FaixaDeAniversario } from './faixa-de-aniversario';
+export {
+  JANELA_DE_SILENCIO,
+  PALAVRAS_PROIBIDAS_NA_COMEMORACAO,
+  TETO_DE_NOTIFICACOES_POR_DIA,
+  decidirComemoracao,
+  foraDaJanela,
+  type ContextoDaComemoracao,
+  type DecisaoDeComemoracao,
+  type MotivoDeSilencio,
+  type TipoDeComemoracao,
+} from './comemoracao';
 export { DemoDeMovimento } from './demo-movimento';
 export { tato } from './tato';
 

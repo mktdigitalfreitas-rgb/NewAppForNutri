@@ -271,3 +271,56 @@ describe('o piso do rótulo', () => {
     }
   });
 });
+
+/**
+ * P2 da Rodada 11 — o piso de 56 px deixava um rótulo ilegível de pé.
+ *
+ * Medição do fiscal, no build publicado, papel do paciente, 320 px limpos,
+ * letra em "Muito maior": `Progresso fs=18px maxW=77px CORTADO=true`. A conta
+ * de `soIcones` pedia `77 < 56 × 1,3 = 72,8` — falso por 4,2 px —, e o
+ * resultado era a pior das três saídas: um rótulo que existe, custa 77 px dos
+ * vizinhos e não se deixa ler. Com o piso em 60, `77 < 78` e a barra assume o
+ * modo só-ícones.
+ */
+describe('P2: o paciente em 320 px com a letra grande', () => {
+  const PLANO = planoDaPilula({
+    larguraUtil: 320,
+    destinos: 4,
+    rotuloMedido: PIOR_ROTULO.paciente,
+    escala: 1.3,
+  });
+
+  it('é a caixa de 77 px que o fiscal mediu', () => {
+    expect(PLANO.espacoParaORotulo).toBe(77);
+  });
+
+  it('não insiste num rótulo cortado: vira só ícones', () => {
+    expect(PLANO.soIcones).toBe(true);
+  });
+
+  it('e com a letra normal o rótulo continua existindo — o piso não apagou nada', () => {
+    const normal = planoDaPilula({
+      larguraUtil: 320,
+      destinos: 4,
+      rotuloMedido: PIOR_ROTULO.paciente,
+      escala: 1,
+    });
+    expect(normal.soIcones).toBe(false);
+  });
+
+  /**
+   * O que o piso NÃO pode fazer: apagar rótulo em aparelho comum. 360 px é o
+   * celular mais vendido no Brasil, e lá o rótulo fica, nos dois papéis.
+   */
+  it('em 360 px nenhum papel perde o rótulo na letra normal', () => {
+    for (const papel of PAPEIS) {
+      const plano = planoDaPilula({
+        larguraUtil: 360,
+        destinos: papel.destinos,
+        rotuloMedido: papel.rotulo,
+        escala: 1,
+      });
+      expect(plano.soIcones, `${papel.nome} perdeu o rótulo em 360 px`).toBe(false);
+    }
+  });
+});

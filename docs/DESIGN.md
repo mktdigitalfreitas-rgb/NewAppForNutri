@@ -2674,3 +2674,366 @@ Nenhuma nova. Uma **remoção** pedida ao orquestrador, porque `package.json` n�
 (a decisão de não ligá-la está em *Typography*, com os 344 kB por peso medidos).
 Com o "Sobre nós" corrigido, ela deixou de ter qualquer leitura possível a
 favor — é peso morto no manifesto e foi exatamente o que induziu a frase falsa.
+
+---
+
+## Rodada 11 — o plano de verdade, o retrato, e a régua do elogio
+
+Duas frentes: fechar as três portas que o fiscal achou na pílula de navegação,
+e desenhar o que o dono pediu depois de mandar o PDF de um plano real.
+
+### 1. P1 — a catraca do rótulo, pela terceira porta: a escala do APARELHO
+
+A Rodada 10 pôs o tamanho da letra na chave da medição e chamou o campo de "o
+`fontSize` em pixels de fato aplicado ao texto". **Não era.** O campo guardava
+`round(14 × fatorDoTextoDoApp)` — só o que o app acrescenta. O `<Text>`
+multiplica isso **de novo** pelo `fontScale` do sistema, limitado por
+`maxFontSizeMultiplier={1.3}`. Com a chave do app em "Do aparelho", que é o
+padrão, o fator do app é 1 e o campo ficava preso em 14 para qualquer ampliação
+feita nos Ajustes do sistema. A sonda do fiscal:
+
+```
+sistema=1,00 -> fonte=14  DESENHADO=14,00  chave igual a 1,0? SIM
+sistema=1,30 -> fonte=14  DESENHADO=18,20  chave igual a 1,0? SIM
+sistema=2,00 -> fonte=14  DESENHADO=18,20  chave igual a 1,0? SIM
+```
+
+Mesma string de chave para 14 px e para 18,2 px desenhados — a catraca inteira
+de novo, por outro caminho.
+
+**O conserto é a definição, não um remendo.** `tamanhoDesenhadoDoRotulo()`
+(puro, em `tema/medicao-do-rotulo.ts`) devolve `pedido × min(fontScale; teto)`,
+e é isso que entra na chave. O comentário do módulo passou a dizer a verdade, e
+há um teste que prende cada linha da sonda, incluindo a que **não** pode mudar:
+acima do teto de 1,3 o texto não cresce mais, então a chave também não pode
+mudar — invalidar ali jogaria fora uma medição ainda válida.
+
+**Onde isto vive, com honestidade.** Na web o `fontScale` é sempre 1; no
+Android mudar a fonte do sistema costuma recriar a Activity e a árvore remonta
+sozinha. O caso vivo é o **iOS**, onde a mudança chega ao app rodando — e é o
+caso que não temos aparelho para conferir. A conta é a mesma nos três, e agora
+é a mesma conta.
+
+A lição da Rodada 10 continua valendo e ganhou um corolário: **estado guardado
+dentro de componente é decisão, não pixel — e um comentário que afirma o que o
+código faz é código**. Este custou uma republicação porque ninguém releu a
+afirmação depois que a acessibilidade mudou o mundo embaixo dela.
+
+### 2. P2 — o piso do rótulo: 56 → 60
+
+O fiscal tinha razão sobre o defeito e eu estava errado sobre o número: cruzei
+o rótulo da barra da nutricionista ("Ferramentas", 85 px, 3 destinos, 121 px de
+espaço) com a contagem do paciente (4 destinos, 77 px). Em 320 px limpos
+"Ferramentas" mede 85 e **não** sai cortado na letra normal. Divergência
+encerrada: o erro foi meu.
+
+**Mas o defeito existe, e é no piso.** Paciente, 320 px, "Muito maior":
+`Progresso fs=18px maxW=77px CORTADO=true`. A conta de `soIcones` exigia
+`77 < 56 × 1,3 = 72,8` — falso por 4,2 px — e o resultado era a pior das três
+saídas possíveis: um rótulo que existe, custa 77 px dos vizinhos e não se deixa
+ler. Com o piso em **60**, `77 < 78` e a barra assume o modo só-ícones.
+
+Por que 60 e não 64: o piso a 1,0 vira 60 px, e nenhum papel em 360 px ou mais
+chega perto disso (o paciente tem 97 px em 360). Subir mais começaria a apagar
+rótulo onde ele ainda informa. Há teste nos dois sentidos — o caso do fiscal
+vira só-ícones, e **em 360 px nenhum papel perde o rótulo na letra normal**.
+
+### 3. P3 — a medição que encolhia, e o teste que não via campo novo
+
+**(a) A medição do texto já truncado.** 77 px ao vivo contra 73 px recarregado,
+na mesma tela. O `onLayout` de um `<Text numberOfLines={1}
+ellipsizeMode="tail">` não reporta a largura natural do texto: reporta a linha
+desenhada, que já veio com reticências. Esse número menor virava teto, e o teto
+só sabia descer.
+
+A regra nova: **uma medição só diz a largura do texto quando o texto coube.**
+Se a linha desenhada chegou a menos de uma letra da borda da caixa, ela está
+encostada nela e não informa nada — o teto volta a ser a caixa inteira. A
+tolerância é o tamanho desenhado da fonte, que é o limite superior da largura
+de um glifo. Custo do erro nesta direção: uma cápsula no máximo uma letra mais
+larga do que o necessário. Custo do erro na direção contrária: texto cortado
+com espaço sobrando, para sempre.
+
+**(b) O teste que percorria a constante, não o tipo.** `Object.keys(BASE)`
+varre os campos do objeto; um insumo **opcional** novo em `InsumosDaMedicao`
+passava por 17 testes e pelo `tsc` sem entrar na chave. `satisfies
+Record<keyof InsumosDaMedicao, unknown>` resolve: `keyof` inclui o opcional,
+`Record` o torna obrigatório, e a constante **para de compilar** até que ele
+entre — entrando ali, entra na varredura.
+
+### 4. O plano alimentar de verdade: quatro variantes e o "ou"
+
+O PDF que o dono mandou mudou o que o app precisa saber. Ele não é uma lista de
+refeições: é um plano com **quatro variantes do dia** ("Dia a dia opção 1",
+"Dia a dia opção 2", "2 refs (jejum)", "Dia de ref livre") e, dentro de cada
+refeição, **cada linha é um conjunto de alternativas ligadas por "ou"**:
+
+> 2 escumadeiras médias cheias de arroz tipo 1 cozido (170 g) **ou** 4 colheres
+> de arroz cheias, picada de batata-inglesa assada (240 g) **ou** 4 unidades
+> pequenas de batata cozida (280 g) **ou** 4 fatias médias de batata doce
+> cozida (280 g) **ou** 6 fatias pequenas de batata doce assada (240 g) **ou**
+> 1 pegador de macarrão cozido (110 g)
+
+Seis alternativas, numa linha, numa refeição de quatro linhas. O almoço inteiro
+escrito assim passa de 600 caracteres.
+
+#### O seletor de variantes: fileira rolável, não segmentado
+
+O `Segmento` do app é uma `row` de larguras iguais para duas ou três faces
+curtas. Quatro nomes por extenso em 320 px dão 70 px por face: as quatro
+sairiam como "Dia…". Abreviar por conta própria ("Opção 1", "Jejum") seria o
+app reescrevendo a prescrição. Então: **fileira horizontal de pílulas com o
+nome inteiro**, respiro à direita para o recorte da próxima ser visível, e uma
+**linha de resumo** da variante escolhida logo abaixo — sem ela, trocar de
+pílula e ver a lista encolher de quatro refeições para duas parece defeito.
+
+#### O "ou": uma linha, uma escolha, e a folha
+
+A linha mostra **uma** alternativa — a que vale agora — e, em legenda,
+"ou mais 5 opções" com o ícone de troca. Tocar abre uma folha com as
+alternativas como lista de alvos grandes (`radio`, 56 px, marca por forma *e*
+cor), uma por linha. Escolher fecha. A escolha de ontem é a sugestão de hoje:
+quem come arroz todo dia nunca abre a folha.
+
+Três regras que sustentam isso, e estão no código e não só aqui:
+
+1. **O "ou" é visível sem abrir nada.** Uma linha que parece uma ordem quando é
+   uma escolha tira do paciente a liberdade que a nutricionista escreveu.
+2. **Escolher não altera o plano.** A escolha vive no aparelho do paciente e
+   não vira prescrição. Há uma frase dizendo isso no rodapé da folha.
+3. **Não escolher não custa nada.** Sem escolha, vale a primeira alternativa —
+   que no PDF real é sempre a mais comum. Não existe contador de pendência,
+   não existe "faltam 3 escolhas", não existe cor de alerta.
+
+Descartados, com motivo: *acordeão* (empurra o resto da refeição para fora da
+tela e a pessoa volta rolando atrás de onde estava), *carrossel horizontal de
+alternativas* (esconde quantas são e é hostil a teclado e acionamento), *picker
+nativo* (trunca "4 fatias médias de batata doce cozida (280 g)" em qualquer
+aparelho), *só um ícone de troca* (não diz quantas opções há, e é o número que
+convida a abrir).
+
+### 5. "Conclusão": um botão, e a chave de esconder números
+
+Pedido explícito do dono — separado do plano, atrás de um botão. A razão de
+produto e a de desenho coincidem: o plano é consultado **em pé, no mercado,
+dez vezes por semana**; a conclusão é lida **uma vez, sentado**. Um texto de
+leitura única no topo de uma tela de consulta diária é um pedágio, e a pessoa
+aprende a rolar por cima dele — e do que vier junto.
+
+A folha tem três partes: **meta de água**, **a justificativa da nutricionista**
+(texto corrido, assinado — picotar em marcadores transformaria a voz dela em
+bula) e **os macros** (2022 kcal, 252,6 g de carboidratos, 145 g de proteínas,
+46,3 g de lipídios, 46,8 g de fibra no exemplo).
+
+**Com `mostrarNumeros` desligado:** os macros somem inteiros — nem cinza, nem
+borrados, nem "toque para ver". Água e justificativa **ficam**: são orientação,
+não medida. O botão também fica, com o mesmo nome — um botão que some conforme
+a configuração dá uma tela diferente para cada paciente, e aí a nutricionista
+não sabe mais o que o paciente vê. Fecha a folha uma frase que impede o número
+de virar nota: *"Estes valores descrevem o plano montado para você. Não são uma
+nota a tirar no fim do dia."*
+
+### 6. Importar plano por arquivo: a revisão é a experiência
+
+O resultado da importação é **rascunho**. Não entra em vigor sozinho, não
+aparece para o paciente, não substitui nada. Um leitor automático que troque
+"100 g" por "1000 g" numa linha de carne e publique prescreveu sozinho.
+
+Por isso a tela não é "importamos, confirme" — é "leia o que entendemos, ao
+lado do que estava escrito":
+
+- **O trecho original fica junto do entendido, sempre**, e não só no que deu
+  errado: conferir é comparar, e esconder a fonte atrás de um "ver original"
+  faz a pessoa aceitar por cansaço. No celular, "ao lado" é logo abaixo, com
+  barra de citação à esquerda e fundo próprio.
+- **O que o leitor não entendeu aparece por inteiro, com o texto cru.** Um
+  campo vazio com "não reconhecido" obriga a voltar ao PDF.
+- **Nada é vermelho.** Dúvida é âmbar, não-entendido é neutro com contorno, e
+  os dois dizem em palavra o que são. Oito blocos vermelhos fazem a pessoa
+  querer sair da tela.
+- **A tarja de rascunho não fecha.** Enquanto for rascunho, ela fica: dá para
+  sair e voltar duas horas depois sabendo, sem procurar, que aquilo não vale.
+
+#### O erro de pasta, e a única exceção ao "nada de vermelho"
+
+O layout do PDF é sempre o mesmo, mas o arquivo pode vir de outro consultório —
+outro logotipo, outro nutricionista, outro paciente no cabeçalho. O erro mais
+provável do mundo real **não é de leitura, é de pasta**: dois PDFs de nomes
+parecidos nos downloads. Nenhum cadastro muda por causa de um arquivo (trancado
+no servidor), mas plano trocado é comida errada, com a autoridade de uma
+prescrição.
+
+`ConferenciaDeDestinatario` põe os dois nomes **juntos, no topo, antes de
+qualquer refeição** — "o arquivo diz ser de" e "importando para a ficha de" —
+mais a idade e quem emitiu, que o cabeçalho do PDF traz. Lado a lado é o único
+arranjo em que a diferença salta.
+
+`compararNomes()` (puro, com teste) devolve três estados. `igual` depois de
+normalizar acento, caixa, pontuação e as partículas do português ("de", "da",
+"dos"); `parecido` quando compartilham só o primeiro ou só o último nome — dois
+irmãos, "Maria Silva" × "Maria Silva Costa" —; `diferente` quando não
+compartilham nada. O teste que importa é o do **falso negativo**: avisar à toa
+custa um toque, deixar passar custa um plano trocado.
+
+Quando é `diferente`, o aviso é **forte**: tom `alerta`, título em negrito,
+ícone de alerta, e o botão de trocar a ficha de destino. É a única vez em que o
+app usa `alerta` fora de erro de sistema, e a exceção se justifica: quem lê é a
+profissional, não o paciente, e o risco é clínico. A regra "nada de vermelho de
+alarme" existe para o paciente não ser julgado pelo que comeu — não para
+suavizar um aviso de segurança para quem prescreve.
+
+E **não bloqueia**, em nenhum dos três estados. Apelido, nome social, nome de
+casada, abreviação, plano trazido de outro consultório: todos legítimos, e o
+app não os conhece. Avisar alto e sair da frente.
+
+### 7. Retrato no perfil — e a recusa do `Avatar`, que continua de pé
+
+O `Avatar` recusa foto por escrito ("não é uma omissão, é a decisão"). O dono
+pediu foto. A recusa continua certa **onde foi escrita** e errada no perfil —
+por isso a foto não entrou no `Avatar`: entrou em `Retrato`, com a fronteira
+explícita.
+
+**A fronteira:** o retrato é do dono do perfil, na tela dele. **A lista de
+pacientes da nutricionista continua de iniciais.** Vinte rostos numa lista é um
+mural de pacientes que aparece em qualquer tela aberta perto de outra pessoa; e
+a foto não ajuda a achar ninguém mais rápido que as iniciais.
+
+**Sem foto não falta nada:** o padrão são as iniciais, que já são um desenho
+acabado — não um ícone cinza de pessoa, não um vazio pedindo para ser
+preenchido. O convite é discreto e nunca um estado de erro.
+
+**O corte é circular e central** (`cover`). Um editor de corte próprio é uma
+tela inteira a mais para um ganho que o círculo entrega em quase toda foto de
+rosto, e o `expo-image-picker` já traz o recorte do sistema. Um aro de
+`bordaForte` (3,51:1) por cima: foto clara sobre fundo claro perde a borda e o
+círculo deixa de existir — 1.4.11 pede 3:1 no contorno.
+
+Data de nascimento e nutricionista responsável são campos de leitura vindos do
+servidor; o perfil ganha as duas linhas e a frase de que a foto só é vista pelo
+paciente e pelo seu nutricionista.
+
+### 8. Feliz aniversário — sem confete e sem número
+
+Três decisões:
+
+1. **Nenhum número.** Nem idade, nem "3º aniversário no app", nem tempo de
+   acompanhamento. Num app em que a nutricionista pode ter escondido peso e
+   caloria porque números pesam para aquele paciente, o aniversário é o último
+   lugar onde cabe um. "Feliz aniversário, Daniel" é a mensagem inteira.
+2. **Nenhum confete.** É a animação mais cara e mais barulhenta que existe —
+   dezenas de elementos animados, exatamente o que derruba o Android
+   intermediário —, e contraria a diretriz de celebração discreta. O que há é
+   um gradiente de aurora **quente** (duas paradas, um shader) que aparece com
+   um esmaecimento de 400 ms e fica parado. Com movimento reduzido, aparece
+   pronto.
+3. **Fecha, e não volta no dia.** Um desejo que não se pode dispensar vira
+   obstáculo na tela que a pessoa abriu para outra coisa.
+
+A cor é o acento quente e não o verde: o verde é a cor do plano, do progresso e
+da aderência, e usá-lo aqui faria o aniversário parecer mais uma métrica
+cumprida. A areia da aurora não significa nada em lugar nenhum do app — que é
+exatamente o que se quer dela.
+
+### 9. A régua do elogio: quando comemorar, e **quando calar**
+
+O dono pediu comemoração de rotina cumprida e de metas pequenas. É legítimo, e
+é o padrão escuro mais fácil de cometer sem perceber neste app inteiro.
+Incentivo e cobrança são o mesmo mecanismo visto de dois ângulos: a tela que
+diz "você registrou o almoço!" diz, no dia seguinte, "você não registrou o
+almoço" — e ninguém precisou escrever a segunda frase para a pessoa ouvi-la.
+
+Por isso a régua é **código puro e testado** (`src/ui/comemoracao.ts`), e não
+uma recomendação neste documento: uma frase num documento não impede ninguém de
+acrescentar um confete na sexta-feira; uma função que devolve
+`'em_triagem_de_risco'` impede.
+
+**A régua, em uma frase:** comemora-se *o que a pessoa fez*, uma vez, no dia em
+que ela fez, sem número, sem comparação e sem continuação. Tudo o mais é
+silêncio — e o silêncio é o padrão, não a falha.
+
+**Quando NÃO comemorar**, em ordem de gravidade (a ordem das guardas é a ordem
+desta lista, para que o motivo mais grave seja o diagnosticado):
+
+| motivo | o que acontece |
+| --- | --- |
+| `em_triagem_de_risco` | A triagem de risco alimentar acendeu. **Nada sobre comida é comemorado** — nem marco, nem dia fechado. Para quem a triagem apontou, "parabéns por cumprir o plano" é reforço de controle alimentar, que é o que a triagem existe para detectar. |
+| `desligado_pela_pessoa` | A chave de incentivo está desligada. Fim da conversa. |
+| `ja_comemorado` | Marco já comemorado. Marco não se repete. |
+| `fora_do_dia` | O que a pessoa fez ontem não se comemora hoje. Retrospectiva é cobrança disfarçada, e quase sempre chega junto com "faz tempo que você não aparece". |
+| `ja_comemorou_hoje` | Uma por dia. Duas já é insistência. |
+| `fora_da_janela_de_silencio` | Entre 21h e 8h o app não acende o celular de ninguém. Vale só para notificação: quem abriu o app de madrugada quis abrir. |
+| `teto_de_notificacoes` | Teto de **2 notificações por dia** do app inteiro, somando lembrete e comemoração. Quem cede é o parabéns: lembrete de refeição é serviço combinado, parabéns não. |
+
+Além disso, e por herança da spec 04: **nada de corrente**. Sem sequência, sem
+"não deixe acabar", sem recorde, sem comparação com outro paciente nem com o
+próprio passado. Corrente é a forma mais pura de transformar hábito em dívida.
+
+**O aniversário é a exceção, e é exceção porque não é conquista.** Não passa
+pelo teto de comemoração, não compete com marco e não é desligado pela chave de
+incentivo — é um "feliz aniversário", não um prêmio por comportamento. Respeita
+só a noite e o teto de notificações. Tem caso de teste com *tudo* contra
+(triagem acesa, incentivo desligado, já comemorou hoje) e ainda assim comemora.
+
+**A trava de texto.** `PALAVRAS_PROIBIDAS_NA_COMEMORACAO` roda contra o
+catálogo de i18n no `check`: nenhum texto de marco, de aniversário ou de
+comemoração pode conter "falhou", "perdeu", "estourou", "pendente", "você não",
+"sequência", "não deixe", "recorde", "ranking", "ainda dá tempo". Não é filtro
+em tempo de execução — é um teste que cai antes do commit.
+
+### 10. Componentes entregues nesta rodada
+
+| componente | arquivo | o que faz |
+| --- | --- | --- |
+| `VariantesDoDia` | `ui/variantes-do-dia.tsx` | as quatro variantes do dia, nome inteiro, fileira rolável |
+| `EscolhaDeEquivalentes` | `ui/escolha-de-equivalentes.tsx` | a linha com "ou", uma alternativa à vista e a folha de troca |
+| `BotaoDeConclusao` | `ui/conclusao-do-plano.tsx` | a conclusão atrás de um botão, com a chave de esconder números |
+| `ConferenciaDeDestinatario` | `ui/revisao-de-importacao.tsx` | "de quem este arquivo diz ser", com o aviso forte e sem bloqueio |
+| `TarjaDeRascunho`, `BlocoDeRevisao`, `TrechoOriginal` | `ui/revisao-de-importacao.tsx` | a revisão do importado ao lado do original |
+| `Retrato` | `ui/retrato.tsx` | foto de perfil, com as iniciais como estado completo |
+| `FaixaDeAniversario` | `ui/faixa-de-aniversario.tsx` | o desejo do dia, sem confete e sem número |
+
+Puros, testáveis e sem lógica: `ui/equivalentes.ts` (a estrutura do "ou"),
+`ui/destinatario.ts` (a comparação de nomes), `ui/comemoracao.ts` (a régua) e
+`tema/medicao-do-rotulo.ts` (o tamanho desenhado). **Nenhum componente novo
+chama API nem conhece regra de negócio** — tudo entra por props, e é o que
+permite ao engenheiro ligá-los sem me esperar.
+
+Todos aparecem na seção 13 da galeria (`/dev/gallery`), nos dois temas, com as
+**linhas exatas do PDF real** como dado de teste: um componente de escolha
+provado com "Opção A / Opção B" não prova nada; o que precisa caber na tela é
+"4 fatias médias de batata doce cozida (280 g)" seis vezes.
+
+### 11. Orçamento de desempenho desta rodada
+
+| peça | o que anima | custo |
+| --- | --- | --- |
+| `EscolhaDeEquivalentes` | nada em repouso; o fundo do `Pressable` muda sem animação | 0 |
+| folha de equivalentes | a folha existente (`translateY` + `opacity`), mais rolagem | igual ao `Sheet` de hoje |
+| `VariantesDoDia` | `Chip`, que já interpola duas cores por troca | 2 valores, só no toque |
+| `FaixaDeAniversario` | uma `opacity` de 400 ms, uma vez, e para | 1 valor |
+| `ConferenciaDeDestinatario`, revisão | nada | 0 |
+| `Retrato` | nada | 0 |
+
+Nada desta rodada anima leiaute, sombra ou desfoque, e nada fica em laço. A
+régua do elogio é a razão: a comemoração mais cara que o app pode ter é a que
+ele decide **não** mostrar.
+
+**Como medi:** contagem de valores animados por componente e inspeção do que
+cada um toca (`transform`/`opacity` × leiaute/sombra), que é o critério que o
+orçamento deste documento usa desde a Rodada 2. Não há medição em aparelho
+nesta rodada — nenhum componente novo anima em laço nem durante rolagem, que é
+onde as medições anteriores acharam problema.
+
+### 12. O que ficou de fora, de propósito
+
+- **Ligar os componentes novos nas telas.** As telas de plano e de perfil estão
+  sendo editadas pelo engenheiro nesta mesma rodada (a importação no servidor é
+  dele), e os tipos da API ainda não têm variantes nem equivalentes. Entregar
+  componentes puros com contrato escrito e deixá-lo ligar é o caminho que não
+  quebra nada — a regra de `ui/` existe exatamente para isto.
+- **Editor de corte de foto.** O recorte do sistema, via `expo-image-picker`, é
+  melhor do que eu faria aqui.
+- **Foto na lista de pacientes.** Decisão mantida, com o motivo acima.
+- **Marcar "comi isto" por linha de equivalente.** É registro, não plano, e
+  misturar as duas coisas na mesma linha faria o plano parecer uma lista de
+  tarefas — que é o começo da cobrança.

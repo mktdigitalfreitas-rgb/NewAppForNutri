@@ -15,19 +15,33 @@ import {
   chaveDaMedicao,
   medicaoVazia,
   medicaoVigente,
+  tamanhoDesenhadoDoRotulo,
   tetoDoRotulo,
   type InsumosDaMedicao,
 } from './medicao-do-rotulo';
 import { PIOR_ROTULO } from './pilula';
+import { tetoDeMoldura } from './tipografia';
 
-/** Nutricionista em 320 px, ícone padrão, letra no tamanho do aparelho. */
-const BASE: InsumosDaMedicao = {
+/**
+ * Nutricionista em 320 px, ícone padrão, letra no tamanho do aparelho.
+ *
+ * O `satisfies Record<keyof InsumosDaMedicao, unknown>` é o P3 da Rodada 11, e
+ * é pequeno mas vale escrever por quê. O caso "muda quando qualquer insumo
+ * muda" percorre `Object.keys(BASE)` — os campos da CONSTANTE, não os do
+ * TIPO. Um insumo novo e **opcional** acrescentado a `InsumosDaMedicao`
+ * passava calado por 17 testes e pelo `tsc`: a constante continuava válida
+ * como `InsumosDaMedicao`, a varredura simplesmente não o via, e a chave
+ * podia esquecê-lo sem ninguém reclamar. Com o `satisfies`, `keyof` inclui o
+ * campo opcional, `Record` o torna obrigatório e a constante **para de
+ * compilar** até que ele entre aqui — e, entrando aqui, entra na varredura.
+ */
+const BASE = {
   rotulo: 'Ferramentas',
   tamanhoDaFonte: 14,
   tamanhoDoIcone: 24,
   espacoParaORotulo: 85,
   soIcones: false,
-};
+} satisfies InsumosDaMedicao & Record<keyof InsumosDaMedicao, unknown>;
 
 describe('a chave da medição', () => {
   /**
@@ -39,13 +53,13 @@ describe('a chave da medição', () => {
    * escrita à mão.
    */
   it('muda quando qualquer insumo muda — um a um, sem exceção', () => {
-    const outro: InsumosDaMedicao = {
+    const outro = {
       rotulo: 'Progresso',
       tamanhoDaFonte: 18,
       tamanhoDoIcone: 32,
       espacoParaORotulo: 110,
       soIcones: true,
-    };
+    } satisfies InsumosDaMedicao & Record<keyof InsumosDaMedicao, unknown>;
     const campos = Object.keys(BASE) as (keyof InsumosDaMedicao)[];
     expect(campos).toHaveLength(5);
     for (const campo of campos) {
@@ -216,5 +230,124 @@ describe('regressão P1: mudar a letra pela engrenagem, sem recarregar', () => {
     const chave = chaveDaMedicao(BASE);
     const medido = aplicarMedicao(medicaoVazia(chave), 85);
     expect(medicaoVigente(medido, chaveDaMedicao({ ...BASE, tamanhoDoIcone: 32 })).largura).toBe(0);
+  });
+});
+
+/**
+ * A REGRESSÃO DA RODADA 11 — a mesma catraca, pela porta do aparelho.
+ *
+ * Sonda do fiscal, rodada contra estes módulos antes do conserto:
+ *
+ * ```
+ * sistema=1,00 -> fonte=14  DESENHADO=14,00  chave igual a 1,0? SIM
+ * sistema=1,30 -> fonte=14  DESENHADO=18,20  chave igual a 1,0? SIM
+ * sistema=2,00 -> fonte=14  DESENHADO=18,20  chave igual a 1,0? SIM
+ * ```
+ *
+ * Com a chave do app em "Do aparelho" (o padrão), o fator do app é 1 e o
+ * campo `tamanhoDaFonte` ficava em 14 para qualquer ampliação feita nos
+ * Ajustes do sistema — 14 px e 18,2 px desenhados produziam a MESMA chave.
+ */
+describe('regressão P1: a escala do aparelho entra na chave', () => {
+  /** O que `useFonteEscalada(14, 1.3)` devolve com a chave do app em "sistema". */
+  const PEDIDO = 14;
+
+  function chaveCom(escalaDoAparelho: number): string {
+    return chaveDaMedicao({
+      ...BASE,
+      tamanhoDaFonte: tamanhoDesenhadoDoRotulo({
+        tamanhoPedido: PEDIDO,
+        escalaDoAparelho,
+        teto: tetoDeMoldura.aba,
+      }),
+    });
+  }
+
+  it('14 px e 18,2 px desenhados não podem ter a mesma chave', () => {
+    expect(chaveCom(1.3)).not.toBe(chaveCom(1));
+  });
+
+  it('acima do teto do rótulo de aba, a chave para de mudar — e deve parar', () => {
+    // `maxFontSizeMultiplier={1.3}` trava o texto: 1,3 e 2,0 desenham igual, e
+    // uma chave que mudasse aqui jogaria fora uma medição ainda válida.
+    expect(chaveCom(2)).toBe(chaveCom(1.3));
+  });
+
+  it('a conta do tamanho desenhado é a do comentário: pedido × min(escala, teto)', () => {
+    expect(
+      tamanhoDesenhadoDoRotulo({ tamanhoPedido: 14, escalaDoAparelho: 1.3, teto: 1.3 }),
+    ).toBeCloseTo(18.2, 5);
+    expect(
+      tamanhoDesenhadoDoRotulo({ tamanhoPedido: 14, escalaDoAparelho: 2, teto: 1.3 }),
+    ).toBeCloseTo(18.2, 5);
+    expect(
+      tamanhoDesenhadoDoRotulo({ tamanhoPedido: 14, escalaDoAparelho: 1, teto: 1.3 }),
+    ).toBe(14);
+  });
+
+  it('escala estranha do aparelho não encolhe nada', () => {
+    for (const ruim of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(
+        tamanhoDesenhadoDoRotulo({ tamanhoPedido: 14, escalaDoAparelho: ruim, teto: 1.3 }),
+      ).toBe(14);
+    }
+  });
+
+  /**
+   * O caso vivo, inteiro: a pessoa amplia a letra nos Ajustes do iOS com o app
+   * aberto. Antes, a medição de 14 px sobrevivia e cortava o texto de 18,2.
+   */
+  it('ampliar a letra NO APARELHO joga fora a medição de antes', () => {
+    const chave14 = chaveCom(1);
+    const medido14 = aplicarMedicao(medicaoVazia(chave14), 85);
+    expect(medido14.largura).toBe(85);
+
+    const vigente = medicaoVigente(medido14, chaveCom(1.3));
+    expect(vigente.largura).toBe(0);
+    expect(tetoDoRotulo({ medicao: vigente, espacoParaORotulo: 120 })).toBe(120);
+  });
+});
+
+/**
+ * P3: a medição que encolhe com o texto cortado, e não volta.
+ *
+ * O fiscal leu 77 px ao vivo contra 73 px depois de recarregar, na mesma tela.
+ * O `onLayout` de um `<Text numberOfLines={1} ellipsizeMode="tail">` reporta a
+ * linha JÁ truncada: um número menor que a caixa, que vira teto e nunca mais
+ * sobe, porque o texto seguinte é medido dentro do teto menor.
+ */
+describe('P3: medição de texto que encheu a caixa não vira teto', () => {
+  const CAIXA = { espacoParaORotulo: 77, toleranciaDeReticencias: 18.2 };
+
+  it('a medição encostada na borda devolve o teto à caixa inteira', () => {
+    const vazia = medicaoVazia('k');
+    const depois = aplicarMedicao(vazia, 73, CAIXA);
+    expect(depois.largura).toBe(0);
+    expect(tetoDoRotulo({ medicao: depois, espacoParaORotulo: 77 })).toBe(77);
+  });
+
+  it('não gira em falso: medida truncada atrás de medida truncada é a mesma referência', () => {
+    const vazia = medicaoVazia('k');
+    const uma = aplicarMedicao(vazia, 73, CAIXA);
+    expect(uma).toBe(vazia);
+    expect(aplicarMedicao(uma, 74, CAIXA)).toBe(uma);
+  });
+
+  it('uma medição guardada é DESFEITA quando o texto passa a encostar na borda', () => {
+    const cabia = aplicarMedicao(medicaoVazia('k'), 40, CAIXA);
+    expect(cabia.largura).toBe(40);
+    expect(aplicarMedicao(cabia, 73, CAIXA).largura).toBe(0);
+  });
+
+  it('texto que cabe com folga continua valendo como teto', () => {
+    expect(aplicarMedicao(medicaoVazia('k'), 50, CAIXA).largura).toBe(50);
+  });
+
+  it('sem caixa informada a guarda não existe — o comportamento antigo', () => {
+    expect(aplicarMedicao(medicaoVazia('k'), 73).largura).toBe(73);
+    expect(
+      aplicarMedicao(medicaoVazia('k'), 73, { espacoParaORotulo: 0, toleranciaDeReticencias: 18 })
+        .largura,
+    ).toBe(73);
   });
 });

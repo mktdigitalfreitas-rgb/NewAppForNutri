@@ -6,6 +6,19 @@ import { AjusteDeAcessibilidade } from '@/funcionalidades/acessibilidade/seletor
 import {
   AdherenceStrip,
   AnimatedNumber,
+  BlocoDeRevisao,
+  BotaoDeConclusao,
+  ConferenciaDeDestinatario,
+  EscolhaDeEquivalentes,
+  FaixaDeAniversario,
+  Retrato,
+  TarjaDeRascunho,
+  VariantesDoDia,
+  decidirComemoracao,
+  type BlocoImportado,
+  type ContextoDaComemoracao,
+  type ItemDoPlano,
+  type VarianteDoDia,
   Aurora,
   Avatar,
   Badge,
@@ -1092,6 +1105,10 @@ export default function Galeria() {
         <Secao numero={12} titulo="Rodada 9: barra em larguras reais, gavetas e acessibilidade">
           <ARodada9 />
         </Secao>
+
+        <Secao numero={13} titulo="Rodada 11: o plano de verdade, o retrato e a régua do elogio">
+          <ARodada11 />
+        </Secao>
       </View>
 
       <Pressable
@@ -1438,5 +1455,258 @@ function DemoDeFolha() {
         />
       </Sheet>
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rodada 11 — o plano de verdade
+//
+// Os dados abaixo são as linhas EXATAS do PDF que o dono mandou (o conteúdo
+// alimentar; os nomes de pessoa são inventados, porque nome de paciente não
+// entra em código). É de propósito: um componente de escolha testado com
+// "Opção A / Opção B" não prova nada. O que precisa caber na tela é "4 fatias
+// médias de batata doce cozida (280 g)" seis vezes.
+
+const EQUIVALENTES_DO_ALMOCO: ItemDoPlano = {
+  id: 'almoco-carboidrato',
+  equivalentes: [
+    { id: 'a1', texto: '2 escumadeiras médias cheias de arroz tipo 1 cozido', medida: '170 g' },
+    { id: 'a2', texto: '4 colheres de arroz cheias, picada de batata-inglesa assada', medida: '240 g' },
+    { id: 'a3', texto: '4 unidades pequenas de batata cozida', medida: '280 g' },
+    { id: 'a4', texto: '4 fatias médias de batata doce cozida', medida: '280 g' },
+    { id: 'a5', texto: '6 fatias pequenas de batata doce assada', medida: '240 g' },
+    { id: 'a6', texto: '1 pegador de macarrão cozido', medida: '110 g' },
+  ],
+};
+
+const PROTEINA_DO_ALMOCO: ItemDoPlano = {
+  id: 'almoco-proteina',
+  equivalentes: [
+    { id: 'p1', texto: '100 gramas de peito de frango, sem pele, grelhado', medida: null },
+    { id: 'p2', texto: '100 gramas de carne magra (acém, músculo, filé mignon ou patinho)', medida: null },
+  ],
+};
+
+const SALADA: ItemDoPlano = {
+  id: 'almoco-salada',
+  aVontade: true,
+  equivalentes: [{ id: 's1', texto: 'Salada', medida: null }],
+};
+
+const VARIANTES_DO_DIA: VarianteDoDia[] = [
+  { id: 'v1', nome: 'Dia a dia opção 1', resumo: '4 refeições · café 07:30, almoço 12:00, lanche 16:30, jantar 20:00' },
+  { id: 'v2', nome: 'Dia a dia opção 2', resumo: '4 refeições · café 07:00, almoço 12:00, lanche 16:00, jantar 21:00' },
+  { id: 'v3', nome: '2 refeições (jejum)', resumo: '2 refeições · almoço 12:00 e lanche 16:00' },
+  { id: 'v4', nome: 'Dia de refeição livre', resumo: '4 refeições · o jantar é livre' },
+];
+
+const BLOCOS_IMPORTADOS: BlocoImportado[] = [
+  {
+    id: 'b1',
+    titulo: 'Dia a dia opção 1 · Almoço · entrada',
+    confianca: 'entendido',
+    original:
+      '2 escumadeiras médias cheias de arroz tipo 1 cozido (170 g) ou 4 colheres de arroz cheias, picada de batata-inglesa assada (240 g) ou 4 unidades pequenas de batata cozida (280 g)',
+    entendido: null,
+  },
+  {
+    id: 'b2',
+    titulo: 'Dia a dia opção 1 · Almoço · salada',
+    confianca: 'em_duvida',
+    original: 'SALADA A VONTADE',
+    observacao: 'Entendi como linha sem medida. Confirme se é isso mesmo.',
+  },
+  {
+    id: 'b3',
+    titulo: '2 refeições (jejum) · Notas',
+    confianca: 'nao_entendido',
+    original: 'Pode comer 3 pães com ovo e 1 com doce de leite',
+    observacao:
+      'Não consegui transformar em itens com medida. Fica como observação da refeição, com o texto original.',
+  },
+];
+
+function ARodada11() {
+  const [variante, setVariante] = useState('v1');
+  const [escolhas, setEscolhas] = useState<Record<string, string | undefined>>({});
+
+  function escolher(itemId: string, equivalenteId: string) {
+    setEscolhas((antes) => ({ ...antes, [itemId]: equivalenteId }));
+  }
+
+  return (
+    <>
+      <Bloco nome="VariantesDoDia — quatro variantes, nomes por extenso, fileira rolável">
+        <VariantesDoDia variantes={VARIANTES_DO_DIA} escolhida={variante} onEscolher={setVariante} />
+      </Bloco>
+
+      <Bloco nome="EscolhaDeEquivalentes — a linha de seis alternativas, resolvida em uma">
+        <Card style={{ gap: espaco.xs }}>
+          <Txt tipo="corpoForte">Almoço · 12:00</Txt>
+          <EscolhaDeEquivalentes
+            item={EQUIVALENTES_DO_ALMOCO}
+            escolhas={escolhas}
+            onEscolher={escolher}
+            contexto="Almoço"
+          />
+          <EscolhaDeEquivalentes
+            item={PROTEINA_DO_ALMOCO}
+            escolhas={escolhas}
+            onEscolher={escolher}
+            contexto="Almoço"
+          />
+          <EscolhaDeEquivalentes item={SALADA} escolhas={escolhas} onEscolher={escolher} />
+        </Card>
+        <Txt tipo="legenda" cor="apagado">
+          A mesma refeição, escrita por extenso como no PDF, passa de 600 caracteres. Aqui são três
+          linhas, e o “ou mais N” continua visível sem abrir nada.
+        </Txt>
+      </Bloco>
+
+      <Bloco nome="BotaoDeConclusao — com números e sem números, lado a lado">
+        <Fila>
+          <BotaoDeConclusao
+            metaDeAgua="3,5 litros por dia"
+            justificativa="Plano montado para ganho de massa com ajuste gradual da ingestão de carboidrato ao longo da semana. As opções do dia a dia são intercambiáveis; o dia de refeição livre existe para você não precisar sair do plano quando a vida acontecer."
+            energia="2022 kcal"
+            macros={[
+              { rotulo: 'Carboidratos', valor: '252,6 g' },
+              { rotulo: 'Proteínas', valor: '145 g' },
+              { rotulo: 'Lipídios', valor: '46,3 g' },
+              { rotulo: 'Fibra', valor: '46,8 g' },
+            ]}
+            assinadoPor="Marina Alencar"
+          />
+          <BotaoDeConclusao
+            metaDeAgua="3,5 litros por dia"
+            justificativa="Plano montado para ganho de massa com ajuste gradual da ingestão de carboidrato ao longo da semana."
+            energia="2022 kcal"
+            macros={[{ rotulo: 'Carboidratos', valor: '252,6 g' }]}
+            mostrarNumeros={false}
+            assinadoPor="Marina Alencar"
+          />
+        </Fila>
+        <Txt tipo="legenda" cor="apagado">
+          O segundo botão é o mesmo paciente com “mostrar calorias” desligado: a água e a
+          justificativa ficam, os macros somem inteiros — sem vão e sem “toque para ver”.
+        </Txt>
+      </Bloco>
+
+      <Bloco nome="Conferência de destinatário — o erro de pasta, nos três estados">
+        <ConferenciaDeDestinatario
+          nomeNoArquivo="Daniel Braga Pereira"
+          nomeDoPaciente="Helena Duarte"
+          idadeNoArquivo="25 anos"
+          emitidoPor="MQ Consultoria · Matheus de Queiroz Santos"
+          onTrocarDePaciente={() => undefined}
+        />
+        <ConferenciaDeDestinatario
+          nomeNoArquivo="Daniel Braga Pereira"
+          nomeDoPaciente="Daniel Moraes Lima"
+          idadeNoArquivo="25 anos"
+          emitidoPor="MQ Consultoria"
+        />
+        <ConferenciaDeDestinatario
+          nomeNoArquivo="Daniel Braga Pereira"
+          nomeDoPaciente="Daniel Braga Pereira"
+          idadeNoArquivo="25 anos"
+          emitidoPor="MQ Consultoria"
+        />
+        <Txt tipo="legenda" cor="apagado">
+          Diferente, parecido e igual. O aviso é forte e não bloqueia: apelido, nome social e plano
+          trazido de outro consultório são todos legítimos.
+        </Txt>
+      </Bloco>
+
+      <Bloco nome="Revisão da importação — o entendido ao lado do que estava no arquivo">
+        <TarjaDeRascunho quantosPendentes={2} />
+        {BLOCOS_IMPORTADOS.map((bloco) => (
+          <BlocoDeRevisao key={bloco.id} bloco={bloco} />
+        ))}
+      </Bloco>
+
+      <Bloco nome="Retrato — com foto, sem foto, e só de leitura">
+        <Fila>
+          <Retrato nome="Daniela Prado" onTrocar={() => undefined} />
+          <Retrato nome="Daniela Prado" />
+          <Retrato nome="Marina Alencar" tamanho={56} />
+        </Fila>
+        <Txt tipo="legenda" cor="apagado">
+          Sem foto não falta nada: as iniciais do Avatar são um estado completo. A lista de
+          pacientes da nutricionista continua sem foto — ver o comentário do componente.
+        </Txt>
+      </Bloco>
+
+      <Bloco nome="FaixaDeAniversario — sem confete, sem número, sem idade">
+        <FaixaDeAniversario
+          primeiroNome="Daniela"
+          assinatura="Um abraço, Marina"
+          onFechar={() => undefined}
+        />
+      </Bloco>
+
+      <Bloco nome="A régua do elogio — cada linha é um caso de teste de comemoracao.ts">
+        <ReguaDoElogio />
+      </Bloco>
+    </>
+  );
+}
+
+/** A régua, desenhada: quando o app comemora e, sobretudo, quando se cala. */
+function ReguaDoElogio() {
+  const cores = useCores();
+  const base: ContextoDaComemoracao = {
+    tipo: 'dia_fechado',
+    incentivoLigado: true,
+    emTriagemDeRisco: false,
+    comemoracoesHoje: 0,
+    notificacoesHoje: 0,
+    hora: 19,
+    comoNotificacao: false,
+  };
+
+  const casos: { nome: string; ctx: ContextoDaComemoracao }[] = [
+    { nome: 'dia fechado, 19h, na tela', ctx: base },
+    { nome: 'triagem de risco acesa', ctx: { ...base, emTriagemDeRisco: true } },
+    { nome: 'incentivo desligado pela pessoa', ctx: { ...base, incentivoLigado: false } },
+    { nome: 'já comemorou hoje', ctx: { ...base, comemoracoesHoje: 1 } },
+    { nome: 'o que foi feito ontem', ctx: { ...base, diasDeAtraso: 1 } },
+    { nome: 'notificação às 23h', ctx: { ...base, comoNotificacao: true, hora: 23 } },
+    {
+      nome: 'notificação com o teto do dia gasto',
+      ctx: { ...base, comoNotificacao: true, notificacoesHoje: 2 },
+    },
+    { nome: 'aniversário, com tudo contra', ctx: { ...base, tipo: 'aniversario', emTriagemDeRisco: true, incentivoLigado: false } },
+  ];
+
+  return (
+    <View style={{ gap: espaco.xs }}>
+      {casos.map((caso) => {
+        const decisao = decidirComemoracao(caso.ctx);
+        return (
+          <View
+            key={caso.nome}
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              gap: espaco.md,
+              paddingVertical: espaco.xs,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: cores.borda,
+            }}
+          >
+            <Txt tipo="legenda" style={{ flex: 1 }}>
+              {caso.nome}
+            </Txt>
+            <Txt
+              tipo="legenda"
+              style={{ color: decisao.comemorar ? cores.principal : cores.textoApagado }}
+            >
+              {decisao.comemorar ? 'comemora' : decisao.motivo}
+            </Txt>
+          </View>
+        );
+      })}
+    </View>
   );
 }

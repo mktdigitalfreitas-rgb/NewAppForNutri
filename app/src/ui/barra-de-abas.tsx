@@ -24,6 +24,7 @@ import {
   chaveDaMedicao,
   medicaoVazia,
   medicaoVigente,
+  tamanhoDesenhadoDoRotulo,
   tetoDoRotulo,
   molaPressao,
   planoDaPilula,
@@ -34,6 +35,7 @@ import {
   useCores,
   useForma,
   useMovimento,
+  useEscalaDoAparelho,
   useFonteEscalada,
   useTamanhoDeIcone,
   useTextoAmpliado,
@@ -276,6 +278,7 @@ function ItemDaPilula({
   // que os dois caminhos parem no mesmo lugar e a conta da pílula continue
   // valendo.
   const tamanhoDoRotulo = useFonteEscalada(14, tetoDeMoldura.aba);
+  const escalaDoAparelho = useEscalaDoAparelho();
 
   /**
    * A medição do rótulo, e o mundo em que ela foi tirada.
@@ -303,9 +306,16 @@ function ItemDaPilula({
    */
   const chave = chaveDaMedicao({
     rotulo: destino.rotulo,
-    // O `fontSize` de fato aplicado, e não a escala crua: é ele que o `Text`
-    // recebe, e era ele que faltava.
-    tamanhoDaFonte: tamanhoDoRotulo,
+    // O tamanho DESENHADO, e não o pedido. O `<Text>` multiplica o que
+    // pedimos pelo `fontScale` do aparelho (limitado pelo mesmo
+    // `maxFontSizeMultiplier` que está lá embaixo), e a Rodada 10 guardou só o
+    // que o app acrescenta — então ampliar a letra nos Ajustes do SISTEMA não
+    // mudava a chave e a catraca voltava pela terceira porta. P1 da Rodada 11.
+    tamanhoDaFonte: tamanhoDesenhadoDoRotulo({
+      tamanhoPedido: tamanhoDoRotulo,
+      escalaDoAparelho,
+      teto: tetoDeMoldura.aba,
+    }),
     tamanhoDoIcone,
     espacoParaORotulo,
     soIcones,
@@ -455,7 +465,19 @@ function ItemDaPilula({
                     nasce já carimbada com a chave do mundo de agora, então ela
                     morre sozinha quando o mundo mudar.
                   */
-                  setMedicao((antes) => aplicarMedicao(medicaoVigente(antes, chave), e.nativeEvent.layout.width));
+                  setMedicao((antes) =>
+                    aplicarMedicao(
+                      medicaoVigente(antes, chave),
+                      e.nativeEvent.layout.width,
+                      {
+                        // A guarda contra medir o texto JÁ truncado: a linha
+                        // que encosta na borda da caixa reporta a caixa, não o
+                        // texto, e o teto só sabe descer. Ver `aplicarMedicao`.
+                        espacoParaORotulo,
+                        toleranciaDeReticencias: tamanhoDoRotulo,
+                      },
+                    ),
+                  );
                 }}
                 style={{
                   fontSize: tamanhoDoRotulo,

@@ -46,6 +46,7 @@ export {
   usePreferenciaDeAcessibilidade,
   useFatorDoTexto,
   useFonteEscalada,
+  useEscalaDoAparelho,
   useTamanhoDeIcone,
   useDestaqueDeFoco,
 } from './provedor-de-acessibilidade';
@@ -72,6 +73,7 @@ export {
 export {
   aplicarMedicao,
   chaveDaMedicao,
+  tamanhoDesenhadoDoRotulo,
   medicaoVazia,
   medicaoVigente,
   tetoDoRotulo,

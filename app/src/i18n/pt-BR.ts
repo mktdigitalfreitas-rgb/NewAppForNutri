@@ -513,6 +513,99 @@ export const ptBR = {
     atualizar: 'Atualizar',
     offlineRecente: 'Sem internet. Mostrando o plano de {data}.',
     offlineAntigo: 'Sem internet há um tempo. Este plano é de {data}.',
+
+    /*
+     * As variantes do dia e o "ou" (Rodada 11).
+     *
+     * O plano real tem quatro variantes do dia e, em cada linha, até seis
+     * alternativas equivalentes. Os textos abaixo são o que impede a tela de
+     * virar um paredão — e o que impede a linha de parecer uma ordem quando
+     * é uma escolha. Ver `src/ui/equivalentes.ts`.
+     */
+    comoEOSeuDia: 'COMO É O SEU DIA',
+    ouMaisOpcoes: 'ou mais {n} opções',
+    suaEscolha: '· sua escolha',
+    semMedida: 'à vontade, sem medida',
+    escolherEquivalente: 'Escolher o equivalente',
+    linha: '{texto}. {n} opções equivalentes.',
+    linhaComContexto: '{contexto}: {texto}. {n} opções equivalentes.',
+    dicaTrocar: 'Abre a lista de equivalentes desta linha.',
+    explicacaoEquivalentes:
+      'Qualquer uma destas substitui as outras. Escolha a que você tem em casa hoje.',
+    primeiraDaLista: 'primeira da lista do seu nutricionista',
+    opcaoPrimeira: '{texto}. Primeira da lista do seu nutricionista.',
+    escolhaNaoMudaOPlano:
+      'A sua escolha fica só no seu aparelho e não altera o plano que o seu nutricionista montou.',
+
+    /* A conclusão, atrás de um botão (pedido do dono). */
+    conclusao: 'Conclusão',
+    metaDeAgua: 'Água por dia',
+    porQueEsteplano: 'POR QUE ESTE PLANO',
+    assinadoPor: '— {nome}',
+    oQueOPlanoSoma: 'O QUE O PLANO SOMA POR DIA',
+    macrosSaoDoPlano:
+      'Estes valores descrevem o plano montado para você. Não são uma nota a tirar no fim do dia.',
+  },
+
+  /**
+   * A importação de plano por arquivo.
+   *
+   * O resultado é rascunho, e a revisão é a experiência — não a confirmação
+   * dela. Nenhum texto aqui pode dar a entender que o plano já vale.
+   */
+  importacao: {
+    titulo: 'Importar plano de arquivo',
+    escolherArquivo: 'Escolher arquivo',
+    lendo: 'Lendo o arquivo…',
+    rascunho: 'Rascunho — ainda não vale para o paciente',
+    rascunhoTexto:
+      'Confira cada trecho ao lado do que estava no arquivo. O plano só passa a valer quando você publicar.',
+    rascunhoComPendencia:
+      '{n} trechos pedem a sua conferência. O plano só passa a valer quando você publicar.',
+    noArquivo: 'NO ARQUIVO',
+    noArquivoDiz: 'O ARQUIVO DIZ SER DE',
+    importandoPara: 'IMPORTANDO PARA A FICHA DE',
+    outraPessoa: 'Este plano parece ser de outra pessoa',
+    nomeParecido: 'Os nomes se parecem, mas não são iguais',
+    decidaVoce:
+      'Pode ser apelido, nome social ou um plano trazido de outro consultório. Confira o cabeçalho do arquivo antes de publicar.',
+    trocarDePaciente: 'Importar em outra ficha',
+    rotuloDoOriginal: 'Trecho original do arquivo: {texto}',
+    entendido: 'Entendido',
+    emDuvida: 'Em dúvida',
+    naoEntendido: 'Não entendido',
+    soPendentes: 'Só o que preciso conferir',
+    publicar: 'Publicar para o paciente',
+    descartar: 'Descartar o rascunho',
+    semArquivo: 'Nenhum arquivo importado ainda',
+    textoSemArquivo:
+      'Importe o PDF do plano e nós transcrevemos. Você confere e publica — nada vai para o paciente antes disso.',
+  },
+
+  /**
+   * Aniversário. Curto, caloroso, sem número — nem a idade.
+   * Ver `src/ui/faixa-de-aniversario.tsx` e `src/ui/comemoracao.ts`.
+   */
+  aniversario: {
+    titulo: 'Feliz aniversário, {nome}!',
+    texto: 'Que o seu dia seja leve e do jeito que você gosta.',
+  },
+
+  /**
+   * Comemoração de rotina e de metas pequenas.
+   *
+   * Cada texto aqui passa pelo teste de palavras proibidas em
+   * `src/ui/comemoracao.test.ts`: nada de culpa, de corrente, de urgência nem
+   * de comparação.
+   */
+  comemoracao: {
+    diaFechado: 'Dia registrado',
+    textoDiaFechado: 'Está tudo guardado e com o seu nutricionista.',
+    aguaDoDia: 'Água do dia combinada',
+    textoAguaDoDia: 'Bom cuidado com você hoje.',
+    desligar: 'Receber incentivos',
+    ajudaDesligar:
+      'Quando ligado, o app comemora o que você registrou — no máximo uma vez por dia, e nunca de madrugada.',
   },
 
   agua: {
@@ -751,6 +844,18 @@ export const ptBR = {
     cancelar: 'Cancelar',
     editar: 'Editar dados',
     dadosAtualizados: 'Dados atualizados.',
+
+    /* Foto, nascimento e responsável (Rodada 11). Ver `src/ui/retrato.tsx`. */
+    foto: 'Foto',
+    porFoto: 'Pôr uma foto',
+    trocarFoto: 'Trocar a foto',
+    removerFoto: 'Remover a foto',
+    semFoto: 'Toque para pôr uma foto',
+    dicaDaFoto: 'Abre a galeria do aparelho para escolher uma imagem.',
+    fotoSoSua: 'A sua foto aparece só para você e para o seu nutricionista.',
+    nascimento: 'Data de nascimento',
+    responsavel: 'Nutricionista responsável',
+    semResponsavel: 'ainda não informado',
     senha: 'Senha',
     ajudaSenha: 'Troque a senha de vez em quando, e não use a mesma de outros aplicativos.',
     trocarSenha: 'Trocar senha',

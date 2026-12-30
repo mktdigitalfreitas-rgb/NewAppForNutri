@@ -53,18 +53,81 @@
 import { larguraDoRotuloNaCaixa } from './pilula';
 
 /**
+ * Os pixels que o texto REALMENTE tem na tela.
+ *
+ * Duas ampliações chegam ao mesmo `<Text>` por caminhos diferentes e só uma
+ * delas passa pelo nosso código:
+ *
+ *  - a do **app** (a chave da Acessibilidade) já vem embutida em
+ *    `tamanhoPedido`, porque `useFonteEscalada` a aplicou;
+ *  - a do **aparelho** (`fontScale`) é aplicada pelo React Native DEPOIS, em
+ *    cima do que pedimos, e limitada por `maxFontSizeMultiplier` — que no
+ *    rótulo de aba é `tetoDeMoldura.aba`.
+ *
+ * Quem quer saber "o texto mudou de tamanho?" precisa do produto das duas.
+ * Esta função é esse produto, e existe separada para ter teste: foi a sua
+ * ausência que deixou a chave da medição cega para metade do mundo.
+ */
+export function tamanhoDesenhadoDoRotulo({
+  tamanhoPedido,
+  escalaDoAparelho,
+  teto,
+}: {
+  /** O `fontSize` que o componente passa ao `<Text>`. */
+  tamanhoPedido: number;
+  /** `fontScale` da janela. Valor estranho vale 1. */
+  escalaDoAparelho: number;
+  /** O mesmo número que vai em `maxFontSizeMultiplier`. */
+  teto: number;
+}): number {
+  const base = Number.isFinite(tamanhoPedido) && tamanhoPedido > 0 ? tamanhoPedido : 0;
+  const aparelho =
+    Number.isFinite(escalaDoAparelho) && escalaDoAparelho > 0 ? escalaDoAparelho : 1;
+  const limite = Number.isFinite(teto) && teto > 0 ? teto : 1;
+  return base * Math.min(aparelho, limite);
+}
+
+/**
  * Os insumos que mudam a largura que o rótulo OCUPA.
  *
  * Cada campo está aqui porque mexe no texto desenhado ou na caixa que o
- * comporta. Em particular `tamanhoDaFonte`, cuja ausência é o P1 desta rodada:
- * é o `fontSize` em pixels já resolvido (base × escala do app, com o teto do
- * rótulo de aba), e é ele — e não a escala crua — que diz se o texto mudou de
- * tamanho, porque é ele que o `Text` recebe.
+ * comporta.
+ *
+ * **`tamanhoDaFonte` é o tamanho DESENHADO, e essa palavra custou uma
+ * republicação.** Na Rodada 10 este campo guardava o `fontSize` que o app
+ * pedia — `round(14 × fatorDoTextoDoApp)` —, e o comentário aqui afirmava, em
+ * voz de quem sabe, que era "o `fontSize` em pixels de fato aplicado ao
+ * texto". Não era: o `<Text>` multiplica o `fontSize` pedido pelo `fontScale`
+ * do APARELHO, limitado por `maxFontSizeMultiplier`. Com a chave do app em
+ * "Do aparelho" — o padrão —, o fator do app é 1 e o campo ficava preso em 14
+ * para qualquer ampliação feita nos Ajustes do sistema. A sonda do fiscal,
+ * com estes módulos:
+ *
+ * ```
+ * sistema=1,00 -> fonte=14  DESENHADO=14,00  chave igual a 1,0? SIM
+ * sistema=1,30 -> fonte=14  DESENHADO=18,20  chave igual a 1,0? SIM
+ * sistema=2,00 -> fonte=14  DESENHADO=18,20  chave igual a 1,0? SIM
+ * ```
+ *
+ * Mesma string de chave para 14 px e para 18,2 px desenhados: a catraca da
+ * Rodada 10 inteira, de novo, pela outra porta. O conserto é a definição:
+ * `tamanhoDaFonte` é `tamanhoPedido × min(fontScale; teto)`, calculado por
+ * {@link tamanhoDesenhadoDoRotulo}, e **não** o que o app pede.
+ *
+ * Honestidade sobre onde isto vive: na web o `fontScale` é sempre 1, e no
+ * Android mudar o tamanho de fonte do sistema costuma recriar a Activity (a
+ * árvore remonta e a medição nasce de novo). O caso vivo é o **iOS**, onde a
+ * mudança chega ao app rodando — e é o caso que não temos aparelho para
+ * conferir. A conta é a mesma nos três.
  */
 export type InsumosDaMedicao = {
   /** O texto. Outro rótulo, outra largura. */
   rotulo: string;
-  /** O `fontSize` em pixels de fato aplicado ao texto. */
+  /**
+   * Os pixels que o texto de fato tem na tela: o `fontSize` pedido pelo app
+   * JÁ multiplicado pela escala do aparelho, com o teto do papel. Ver
+   * {@link tamanhoDesenhadoDoRotulo}.
+   */
   tamanhoDaFonte: number;
   /** O ícone ao lado: cresce, e sobra menos caixa para o texto. */
   tamanhoDoIcone: number;
@@ -127,10 +190,49 @@ export function medicaoVigente(guardada: MedicaoDoRotulo, chave: string): Medica
  * não positiva (primeiro quadro, fonte de ícone ainda carregando) e devolve a
  * MESMA referência quando nada mudou — é o que impede o laço de
  * medir → guardar → remedir sem fim.
+ *
+ * **E ignora a medição de um texto que encheu a caixa — P3 da Rodada 11.** O
+ * `onLayout` não reporta a largura NATURAL do texto: reporta a largura da
+ * linha desenhada, que com `ellipsizeMode="tail"` já vem truncada. O fiscal
+ * leu 77 px ao vivo contra 73 px depois de recarregar, na mesma tela: a
+ * medição do texto cortado é menor que a caixa, vira o teto, e o teto só sabe
+ * descer. Um encolhimento de quatro pixels por quadro, que recarregar
+ * desfazia — a catraca de novo, em miniatura.
+ *
+ * A regra que corrige: **uma medição só diz a largura do texto quando o texto
+ * coube.** Se a linha desenhada chegou a menos de uma letra da borda da caixa,
+ * ela está encostada nela e não informa nada — o teto volta a ser a caixa
+ * inteira (`largura: 0`), que é o estado em que o rótulo tem toda a largura
+ * que existe. Custa, no pior caso, uma cápsula uma letra mais larga do que o
+ * necessário; o preço do erro contrário é texto cortado com espaço sobrando.
+ *
+ * A tolerância é a `toleranciaDeReticencias`: o quanto a última letra que não
+ * coube pode ter deixado de folga. Uma largura de glifo é o limite superior
+ * disso, e o tamanho da fonte é o limite superior da largura de um glifo.
  */
-export function aplicarMedicao(vigente: MedicaoDoRotulo, medida: number): MedicaoDoRotulo {
+export function aplicarMedicao(
+  vigente: MedicaoDoRotulo,
+  medida: number,
+  caixa?: {
+    /** O espaço em que o texto foi desenhado. Zero/ausente desliga a guarda. */
+    espacoParaORotulo: number;
+    /** Normalmente o tamanho desenhado da fonte. */
+    toleranciaDeReticencias: number;
+  },
+): MedicaoDoRotulo {
   if (!Number.isFinite(medida) || medida <= 0) return vigente;
   const arredondada = Math.ceil(medida);
+
+  if (caixa && caixa.espacoParaORotulo > 0) {
+    const tolerancia = Math.max(0, caixa.toleranciaDeReticencias);
+    if (arredondada + tolerancia >= caixa.espacoParaORotulo) {
+      // Encostou na borda: não é medida de texto, é medida de caixa.
+      // `largura: 0` = "ninguém mediu aqui", e o teto volta a ser o espaço
+      // inteiro. Sem o atalho abaixo isto trocaria de objeto a cada quadro.
+      return vigente.largura === 0 ? vigente : medicaoVazia(vigente.chave);
+    }
+  }
+
   if (arredondada === vigente.largura) return vigente;
   return { chave: vigente.chave, largura: arredondada };
 }

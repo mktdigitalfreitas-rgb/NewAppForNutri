@@ -128,6 +128,21 @@ export function useFatorDoTexto(): number {
 }
 
 /**
+ * O `fontScale` do APARELHO, cru e saneado.
+ *
+ * Quase nenhuma tela precisa disto: o React Native já aplica esta escala
+ * sozinho, e pedi-la de volta costuma ser sinal de que alguém vai multiplicar
+ * duas vezes. Quem precisa é quem tem de saber **que tamanho o texto tem de
+ * fato na tela** sem poder medi-lo — hoje, só a chave da medição do rótulo de
+ * aba (`medicao-do-rotulo.ts`). Foi a falta deste número que deixou a chave
+ * cega para a ampliação feita nos Ajustes do sistema (P1 da Rodada 11).
+ */
+export function useEscalaDoAparelho(): number {
+  const { fontScale } = useWindowDimensions();
+  return Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
+}
+
+/**
  * O tamanho de ícone de interface em vigor, em pixels.
  *
  * 24 → 28 → 32. O teto não é estético: 32 é o maior ícone com que a barra de
