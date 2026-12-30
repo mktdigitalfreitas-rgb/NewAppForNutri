@@ -127,7 +127,6 @@ export default function AnalisarFoto() {
       setResultado(resposta);
       setEstimados(resposta.items);
       setLinhas(emRevisao(resposta.items));
-      if (titulo.trim().length === 0) setTitulo(t('foto.refeicaoSemNome'));
     } catch (e) {
       setErro(mensagemDoErro(e));
     } finally {
@@ -162,7 +161,9 @@ export default function AnalisarFoto() {
         token,
         corpo: {
           date: hoje(),
-          title: titulo.trim() || t('foto.refeicaoSemNome'),
+          // Sem título digitado, o servidor usa o nome da refeição do plano
+          // escolhida ("Jantar") em vez do genérico (achado N6).
+          ...(titulo.trim() ? { title: titulo.trim() } : {}),
           dietMealId: refeicaoDoPlano,
           photoFile: resultado.photoFile,
           // As duas versões: é o par estimado/corrigido que permite medir

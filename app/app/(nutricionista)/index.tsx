@@ -20,7 +20,7 @@ import {
 } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
-import { dataRelativa, iniciais, primeiroNome } from '@/formato';
+import { dataRelativa, iniciais, peso, primeiroNome } from '@/formato';
 import { t, tn } from '@/i18n';
 import { ProgressBar } from '@/ui';
 import { espaco, raio, useCores } from '@/tema';
@@ -272,7 +272,9 @@ export default function Pacientes() {
                         : t('pacientes.ultimoRegistro', {
                             data: dataRelativa(paciente.lastActivityDate),
                           })}
-                      {paciente.lastWeightKg !== null ? ` · ${paciente.lastWeightKg} kg` : ''}
+                      {/* Pelo formatador, não interpolado à mão: solto, o número saía com
+                          ponto — "69.1 kg" — numa tela em português (achado N5). */}
+                      {paciente.lastWeightKg !== null ? ` · ${peso(paciente.lastWeightKg)}` : ''}
                     </Txt>
                   </Linha>
                 </Cartao>

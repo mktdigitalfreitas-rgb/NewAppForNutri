@@ -380,6 +380,29 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
   // Diário
 
+  /**
+   * O título com que a refeição entra no diário.
+   *
+   * O que a pessoa digitou ganha sempre. Sem título digitado, vale o nome da
+   * refeição do plano que ela escolheu ("Jantar") — antes gravava-se o
+   * genérico que o app mandava, e era assim que o registro aparecia para ela
+   * e para o nutricionista (achado N6).
+   */
+  async function tituloDaRefeicao(
+    titulo: string | undefined,
+    dietMealId: number | null,
+    patientId: number,
+    date: string,
+  ): Promise<string> {
+    if (titulo && titulo.length > 0) return titulo;
+    if (dietMealId !== null) {
+      const plano = await listDietMealsOn(app.db, patientId, date);
+      const escolhida = plano.find((meal) => meal.id === dietMealId);
+      if (escolhida) return escolhida.name;
+    }
+    return 'Refeição';
+  }
+
   /** Registro manual, com ou sem itens da base. */
   app.post('/me/meals', { preHandler: requirePatient }, async (request, reply) => {
     const body = z
@@ -650,7 +673,8 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         date: isoDate.default(todayUtc()),
         time: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
         dietMealId: z.coerce.number().int().positive().nullable().optional(),
-        title: z.string().trim().min(1).max(120),
+        // Opcional: sem título, vale o nome da refeição do plano escolhida.
+        title: z.string().trim().min(1).max(120).optional(),
         description: z.string().trim().max(2000).nullable().optional(),
         photoFile: nomeDeFoto.nullable().optional(),
         estimatedItems: z.array(itemSchema).max(30),
@@ -672,7 +696,10 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       date: body.date,
       time: body.time ?? null,
       dietMealId: body.dietMealId ?? null,
-      title: body.title,
+      // Escolher "Jantar" na revisão da foto e ver "Refeição" no diário, dos
+      // dois lados, era o achado N6. O nome da refeição do plano é o melhor
+      // título que existe aqui, e o paciente já o escolheu.
+      title: await tituloDaRefeicao(body.title, body.dietMealId ?? null, patient.id, body.date),
       description: body.description ?? null,
       items: body.items,
       photoFile: body.photoFile ?? null,

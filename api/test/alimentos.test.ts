@@ -229,6 +229,57 @@ describe('a rota de análise', () => {
     expect(arroz.grams).toBe(200);
   });
 
+  /**
+   * Achado N6: escolher "Jantar" na revisão da foto vinculava o registro à
+   * refeição do plano, mas o diário guardava o título genérico "Refeição", e
+   * era assim que ele aparecia para o paciente e para o nutricionista.
+   */
+  it('sem título digitado, o registro leva o nome da refeição do plano', async () => {
+    const plano = await chamar(h.app, 'PUT', `/patients/${joao.id}/plan`, {
+      token: ana.token,
+      body: { meals: [{ name: 'Jantar', time: '19:30', kcal: 650 }] },
+    });
+    const jantar = plano.body.meals[0];
+
+    const analise = await chamar(h.app, 'POST', '/me/analyze-photo', {
+      token: joao.token,
+      body: { imageBase64: PNG_1X1, mediaType: 'image/png' },
+    });
+    const criada = await chamar(h.app, 'POST', '/me/meals/from-analysis', {
+      token: joao.token,
+      body: {
+        date: hojeISO(),
+        dietMealId: jantar.id,
+        photoFile: analise.body.photoFile,
+        estimatedItems: analise.body.items,
+        items: analise.body.items,
+      },
+    });
+    expect(criada.status).toBe(201);
+    expect(criada.body.meal.title).toBe('Jantar');
+
+    const diario = await chamar(h.app, 'GET', '/me/diary?days=1', { token: joao.token });
+    expect(diario.body.meals.map((m: any) => m.title)).toContain('Jantar');
+  });
+
+  it('o título digitado pelo paciente ganha do nome do plano', async () => {
+    const analise = await chamar(h.app, 'POST', '/me/analyze-photo', {
+      token: joao.token,
+      body: { imageBase64: PNG_1X1, mediaType: 'image/png' },
+    });
+    const criada = await chamar(h.app, 'POST', '/me/meals/from-analysis', {
+      token: joao.token,
+      body: {
+        date: hojeISO(),
+        title: 'Jantar na casa da minha mãe',
+        photoFile: analise.body.photoFile,
+        estimatedItems: analise.body.items,
+        items: analise.body.items,
+      },
+    });
+    expect(criada.body.meal.title).toBe('Jantar na casa da minha mãe');
+  });
+
   it('a correção do paciente é registrada para avaliar a IA', async () => {
     const correcoes = await chamar(h.app, 'GET', '/analysis-feedback', { token: ana.token });
     expect(correcoes.status).toBe(200);
