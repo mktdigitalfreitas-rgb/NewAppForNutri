@@ -234,7 +234,10 @@ export function loadMigrations(): Migration[] {
  * Aplica, em transação, as migrações ainda não registradas. Subir a API duas
  * vezes é seguro: o que já foi aplicado é pulado.
  */
-export async function runMigrations(db: Db): Promise<number[]> {
+export async function runMigrations(
+  db: Db,
+  opcoes: { ate?: number } = {},
+): Promise<number[]> {
   await db.run(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version    integer     PRIMARY KEY,
     name       text        NOT NULL,
@@ -250,6 +253,10 @@ export async function runMigrations(db: Db): Promise<number[]> {
   const run: number[] = [];
   for (const migration of loadMigrations()) {
     if (applied.has(migration.version)) continue;
+    // `ate` existe para os testes do /health, que precisam de um banco
+    // PARCIALMENTE migrado — o estado real de produção antes de alguém
+    // aplicar a migração nova.
+    if (opcoes.ate !== undefined && migration.version > opcoes.ate) continue;
     await db.tx(async (tx) => {
       await tx.run(migration.sql);
       await tx.run('INSERT INTO schema_migrations (version, name) VALUES (@version, @name)', {
@@ -272,8 +279,85 @@ export async function runMigrations(db: Db): Promise<number[]> {
 export async function openDatabase(connectionString?: string): Promise<Db> {
   const url = connectionString ?? config.databaseUrl;
   const db = url ? createPostgresDb(url) : await createPgliteDb(config.localDbDir);
-  // O PGlite nasce vazio a cada processo nos testes, então ali a migração é
-  // obrigatória, independente da configuração.
-  if (config.runMigrations || !url) await runMigrations(db);
+  /**
+   * RUN_MIGRATIONS vale SEMPRE, com banco de verdade ou com o embutido.
+   *
+   * Antes era `config.runMigrations || !url`: sem DATABASE_URL a variável era
+   * ignorada em silêncio, e `RUN_MIGRATIONS=false` localmente migrava o banco
+   * assim mesmo. Inofensivo em produção (lá a URL existe), mas uma variável
+   * que não faz o que o nome diz é uma armadilha para quem for depurar o dia
+   * em que ela importar. Quem desligar e ficar com o esquema atrasado agora é
+   * avisado pelo `/health` e pelo log da subida — ver `conferirEsquema()`.
+   */
+  if (config.runMigrations) await runMigrations(db);
   return db;
+}
+
+// ---------------------------------------------------------------------------
+// O esquema que o código EXIGE
+
+export interface EstadoDoEsquema {
+  /** Todas as migrações que o código traz estão registradas no banco. */
+  ok: boolean;
+  /** A maior versão que este código exige. */
+  exigida: number;
+  /** A maior versão registrada no banco; `null` quando nem a tabela existe. */
+  aplicada: number | null;
+  /** As versões que faltam, em ordem. */
+  faltando: number[];
+}
+
+/**
+ * O banco responde, mas serve este código?
+ *
+ * **O que isto conserta.** Com `RUN_MIGRATIONS=false` e as migrações não
+ * aplicadas, a API subia normal e o `/health` respondia
+ * `{"ok":true,"database":"ok"}` — saúde verde num banco onde `listMealLogs`,
+ * `dayTotals` e `adherenceForRange` quebram com `column "deleted_at" does not
+ * exist`. Ou seja: nenhuma tela do app funcionava e o único lugar que existe
+ * para descobrir isso dizia que estava tudo bem. A diferença entre o dono
+ * descobrir pelo `/health` depois de publicar e descobrir pelo telefone
+ * tocando.
+ *
+ * A conta é feita pelo REGISTRO (`schema_migrations`), que é a mesma fonte
+ * que `runMigrations()` usa para decidir o que aplicar: se as duas
+ * discordassem, a migração automática também estaria errada.
+ */
+export async function conferirEsquema(db: Db): Promise<EstadoDoEsquema> {
+  const exigidas = loadMigrations().map((migration) => migration.version);
+  const exigida = Math.max(...exigidas);
+
+  let aplicadas: Set<number>;
+  try {
+    aplicadas = new Set(
+      (await db.all<{ version: number }>('SELECT version FROM schema_migrations')).map((row) =>
+        Number(row.version),
+      ),
+    );
+  } catch {
+    // Nem a tabela de controle existe: banco vazio, ou apontando para outro
+    // esquema. Tudo falta.
+    return { ok: false, exigida, aplicada: null, faltando: [...exigidas].sort((a, b) => a - b) };
+  }
+
+  const faltando = exigidas.filter((versao) => !aplicadas.has(versao)).sort((a, b) => a - b);
+  const registradas = [...aplicadas];
+  return {
+    ok: faltando.length === 0,
+    exigida,
+    aplicada: registradas.length > 0 ? Math.max(...registradas) : null,
+    faltando,
+  };
+}
+
+/** O aviso em português, para o log da subida e para o `/health`. */
+export function avisoDeEsquema(estado: EstadoDoEsquema): string | null {
+  if (estado.ok) return null;
+  const lista = estado.faltando.join(', ');
+  return (
+    `O banco está atrás do código: faltam as migrações ${lista} ` +
+    `(o código exige até a ${estado.exigida}; o banco registra ` +
+    `${estado.aplicada === null ? 'nenhuma' : `a ${estado.aplicada}`}). ` +
+    'As telas que dependem delas vão falhar. Aplique com `npm run migrate`.'
+  );
 }

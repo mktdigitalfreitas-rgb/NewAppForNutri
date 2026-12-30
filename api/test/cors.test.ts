@@ -89,7 +89,32 @@ describe('problemasNasOrigens', () => {
 
   it('cala a boca quando está certo', () => {
     expect(problemasNasOrigens(`${SITE}, http://localhost:8081`)).toEqual([]);
-    expect(problemasNasOrigens('')).toEqual([]);
+  });
+
+  /**
+   * O apagão mudo pela porta mais comum (achado P8): a variável esquecida
+   * numa troca de hospedagem dava `corsOrigens: 0` e `corsAvisos: []`.
+   */
+  it('denuncia a lista VAZIA, que é a forma mais provável do apagão', () => {
+    for (const vazia of ['', '   ', ',,', ' , ']) {
+      const problemas = problemasNasOrigens(vazia);
+      expect(problemas).toHaveLength(1);
+      expect(problemas[0]).toContain('CORS_ORIGIN');
+      expect(problemas[0]).toMatch(/vazia|não foi configurada/);
+    }
+  });
+
+  it('denuncia a lista que ficou vazia porque nada nela era endereço', () => {
+    const problemas = problemasNasOrigens('localhost:8081, isto-nao-e-endereco');
+    // Um aviso por entrada errada, mais o aviso de que não sobrou nenhuma.
+    expect(problemas).toHaveLength(3);
+    expect(problemas[problemas.length - 1]).toContain('nenhuma origem válida');
+  });
+
+  it('a entrada consertável NÃO vira aviso de lista vazia', () => {
+    const problemas = problemasNasOrigens('https://dono.github.io/NewAppForNutri');
+    expect(problemas).toHaveLength(1);
+    expect(problemas[0]).toContain('caminho');
   });
 });
 

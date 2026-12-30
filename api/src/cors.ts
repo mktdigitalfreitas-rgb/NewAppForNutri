@@ -85,9 +85,11 @@ function normalizar(valor: string): string | null {
  */
 export function problemasNasOrigens(bruto: string): string[] {
   const problemas: string[] = [];
+  let entradas = 0;
   for (const pedaco of bruto.split(',')) {
     const limpo = pedaco.trim();
     if (limpo.length === 0) continue;
+    entradas += 1;
     const origem = normalizar(limpo);
     if (origem === null) {
       problemas.push(
@@ -104,6 +106,31 @@ export function problemasNasOrigens(bruto: string): string[] {
       );
     }
   }
+
+  /**
+   * A LISTA VAZIA, que é a forma mais provável do apagão.
+   *
+   * Um endereço com caminho é erro de quem leu o README; `CORS_ORIGIN`
+   * simplesmente esquecida é o que acontece numa troca de hospedagem, e dava
+   * `corsOrigens: 0` com `corsAvisos: []` — zero aviso para o estado em que
+   * NENHUM site consegue falar com a API. O sintoma é o mesmo de sempre
+   * (site mudo, nada no log), então o aviso tem de existir.
+   *
+   * Não é um erro em si: quem só usa o aplicativo do celular não precisa de
+   * CORS, e o texto diz isso. O que não pode é o silêncio.
+   */
+  if (listaDeOrigens(bruto).length === 0) {
+    problemas.push(
+      entradas === 0
+        ? 'CORS_ORIGIN está vazia ou não foi configurada: nenhum site de navegador ' +
+            'consegue falar com esta API. Se o painel web está no ar, configure o ' +
+            'endereço dele (com https://). Se só o aplicativo do celular usa a API, ' +
+            'pode ignorar este aviso.'
+        : 'CORS_ORIGIN foi configurada mas nenhuma origem válida sobrou dela: ' +
+            'nenhum site de navegador consegue falar com esta API.',
+    );
+  }
+
   return problemas;
 }
 

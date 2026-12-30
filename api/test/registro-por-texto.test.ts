@@ -166,6 +166,105 @@ describe('a rota POST /me/analyze-text', () => {
     );
   });
 
+  /**
+   * O ACHADO P7: errar o alimento é esperado numa busca por texto; errar
+   * CALADO não é. Cada caso abaixo é um dos que o fiscal encontrou.
+   */
+  describe('nada some em silêncio', () => {
+    it('"com" separa alimentos — a manteiga não evapora', async () => {
+      const r = await analisar('pão com manteiga');
+      // "pão" está na base de teste; "manteiga" não.
+      expect(r.body.items.map((i: { nomeNaBase: string }) => i.nomeNaBase)).toEqual([
+        'Pão, francês',
+      ]);
+      expect(r.body.naoReconhecidos).toEqual([
+        { texto: 'manteiga', motivo: 'sem_correspondencia' },
+      ]);
+    });
+
+    it('a frase inteira do achado: cada alimento aparece, item ou não reconhecido', async () => {
+      const r = await analisar('pão com manteiga e café com leite');
+      const citados =
+        r.body.items.length + r.body.naoReconhecidos.length;
+      // Quatro alimentos escritos, quatro destinos. Antes: UM item, e o resto
+      // sumia sem aparecer em lugar nenhum.
+      expect(citados).toBe(4);
+      expect(
+        JSON.stringify(r.body.naoReconhecidos).toLowerCase(),
+      ).toContain('manteiga');
+    });
+
+    it('"café" sozinho não é engolido pelo verbo', async () => {
+      // "café" é um dos verbos que indicam a refeição E um alimento. Tirar o
+      // verbo esvaziava o pedaço, que era descartado calado.
+      const r = await analisar('tomei café');
+      expect(r.body.items.length + r.body.naoReconhecidos.length).toBeGreaterThan(0);
+    });
+
+    it('a quantidade DEPOIS do alimento é lida, igual à de antes', async () => {
+      const depois = await analisar('arroz 250g');
+      const antes = await analisar('250 g de arroz');
+      for (const r of [depois, antes]) {
+        expect(r.body.items).toHaveLength(1);
+        expect(r.body.items[0].grams).toBe(250);
+        expect(r.body.items[0].quantidadeInformada).toBe(true);
+        // E o número NÃO fica no nome do item.
+        expect(r.body.items[0].name).not.toContain('250');
+      }
+      expect(depois.body.items[0].kcal).toBe(antes.body.items[0].kcal);
+    });
+
+    it('quantidade absurda não é cortada em silêncio', async () => {
+      const r = await analisar('arroz 10000g');
+      const item = r.body.items[0];
+      // O teto por item continua valendo (5 kg num prato já é absurdo)...
+      expect(item.grams).toBe(5000);
+      // ...mas a pessoa fica sabendo que o número dela não foi o usado.
+      expect(item.incerto).toBe(true);
+      expect(item.motivoDaIncerteza).toContain('10000');
+      expect(item.motivoDaIncerteza).toContain('5000');
+      expect(item.confidence).toBe('low');
+      expect(r.body.incertos).toBe(1);
+    });
+
+    it('o que sobrou do pedaço sem casar aparece, e o item vem incerto', async () => {
+      const r = await analisar('arroz branco integral');
+      expect(r.body.items).toHaveLength(1);
+      expect(r.body.items[0].incerto).toBe(true);
+      expect(r.body.items[0].motivoDaIncerteza).toContain('integral');
+      expect(r.body.naoReconhecidos).toEqual([
+        { texto: 'integral', motivo: 'sobrou_do_pedaco' },
+      ]);
+      expect(r.body.aviso).toContain('casou por pouco');
+    });
+
+    it('casamento inteiro NÃO vira alarme: o caminho normal segue limpo', async () => {
+      const r = await analisar('almocei arroz, feijão e um filé de frango');
+      expect(r.body.items).toHaveLength(3);
+      expect(r.body.items.every((i: { incerto: boolean }) => !i.incerto)).toBe(true);
+      expect(r.body.incertos).toBe(0);
+      expect(r.body.naoReconhecidos).toEqual([]);
+      expect(r.body.aviso).not.toContain('casou por pouco');
+    });
+
+    it('o escore do casamento aparece na resposta, sem mágica', async () => {
+      const r = await analisar('comi arroz');
+      expect(r.body.items[0].escore).toBeGreaterThan(0.5);
+      expect(r.body.items[0].escore).toBeLessThanOrEqual(1);
+    });
+
+    /**
+     * A regra que não pode afrouxar: honestidade sobre o ALIMENTO não abriu
+     * porta para número inventado. O que é incerto continua vindo da TACO.
+     */
+    it('item incerto continua com nutriente de tabela, nunca de chute', async () => {
+      const r = await analisar('arroz branco integral');
+      expect(r.body.items[0].source).toBe('taco');
+      expect(r.body.items[0].food_id).toBeGreaterThan(0);
+      expect(r.body.items[0].kcal).toBe(128);
+    });
+  });
+
   it('sugere a refeição pelo verbo, sem decidir por ninguém', async () => {
     expect((await analisar('jantei arroz')).body.refeicaoSugerida).toBe('Jantar');
     expect((await analisar('comi arroz')).body.refeicaoSugerida).toBeNull();

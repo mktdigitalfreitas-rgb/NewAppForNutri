@@ -20,7 +20,12 @@ import {
   upsertWeight,
 } from '../data/logs.js';
 import { countUnread, createMessage, listMessages, markMessagesRead } from '../data/messages.js';
-import { marcarItem, montarListaDeCompras } from '../data/lista-de-compras.js';
+import {
+  contarMarcacoes,
+  marcarItem,
+  montarListaDeCompras,
+  MAX_MARCACOES_POR_SEMANA,
+} from '../data/lista-de-compras.js';
 import { segundaDaSemana } from '../data/resumo-da-carteira.js';
 import {
   acharRecibo,
@@ -783,7 +788,19 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
    *    sugerida por nós" — a tela tem de mostrar isso e deixar corrigir.
    *  - `naoReconhecidos` são os alimentos que não estão na base. Eles NÃO
    *    viram item e não entram em conta nenhuma: chutar uma caloria para eles
-   *    seria o silêncio que o PRD §2.4 proíbe.
+   *    seria o silêncio que o PRD §2.4 proíbe. Cada um traz um `motivo`:
+   *    `sem_correspondencia` (nada na base casou com esse texto) ou
+   *    `sobrou_do_pedaco` (casou um alimento, mas estas palavras ficaram de
+   *    fora — "sanduíche de presunto" vira presunto, e "sanduíche" aparece
+   *    aqui). A tela DEVE mostrar os dois, para a pessoa escolher da base ou
+   *    registrar à mão.
+   *  - `incerto: true` é o item que casou POR POUCO: o escore ficou perto do
+   *    limiar, sobrou texto sem casar, ou a quantidade escrita passou do teto
+   *    por item. `motivoDaIncerteza` traz a frase pronta e `confidence` desce
+   *    para `low`. A tela DEVE perguntar antes de somar — errar o alimento é
+   *    esperado numa busca por texto; errar calado não é (achado P7).
+   *  - `incertos` conta esses itens, e `escore` (0 a 1) mostra o quanto o nome
+   *    casou, para não haver mágica.
    *
    * Não gasta cota de IA porque não chama IA (ver `src/analysis/texto.ts`), e
    * por isso funciona também no servidor sem chave — que é o caminho que o
@@ -813,6 +830,11 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
               grams: item.grams,
               source: item.source,
               quantidadeInformada: item.quantidadeInformada,
+              // A incerteza sobre o ALIMENTO não é número: ela vale mesmo com
+              // as calorias desligadas, porque a pergunta continua sendo "é
+              // esse alimento mesmo?".
+              incerto: item.incerto,
+              motivoDaIncerteza: item.motivoDaIncerteza,
             })),
     };
   });
@@ -1054,10 +1076,22 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /** Marcar e desmarcar no corredor do mercado. */
+  /**
+   * Marcar e desmarcar item da lista.
+   *
+   * **Os tetos.** Esta é a única coisa que o paciente grava sem nenhuma
+   * revisão de ninguém, e a rota aceitava chave de 120 caracteres e semana
+   * qualquer — dava para encher `shopping_checks` de linhas, cada uma
+   * pequena, sem fim. Então: a chave cabe no maior nome de item que o plano
+   * produz (`itensDoTextoDoPlano` corta em 80), a semana tem de estar numa
+   * janela em volta de hoje, e há um teto de marcações por semana. Nenhuma
+   * lista de compras de verdade chega perto; quem chega está enchendo a
+   * tabela de propósito.
+   */
   app.post('/me/shopping-list/check', { preHandler: requirePatient }, async (request) => {
     const body = z
       .object({
-        itemKey: z.string().trim().min(1).max(120),
+        itemKey: z.string().trim().min(1).max(80),
         checked: z.boolean().default(true),
         weekStart: isoDate.optional(),
       })
@@ -1070,6 +1104,30 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const semana = segundaDaSemana(body.weekStart ?? todayUtc());
+    /**
+     * A janela de semanas. Para trás, o bastante para a pessoa olhar o
+     * histórico de um semestre; para frente, a semana que vem e um pouco
+     * mais, porque ninguém faz a compra de agosto em janeiro.
+     */
+    const hoje = segundaDaSemana(todayUtc());
+    if (semana < addDays(hoje, -7 * 26) || semana > addDays(hoje, 7 * 8)) {
+      throw badRequest('Essa semana está fora do período da lista de compras.');
+    }
+
+    /**
+     * O teto só barra o que ACRESCENTA: desmarcar sempre funciona, senão
+     * alguém que bateu no teto ficaria sem como limpar a própria lista.
+     */
+    if (body.checked) {
+      const jaMarcados = await contarMarcacoes(app.db, patient.id, semana);
+      if (jaMarcados >= MAX_MARCACOES_POR_SEMANA) {
+        throw badRequest(
+          `Você já marcou ${MAX_MARCACOES_POR_SEMANA} itens nesta semana, que é o limite. ` +
+            'Desmarque algum para marcar outro.',
+        );
+      }
+    }
+
     const chave = await marcarItem(app.db, {
       patientId: patient.id,
       weekStart: semana,

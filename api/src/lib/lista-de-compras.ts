@@ -112,6 +112,18 @@ const UNIDADES: Array<{ unidade: Unidade; formas: string[] }> = [
   { unidade: 'copo', formas: ['copo', 'copos'] },
 ];
 
+/**
+ * A unidade que esta palavra nomeia, ou `null` quando não é unidade.
+ *
+ * Exportada porque o registro por texto livre lê quantidade também no FIM do
+ * pedaço ("arroz 250g"), e duas tabelas de unidades divergiriam na primeira
+ * correção.
+ */
+export function unidadeDaPalavra(palavra: string): Unidade | null {
+  const limpa = normalize(palavra);
+  return UNIDADES.find((u) => u.formas.includes(limpa))?.unidade ?? null;
+}
+
 export interface Quantidade {
   valor: number;
   unidade: Unidade;
