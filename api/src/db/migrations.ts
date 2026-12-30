@@ -800,4 +800,55 @@ CREATE INDEX IF NOT EXISTS idx_compras_semana
 ALTER TABLE shopping_checks ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 13,
+    name: 'expurgo_que_roda_sozinho',
+    sql: `
+-- O EXPURGO QUE RODA SOZINHO.
+--
+-- \`expurgarRemocoesVencidas\` tinha UM chamador: \`POST /automations/run\`, que
+-- alguém precisa bater. Em produção, sem cron em lugar nenhum, "removido é
+-- removido" era mentira: a linha e a foto ficavam guardadas, invisíveis,
+-- indefinidamente. Dado de saúde que a pessoa mandou apagar e que não some é
+-- exatamente o que a LGPD não permite.
+--
+-- Duas tabelas pequenas resolvem, sem processo vivo e sem ninguém abrir tela:
+
+-- 1) O RELÓGIO COMPARTILHADO. A função de borda não tem memória entre
+-- requisições, e existem vários processos ao mesmo tempo. O banco é o único
+-- lugar onde "a última limpeza foi às 14h" é verdade para todos. A tomada do
+-- serviço é um UPDATE condicionado: dois processos tentando, só um pega.
+CREATE TABLE IF NOT EXISTS maintenance_jobs (
+  job         text        PRIMARY KEY,
+  -- Quando a corrida atual começou. Uma corrida que ficou pendurada (processo
+  -- morto no meio) é retomada depois do tempo de expiração — por isso o
+  -- começo é guardado, e não só o fim.
+  started_at  timestamptz,
+  finished_at timestamptz,
+  last_error  text
+);
+
+ALTER TABLE maintenance_jobs ENABLE ROW LEVEL SECURITY;
+
+-- 2) A FILA DE FOTOS A APAGAR.
+--
+-- Apagar a linha do banco e o arquivo do armazenamento são duas operações em
+-- dois sistemas: a segunda pode falhar, ou o processo pode ser congelado no
+-- meio dela (é serverless). Sem fila, o arquivo — que é uma FOTO DE COMIDA
+-- de uma pessoa identificada — ficaria no armazenamento para sempre, órfão,
+-- sem nenhuma linha apontando para ele e portanto sem ninguém que soubesse
+-- que ele existe. A fila é gravada na MESMA passagem que apaga a linha, e a
+-- entrada só sai depois que o armazenamento confirmou.
+CREATE TABLE IF NOT EXISTS photo_deletions (
+  file       text        PRIMARY KEY,
+  queued_at  timestamptz NOT NULL DEFAULT now(),
+  attempts   integer     NOT NULL DEFAULT 0,
+  last_error text
+);
+
+CREATE INDEX IF NOT EXISTS idx_fotos_a_apagar ON photo_deletions (queued_at);
+
+ALTER TABLE photo_deletions ENABLE ROW LEVEL SECURITY;
+`,
+  },
 ];

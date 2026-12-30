@@ -18,6 +18,7 @@ import { photoRoutes } from './routes/photos.js';
 import { erroParaLog } from './security/logs.js';
 import { chaveDeLimite } from './security/limites.js';
 import { origemPermitida, problemasNasOrigens, varyComOrigin } from './cors.js';
+import { rodarManutencao } from './automations/manutencao.js';
 
 export interface BuildOptions {
   /** Banco já aberto (os testes passam um PGlite em memória). */
@@ -41,6 +42,16 @@ export interface BuildOptions {
    * que precisa ser provada nos dois estados (dentro e fora da lista).
    */
   corsOrigins?: string[];
+  /**
+   * A manutenção periódica (expurgo das remoções vencidas) pegando carona nas
+   * requisições. Desligada nos testes por padrão; o teste que a prova liga.
+   */
+  manutencaoAutomatica?: boolean;
+  /**
+   * Os tempos da manutenção. Os testes encurtam o intervalo para provar o
+   * batimento sem esperar uma hora.
+   */
+  manutencao?: { intervaloMinutos?: number; expiracaoMinutos?: number; maxFotos?: number };
 }
 
 export async function buildApp(options: BuildOptions = {}): Promise<FastifyInstance> {
@@ -81,6 +92,48 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
    * a subida porque um processo que não sobe não responde o `/health`, e é
    * justamente o `/health` que precisa explicar o que está faltando.
    */
+  /**
+   * O BATIMENTO DA MANUTENÇÃO.
+   *
+   * O expurgo das remoções vencidas tinha um chamador só — a nutricionista
+   * tocando "rodar agora" —, então em produção o dado que a paciente mandou
+   * apagar ficava guardado indefinidamente (LGPD art. 18). Não há processo
+   * vivo numa função de borda, então o relógio pega carona no único evento
+   * garantido: uma requisição qualquer. O banco guarda a hora da última
+   * corrida; a memória do processo só serve para não perguntar ao banco a
+   * cada requisição. Ver `src/automations/manutencao.ts`.
+   */
+  if (options.manutencaoAutomatica ?? config.manutencaoAutomatica) {
+    const opcoesDaManutencao = {
+      intervaloMinutos: options.manutencao?.intervaloMinutos ?? config.manutencaoIntervaloMinutos,
+      expiracaoMinutos: options.manutencao?.expiracaoMinutos ?? config.manutencaoExpiracaoMinutos,
+      maxFotos: options.manutencao?.maxFotos ?? config.manutencaoMaxFotos,
+    };
+    // Um minuto de folga entre duas perguntas ao banco, por processo. Com o
+    // intervalo em 60 min isso é, no pior caso, uma consulta por minuto —
+    // nada perto de uma por requisição.
+    const folgaEntrePerguntas = Math.min(60_000, opcoesDaManutencao.intervaloMinutos * 60_000);
+    let proximaPergunta = 0;
+    app.addHook('onRequest', async () => {
+      const agora = Date.now();
+      if (agora < proximaPergunta) return;
+      proximaPergunta = agora + folgaEntrePerguntas;
+      try {
+        const resultado = await rodarManutencao(db, app.photos, opcoesDaManutencao, (_file, erro) =>
+          // O NOME DO ARQUIVO não entra no log: ele é a chave que dá acesso à
+          // imagem (§4/A2). Só o motivo.
+          app.log.error({ err: erro }, 'falha ao apagar foto expurgada do armazenamento'),
+        );
+        if (resultado.rodou && (resultado.refeicoes || resultado.pesagens || resultado.fotosApagadas)) {
+          app.log.info({ expurgo: resultado }, 'manutenção: remoções vencidas apagadas');
+        }
+      } catch (erro) {
+        // Manutenção que falha não pode derrubar a requisição de ninguém.
+        app.log.error({ err: erro }, 'manutenção periódica falhou');
+      }
+    });
+  }
+
   const esquemaNaSubida = await conferirEsquema(db).catch(() => null);
   const avisoDoEsquema = esquemaNaSubida ? avisoDeEsquema(esquemaNaSubida) : null;
   if (avisoDoEsquema) app.log.error(`[esquema] ${avisoDoEsquema}`);

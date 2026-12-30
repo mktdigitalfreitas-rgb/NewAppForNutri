@@ -120,6 +120,31 @@ export const config = {
   localDbDir: env.LOCAL_DB_DIR ?? path.resolve(process.cwd(), '.banco-local'),
 
   /**
+   * A MANUTENÇÃO QUE RODA SOZINHA (expurgo das remoções vencidas).
+   *
+   * Sem isto, o expurgo só acontecia quando alguém abria a tela e tocava
+   * "rodar agora" — e "removido é removido" virava promessa vazia. Como não
+   * há processo vivo numa função de borda, o batimento pega carona nas
+   * requisições que já chegam; o banco é quem guarda a hora da última corrida
+   * (ver `src/automations/manutencao.ts`).
+   *
+   * Desligada nos testes por padrão: cada arquivo de teste tem o seu banco, e
+   * uma limpeza correndo por baixo tiraria a previsibilidade deles. O teste
+   * que prova a manutenção a liga de propósito.
+   */
+  manutencaoAutomatica: bool(env.MANUTENCAO_AUTOMATICA, !isTest),
+  /** Minutos entre uma limpeza e outra. */
+  manutencaoIntervaloMinutos: int(env.MANUTENCAO_INTERVALO_MINUTOS, 60),
+  /** Depois de quantos minutos uma limpeza pendurada é dada como morta. */
+  manutencaoExpiracaoMinutos: int(env.MANUTENCAO_EXPIRACAO_MINUTOS, 15),
+  /**
+   * Teto de fotos apagadas por corrida. Existe porque a limpeza acontece
+   * DENTRO da requisição de alguém: o que passar do teto fica na fila para a
+   * corrida seguinte, e ninguém espera por uma faxina grande.
+   */
+  manutencaoMaxFotos: int(env.MANUTENCAO_MAX_FOTOS, 20),
+
+  /**
    * Supabase Storage, onde ficam as fotos das refeições.
    *
    * Sem estas variáveis a API grava as fotos em disco (`uploadsDir`). Em

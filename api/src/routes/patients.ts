@@ -56,7 +56,8 @@ import {
 } from '../data/plan.js';
 import { listIntakeAnswers } from '../data/intake.js';
 import { listarMarcos } from '../data/marcos.js';
-import { expurgarRemocoesVencidas } from '../data/remocoes.js';
+import { expurgarRemocoesVencidas, tamanhoDaFilaDeFotos } from '../data/remocoes.js';
+import { drenarFilaDeFotos } from '../automations/manutencao.js';
 import { lerResumo, listarResumos, segundaDaSemana } from '../data/resumo-da-carteira.js';
 import { parseItems, type PatientWithUser } from '../data/types.js';
 import { PREFIRO_NAO_RESPONDER } from '../intake/perguntas.js';
@@ -66,8 +67,6 @@ import { addDays, ageFromBirthDate, isIsoDate, todayUtc } from '../lib/dates.js'
 import { ACTIVITY_LABELS, estimateEnergy, fatFreeMass } from '../lib/energy.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { generateTempPassword, hashPassword } from '../lib/password.js';
-import { deletePhoto } from '../lib/photos.js';
-import { esquecerFoto } from '../security/fotos.js';
 import { serieComTendencia } from '../lib/tendencia-de-peso.js';
 import { recursoDaRota, registrarAcesso } from '../security/auditoria.js';
 import { canAccessPatient, requireNutritionist } from './guards.js';
@@ -519,18 +518,29 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
      * reencontra. Ficaria pior ao contrário — apagar a foto e manter a linha.
      */
     const expurgo = await expurgarRemocoesVencidas(app.db, { nutritionistId: request.auth.sub });
-    for (const arquivo of expurgo.fotos) {
-      try {
-        await deletePhoto(app.photos, arquivo);
-        await esquecerFoto(app.db, arquivo);
-      } catch (erro) {
-        request.log.error({ err: erro }, 'falha ao apagar foto de refeição expurgada');
-      }
-    }
+    /**
+     * As fotos saem pela FILA, a mesma que a manutenção automática drena.
+     * Antes era um laço aqui, e uma falha do armazenamento deixava o arquivo
+     * órfão para sempre — sem nenhuma linha apontando para ele, ninguém
+     * saberia que ele existe. Agora a entrada só sai da fila quando o
+     * armazenamento confirma, e o que falhar é retentado na corrida seguinte.
+     */
+    const fotosApagadas = await drenarFilaDeFotos(
+      app.db,
+      app.photos,
+      Math.max(expurgo.fotos.length, config.manutencaoMaxFotos),
+      (_arquivo, erro) =>
+        request.log.error({ err: erro }, 'falha ao apagar foto de refeição expurgada'),
+    );
 
     return {
       ...resultado,
-      expurgo: { refeicoes: expurgo.refeicoes, pesagens: expurgo.pesagens },
+      expurgo: {
+        refeicoes: expurgo.refeicoes,
+        pesagens: expurgo.pesagens,
+        fotosApagadas,
+        fotosNaFila: await tamanhoDaFilaDeFotos(app.db),
+      },
     };
   });
 

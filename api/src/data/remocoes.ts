@@ -362,7 +362,20 @@ export async function expurgarRemocoesVencidas(
         'SELECT photo_file FROM meal_logs WHERE id = @id AND deleted_at IS NOT NULL',
         { id: recibo.entity_id },
       );
-      if (linha?.photo_file) fotos.push(linha.photo_file);
+      if (linha?.photo_file) {
+        fotos.push(linha.photo_file);
+        /**
+         * A foto entra na FILA antes de a linha sair.
+         *
+         * Apagar a linha e apagar o arquivo são dois sistemas diferentes: o
+         * armazenamento pode falhar, e o processo pode ser congelado no meio
+         * (é serverless). Sem a fila, o arquivo — uma foto de comida de uma
+         * pessoa identificada — ficaria no armazenamento para sempre, sem
+         * nenhuma linha apontando para ele, ou seja, sem ninguém que soubesse
+         * que ele existe. Enfileirado, o pior caso é apagar com atraso.
+         */
+        await enfileirarFotoParaApagar(db, linha.photo_file);
+      }
       refeicoes += await db.run(
         'DELETE FROM meal_logs WHERE id = @id AND deleted_at IS NOT NULL',
         { id: recibo.entity_id },
@@ -381,6 +394,52 @@ export async function expurgarRemocoesVencidas(
   }
 
   return { refeicoes, pesagens, fotos };
+}
+
+/**
+ * Põe o arquivo na fila de exclusão do armazenamento.
+ *
+ * Idempotente: a mesma foto enfileirada duas vezes é uma linha só.
+ */
+export async function enfileirarFotoParaApagar(db: Db, file: string): Promise<void> {
+  await db.run(
+    `INSERT INTO photo_deletions (file) VALUES (@file) ON CONFLICT (file) DO NOTHING`,
+    { file },
+  );
+}
+
+/** As próximas fotos a apagar, da mais antiga para a mais nova. */
+export async function fotosNaFilaDeExclusao(db: Db, limite = 20): Promise<string[]> {
+  const linhas = await db.all<{ file: string }>(
+    'SELECT file FROM photo_deletions ORDER BY attempts ASC, queued_at ASC LIMIT @limite',
+    { limite },
+  );
+  return linhas.map((linha) => linha.file);
+}
+
+/** O armazenamento confirmou: a entrada sai da fila. */
+export async function fotoApagadaDaFila(db: Db, file: string): Promise<void> {
+  await db.run('DELETE FROM photo_deletions WHERE file = @file', { file });
+}
+
+/**
+ * A tentativa falhou: conta a tentativa e guarda o motivo.
+ *
+ * A entrada CONTINUA na fila, de propósito — uma foto que não some é um
+ * problema que precisa insistir, não desistir. `attempts` ordena a fila para
+ * o fim, para que uma foto problemática não impeça as outras de saírem.
+ */
+export async function falhaAoApagarFoto(db: Db, file: string, erro: string): Promise<void> {
+  await db.run(
+    `UPDATE photo_deletions SET attempts = attempts + 1, last_error = @erro WHERE file = @file`,
+    { file, erro: erro.slice(0, 300) },
+  );
+}
+
+/** Quantas fotos ainda esperam o armazenamento. */
+export async function tamanhoDaFilaDeFotos(db: Db): Promise<number> {
+  const linha = await db.get<{ total: number }>('SELECT COUNT(*)::int AS total FROM photo_deletions');
+  return Number(linha?.total ?? 0);
 }
 
 /**
