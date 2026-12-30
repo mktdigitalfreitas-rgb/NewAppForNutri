@@ -53,12 +53,22 @@ export interface OpcoesDaChamada {
   token?: string | null;
   corpo?: unknown;
   metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
-  /** Em segundos. A análise de foto é lenta, então ela pede mais. */
+  /**
+   * Em segundos. A análise de foto é lenta, então ela pede mais (90); a
+   * confirmação da sessão na abertura pede menos (8), porque ninguém está
+   * esperando por ela.
+   *
+   * O padrão era **20 s**, e era demais: é mais tempo do que qualquer pessoa
+   * passa olhando uma tela parada antes de concluir que o app travou. Numa
+   * rede que vai mal, acertar em 18 s e falhar em 12 s dão na mesma para quem
+   * está olhando — e falhar mostra o aviso com o botão "Tentar de novo", que
+   * ao menos é uma saída.
+   */
   tempoLimite?: number;
 }
 
 export async function chamarApi<T>(caminho: string, opcoes: OpcoesDaChamada = {}): Promise<T> {
-  const { token, corpo, metodo = 'GET', tempoLimite = 20 } = opcoes;
+  const { token, corpo, metodo = 'GET', tempoLimite = 12 } = opcoes;
 
   // Token vazio é o que `useToken` devolve numa tela protegida sem sessão —
   // durante o instante entre sair da conta e a entrada aparecer. `null` é o
