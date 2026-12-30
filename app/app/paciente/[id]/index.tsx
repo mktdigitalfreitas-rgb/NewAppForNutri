@@ -19,6 +19,7 @@ import {
 } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
 import { t, type Chave } from '@/i18n';
+import { fecharFicha } from '@/funcionalidades/pacientes/fechar-ficha';
 import { BlocoDaTriagem } from '@/funcionalidades/triagem/bloco-da-ficha';
 import { textoDoMarco } from '@/funcionalidades/marcos/catalogo';
 import { useToken } from '@/estado/sessao';
@@ -205,7 +206,7 @@ export default function Ficha() {
         <Tela comBarraDeAbas={false}>
           <Botao titulo={t('fichaIndex.voltar')} variante="texto"
           icone="chevron-back"
-          onPress={() => router.back()}
+          onPress={() => fecharFicha(router)}
           style={{ alignSelf: 'flex-start' }}
         />
           <Aviso texto={erro ?? t('fichaIndex.naoEncontrado')} />
@@ -233,7 +234,7 @@ export default function Ficha() {
         <Linha style={{ justifyContent: 'space-between' }}>
           <Botao titulo={t('fichaIndex.voltarParaPacientes')} variante="texto"
           icone="chevron-back"
-          onPress={() => router.back()}
+          onPress={() => fecharFicha(router)}
           style={{ alignSelf: 'flex-start' }}
         />
           {ficha.status === 'pending' ? (

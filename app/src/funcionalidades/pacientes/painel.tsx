@@ -7,6 +7,7 @@ import { primeiroNome } from '@/formato';
 import { t } from '@/i18n';
 import { FAIXA_DO_TOPO, espaco, sombraDoTema, useCores, useForma } from '@/tema';
 import { BotaoDeAjustes } from '@/ui';
+import { fecharFicha } from './fechar-ficha';
 import { LARGURA_DA_FICHA_SOBREPOSTA, devePorSobreposta } from './forma-do-painel';
 import { ListaDePacientes, useEstadoDaLista, type EstadoDaLista } from './lista-de-pacientes';
 
@@ -109,7 +110,8 @@ function PainelLargo({
     if (Platform.OS !== 'web' || !sobreposta) return;
     if (typeof document === 'undefined') return;
     const aoTeclar = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') router.back();
+      if (evento.key !== 'Escape') return;
+      fecharFicha(router);
     };
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);
