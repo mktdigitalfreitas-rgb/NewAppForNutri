@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Font from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { Stack, useRouter, useSegments } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Carregando } from '@/componentes/base';
+import { marcar } from '@/estado/abertura';
 import { decidirRota } from '@/estado/rota-inicial';
 import { ProvedorDeSessao, useSessao } from '@/estado/sessao';
 import { useAparenciaGuardada } from '@/funcionalidades/aparencia';
@@ -39,6 +41,24 @@ function Roteador() {
     });
     if (decisao.tipo === 'ir') router.replace(decisao.para as never);
   }, [carregando, token, usuario, segmentos, router]);
+
+  // A splash sai quando há CONTEÚDO, e não antes. Ver `esconderSplash`.
+  // A medição da abertura (`src/estado/abertura.ts`): o marco só vale quando
+  // há CONTEÚDO na frente da pessoa, e não quando o provedor terminou de
+  // montar. Por isso é aqui, no quadro seguinte ao primeiro commit da pilha.
+  useEffect(() => {
+    if (carregando) {
+      // Rede de segurança: se a sessão travar (confirmação antes da tela, numa
+      // rede ruim), a splash não pode ficar presa para sempre. Depois disto
+      // ela sai e a pessoa vê "Abrindo…", que ao menos se mexe.
+      const relogio = setTimeout(() => void esconderSplash(), ESPERA_MAXIMA_DA_SPLASH);
+      return () => clearTimeout(relogio);
+    }
+    requestAnimationFrame(() => {
+      marcar('primeira-tela');
+      void esconderSplash();
+    });
+  }, [carregando]);
 
   if (carregando) return <Carregando texto={t('comum.abrindo')} />;
 
@@ -85,28 +105,75 @@ function Aplicativo() {
   );
 }
 
+/**
+ * A splash fica no ar até a primeira tela existir.
+ *
+ * Sem isto, a sequência real que o dono via era: splash nativa → **tela
+ * vazia** → "Abrindo…" → conteúdo. O vazio do meio é a janela entre a splash
+ * sumir sozinha (o padrão) e o React ter o que desenhar — e é justamente ela
+ * que parece travamento. Segurando a splash, a pessoa sai da marca do app
+ * direto para o conteúdo.
+ *
+ * Fica no escopo do módulo, sem `await`, como a documentação do
+ * `expo-splash-screen` pede: dentro de um componente ou efeito a chamada
+ * chegaria tarde, com a splash já escondida.
+ */
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+/** Depois disto a splash sai de qualquer jeito. Ver o efeito do `Roteador`. */
+const ESPERA_MAXIMA_DA_SPLASH = 2500;
+
+let splashEscondida = false;
+async function esconderSplash(): Promise<void> {
+  if (splashEscondida) return;
+  splashEscondida = true;
+  try {
+    await SplashScreen.hideAsync();
+  } catch {
+    // Já escondida, ou plataforma sem splash (web em desenvolvimento).
+  }
+}
+
 // Antes de qualquer tela existir: erro em função assíncrona ou em resposta a
 // um toque não passa por barreira de React, e na versão de release derruba o
 // app sem deixar rastro. Aqui ele fica gravado para a abertura seguinte.
 instalarCapturaDeFalhas();
 
 export default function Raiz() {
-  const [fontesProntas, setFontesProntas] = useState(false);
   const { carregada, aparencia, guardarTema, guardarMovimento, guardarTransparencia } =
     useAparenciaGuardada();
 
-  // Os ícones são uma fonte. Sem esperar por ela, a primeira tela pisca com
-  // quadradinhos no lugar de cada ícone.
+  /**
+   * Os ícones são uma fonte — 389.724 B de `Ionicons.ttf`.
+   *
+   * Isto ESPERAVA pela fonte antes de desenhar o primeiro pixel, para que
+   * nenhum ícone piscasse como quadradinho. O preço era alto demais: a fonte
+   * inteira, lida e decodificada, na frente de toda a interface.
+   *
+   * **A escolha, e o que se perde.** Carregar sem bloquear. O texto, os
+   * números e os botões aparecem imediatamente; os ícones podem aparecer um
+   * instante depois — no nativo, o que se vê nesse intervalo é o espaço do
+   * ícone vazio (o `@expo/vector-icons` não desenha nada enquanto a família
+   * não existe), e não um quadradinho. No Android e no iOS a mesma fonte
+   * também vai EMBUTIDA no binário pelo plugin `expo-font` (`app.json`), e aí
+   * o intervalo é zero: `loadAsync` encontra a família já registrada. O
+   * carregamento continua aqui porque é ele que cobre a web e qualquer caso em
+   * que o embutido não pegue.
+   */
   useEffect(() => {
     Font.loadAsync(Ionicons.font)
       .catch(() => undefined)
-      .finally(() => setFontesProntas(true));
+      .finally(() => marcar('fontes'));
   }, []);
 
   // Esperar a leitura do disco não é zelo: o provedor lê a preferência uma
   // única vez, na montagem. Montar antes fixaria "sistema" até o app ser
   // fechado e aberto de novo.
-  if (!fontesProntas || !carregada) return null;
+  useEffect(() => {
+    if (carregada) marcar('aparencia');
+  }, [carregada]);
+
+  if (!carregada) return null;
 
   // A rede fica POR FORA dos provedores de propósito: se o erro nascer no
   // tema, uma tela de erro montada por dentro dele cairia junto.

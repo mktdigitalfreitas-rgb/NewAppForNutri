@@ -59,6 +59,14 @@
       "expo-router",
       "expo-secure-store",
       [
+        "expo-font",
+        {
+          "fonts": [
+            "node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf"
+          ]
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "O app precisa das suas fotos para você registrar uma refeição por foto.",
