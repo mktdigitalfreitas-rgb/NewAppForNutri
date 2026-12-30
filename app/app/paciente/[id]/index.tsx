@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
@@ -31,6 +31,8 @@ interface RespostaDaFicha {
   lastActivityDate: string | null;
   ageYears: number | null;
   analysisCorrections: number;
+  /** A triagem do primeiro acesso está ligada no servidor? */
+  intakeEnabled?: boolean;
 }
 
 /**
@@ -301,7 +303,9 @@ export default function Ficha() {
           Não renderiza nada enquanto o arquivo de perguntas do servidor
           estiver vazio: a função some de ponta a ponta (decisão §23).
         */}
-        <BlocoDaTriagem pacienteId={id} aoMudarChaves={recarregar} />
+        {dados.intakeEnabled ? (
+          <BlocoDaTriagem pacienteId={id} aoMudarChaves={recarregar} />
+        ) : null}
 
         <Cartao style={{ gap: espaco.lg }}>
           <Txt tipo="secao">{t('fichaIndex.oQueEleVe')}</Txt>
