@@ -5,6 +5,285 @@ copiado: cada linha tem o comando que eu rodei e a saída que eu vi.
 
 ---
 
+# PORTÃO 6 — Rodada 10 (30/12/2026) · portão de publicação
+
+Commit auditado: **`4737797`** (34 arquivos, +1.779/−121). A rodada nasceu das
+três ressalvas que eu abri no Portão 5, então metade do trabalho foi conferir
+**como** elas foram fechadas, e não se foram.
+
+## Veredito
+
+- **Código da rodada: APROVADO COM RESSALVAS.** `npm run check` **VERDE**
+  (2 avisos conhecidos), rodado por mim do zero; `npx expo export --platform
+  android` limpo; API subida e exercitada por `curl`. As três ressalvas do
+  Portão 5 estão de fato fechadas, e os números publicados de contraste são
+  verdade — eu recalculei os 16 e bateram.
+- **Publicação: LIBERADA depois de P1** (uma linha de documento). Nada no APK
+  está errado. O que eu encontrei de pior não é regressão: são **três pedaços
+  de código novo sem nenhum chamador**, dois deles com teste verde, e um deles
+  é exatamente a ressalva A1 do Portão 5 **reaberta** — o conserto foi
+  construído e ligado em ninguém.
+
+## O quadro que eu rodei
+
+```
+api:testes ok (36s) · api:tipos ok · api:build ok · borda:{tipos,fumaca} ok
+api:semente ok · api:eval ok · app:testes ok (126 em 15 arquivos) · app:tipos ok
+app:lint ok · app:textos ok · api:automacoes ok · app:marca ok
+api:documento ok · api:alimentos ok · atualizacoes:{testes,tipos,apk} ok
+app:expo-doctor AVISO (exige exp.host/api.expo.dev, bloqueado nesta rede)
+api:auditoria ok · app:auditoria AVISO (domutils alto, minimatch moderado)
+VERDE (com 2 aviso(s))
+```
+
+`npx expo export --platform android` → **4.812.295 B** de bytecode + 28 assets
+(Ionicons.ttf = 390 kB). API em `localhost:3333`: `/health` 200,
+`/auth/login` 200 (token de 181 B), `/auth/me` 200, `/patients` 200 com os três
+pacientes da semente. **Não verificado:** câmera, push, aparelho real, iOS.
+
+## 1. "Sem vidro" agora é opaco de verdade — ✅ verificado
+
+Caminho inteiro conferido, não só o token:
+
+- `molduraOpaca` existe nos dois temas (`cores.ts:93,149`) e é **o único**
+  token opaco de moldura; `grep` mostra que só `superficie-de-vidro.tsx:69` e
+  `cartao-vidro.tsx:68` escolhem material. Nenhuma tela escreve cor de vidro.
+- A recusa da pessoa chega lá: `aparencia/index.ts` → `_layout.tsx:118` →
+  `ProvedorDeAparencia` → `ProvedorDeVidro` → `motivoGlobalDoVidro` →
+  `'preferencia'` → `superficieOpaca` → `true`.
+- "Reduzir transparência" do sistema chega lá: `vidro.tsx:137-152` lê
+  `AccessibilityInfo.isReduceTransparencyEnabled` **e** assina
+  `reduceTransparencyChanged` → `'sistema'` → opaca.
+- A **ordem** é a que importa e está certa: `preferencia` > `sistema` >
+  `plataforma` > `fps` (`decisao-do-vidro.ts:79-85`). Sem essa ordem, no
+  Android `'plataforma'` venceria e "Sem vidro" continuaria translúcido. Mutei a
+  ordem (fps na frente da pessoa) e **dois testes ficaram vermelhos**.
+- `GlassCard` obedece à **mesma função** (`superficieOpaca`), com o motivo
+  global em vez do por-superfície, e tira junto o `backdrop-filter` da web
+  (`cartao-vidro.tsx:64,71`). A `Folha` também é `GlassSurface camada="folha"`.
+
+**Não verificado:** que `reduceTransparencyChanged` dispare num iPhone real, e
+que `AccessibilityInfo` no Android não reclame do nome do evento. É código de
+plataforma, não tenho aparelho.
+
+## 2. A opção do meio saiu, e a migração não trava — ✅ verificado, com uma ressalva de honestidade
+
+A chave tem duas opções (`seletor.tsx:97-108`), o rótulo `transparenciaVidro`
+saiu do i18n e não sobrou nenhuma referência.
+
+Quem tinha `'vidro'` gravado **cai em `'sistema'` e vê o chip "Sistema"
+marcado** — não trava, não fica em branco. Mas o motivo é outro, e é o que eu
+cobro: **o `TRANSPARENCIAS.includes(...)` já fazia isso antes desta rodada.**
+`'vidro'` não está na lista, então o ramo de fallback sempre devolveu
+`'sistema'`. O ramo novo `TRANSPARENCIA_APOSENTADA` é literalmente
+equivalente a não existir, e o comentário que o acompanha —
+*"Sem isto, a pessoa abriria o app com a chave aparentemente em branco"*
+(`app/src/funcionalidades/aparencia/index.ts:39-46`) — **é falso**. É a mesma
+falta de rigor da ressalva 3 do portão passado, do lado do comentário em vez do
+lado do número.
+
+**Sem teste:** `sanear()` não é exportada, e nenhum dos 46 casos novos a toca.
+A migração que a rodada anuncia é a única coisa da rodada sem rede.
+
+## 3. Contraste a 0.94 — ✅ verificado, número por número, e eu concordo com a direção
+
+Recalculei com composição alfa + WCAG 2.1 sobre os tokens exatos
+(`/tmp/.../c.mjs`, fórmula conferida contra os pares antigos que já batiam):
+
+| par (fundo = moldura 0.94 sobre o pior conteúdo) | doc claro | eu | doc escuro | eu |
+| --- | --- | --- | --- | --- |
+| `texto` | 15.58 | **15.58** | 12.84 | **12.84** |
+| `textoFraco` (rótulo inativo) | 5.53 | **5.53** | 6.60 | **6.60** |
+| `principal` (rótulo ativo) | 4.65 | **4.65** | 6.44 | **6.44** |
+| `textoApagado` (reprovado) | 4.37 | **4.37** | 4.94 | **4.94** |
+
+| par (fundo = `molduraOpaca`) | doc claro | eu | doc escuro | eu |
+| --- | --- | --- | --- | --- |
+| `texto` | 17.80 | **17.80** | 15.08 | **15.08** |
+| `textoFraco` | 6.32 | **6.32** | 7.76 | **7.76** |
+| `principal` | 5.32 | **5.32** | 7.57 | **7.57** |
+| `textoApagado` | 4.99 | **4.99** | 5.80 | **5.80** |
+
+Os 16 batem na segunda casa. O contrafactual também: a 0.92 o escuro daria
+**12.07 / 6.21 / 6.05 / 4.64**, exatamente o que o documento confessa. E a
+tabela do `Avatar` e os pares gerais que eu amostrei (4.67 / 6.62 / 16.10 /
+4.99 / 3.51 / 1.24) também batem.
+
+**Sobre a direção.** Ele mudou o produto para casar com o documento, e eu
+concordo — nesta mudança. Dois motivos objetivos: (a) a mudança é
+**monotônica na direção segura**, mais opacidade só sobe contraste, então não
+existe par que piore e eu não preciso confiar na palavra dele; (b) os dois
+temas passaram a ter o mesmo número, e número único é mais difícil de
+divergir de novo do que dois. O conservador seria baixar o documento, e eu
+aceitaria também — o que eu **não** aceitaria era a terceira via, "ajusto o
+documento e deixo o escuro mais fino que o claro sem dizer por quê". Registro o
+limite: isto vale porque o alinhamento foi para o lado seguro. Alinhar código
+ao documento na direção que *reduz* margem seria reprovado na hora.
+
+### 🔴 P1 — o documento ainda se contradiz, na mesma página
+
+`docs/DESIGN.md:715-716` continua dizendo:
+
+> A superfície da moldura é `molduraVidro` — **94% no claro, 92% no escuro**.
+
+A 270 linhas de distância do parágrafo que anuncia a correção. É uma linha,
+é zero impacto no app, e é exatamente o defeito que a rodada existiu para
+fechar. **Dono: designer. Corrigir antes do commit de publicação.**
+
+## 4. O corte de desempenho — 🟡 real, pequeno, e não é o que o dono sente
+
+O gate existe e é o certo: `deveMedirFps` recusa quando `permitido === false`,
+e no Android `motivoGlobalDoVidro` devolve `'plataforma'`, logo não é permitido
+(`decisao-do-vidro.ts:138-152`, `vidro.tsx:194-200`). Mutei: apaguei
+`if (!entrada.permitido) return false;` e o teste ficou vermelho. O
+`useFrameCallback` ainda é **criado** em toda abertura, mas só registrado —
+`setActive(true)` é que custa, e está atrás do gate. Correto.
+
+**Agora o que eu fui procurar, porque o dono diz que não mudou.** Eu medi, não
+chutei:
+
+| suspeito | medida minha | veredito |
+| --- | --- | --- |
+| rota `/dev/gallery` avaliada na abertura (expo-router com `asyncRoutes: false` requer tudo) | exportei com e sem `app/dev/`: **4.812.295 B → 4.781.328 B** | **31 kB, 0,6%. Não é isto.** Fecho a pista. |
+| `fallbackToCacheTimeout` bloqueando no splash | `app.json:47` = **0** | não bloqueia |
+| reagendamento de lembretes na abertura | `contexto.tsx:119-126` só roda para `role === 'patient'`, e sem permissão concedida sai em 2 chamadas (`servico.ts:225-228`) | o dono é nutricionista: **não roda** |
+
+**O que sobrou, e é grande (dono: quem cuida da casca do app, não o designer):**
+
+1. `app/app/_layout.tsx:108` — `if (!fontesProntas || !carregada) return null;`.
+   A primeira renderização espera `Font.loadAsync(Ionicons.font)`, e
+   `Ionicons.ttf` tem **389.724 B** (confirmado no export). Nada é pintado
+   antes.
+2. `app/src/estado/sessao.tsx:126-150` — a cada abertura o app chama
+   `/auth/me` **antes de mostrar qualquer tela** (`Roteador` devolve
+   `<Carregando texto="Abrindo…"/>` enquanto `carregando`). O destino é uma
+   *edge function* do Supabase, que tem partida a frio, e o teto é o
+   `tempoLimite = 20` de `api/cliente.ts:61`: numa rede ruim a pessoa olha
+   "Abrindo…" por **até 20 segundos** toda vez que abre o app.
+3. Nenhum arquivo chama `SplashScreen.preventAutoHideAsync()` — o plugin está
+   em `app.json:72`, mas o splash some quando a raiz monta, e a raiz monta
+   devolvendo `null`. Sequência real: splash → **tela vazia** → "Abrindo…" →
+   conteúdo. Três estados antes do app, e o do meio parece travamento.
+
+Nada disso é regressão desta rodada e nada disso foi tocado por ela. Os 3,5 s
+de contagem de quadros eram reais, mas o dono não vai sentir diferença
+enquanto (1), (2) e (3) existirem. **Abrir tarefa de abertura do app para a
+próxima rodada, com dono, antes de prometer qualquer coisa de desempenho.**
+
+E vale o registro: pelos registros de atualização o celular dele consultou uma
+vez só e ainda roda o pacote antigo, então **a medição dele ainda não vale** —
+mas ela também não ia melhorar.
+
+## 5. Os 46 testes — ✅ verificados por mutação, 46 confirmados (em 4 arquivos, não 5)
+
+`npx vitest run` → **126 testes em 15 arquivos** (eram 80 em 11). Os novos:
+`decisao-do-vidro` 20 + `tipografia` 11 + `iniciais` 9 + `respiro` 6 = **46**.
+O BOARD §14 diz "46 casos novos em **5** arquivos": são **4**.
+
+Não acreditei no verde. Mutei o código e conferi o vermelho:
+
+| mutação | resultado |
+| --- | --- |
+| `superficieOpaca` → sempre `false` | 🔴 1 falha |
+| `superficieOpaca` passa a incluir `'plataforma'` | 🔴 1 falha |
+| `deveMedirFps` sem o gate de `permitido` | 🔴 1 falha |
+| ordem: `fps` antes de `preferencia` | 🔴 2 falhas |
+| `FOLGA_ACIMA_DA_BARRA` 12 → 0 | 🔴 1 falha |
+| `ALTURA_DA_BARRA_DE_ABAS` 58 → 90 | 🟢 **26 passam — e é o certo** |
+
+A última é a pergunta do portão, e a resposta é sim: o teste **acompanha
+sozinho**. Ele afirma `paddingBottom === ALTURA + FOLGA + inset`, referenciando
+as constantes, e a `FOLGA` ter virado 0 quebra o caso
+`toBeGreaterThan(ALTURA + inset)` — ou seja, ele trava a *relação*, não repete
+o número. Melhor ainda: `barra-de-abas.tsx:34` **importa** a altura de
+`tema/respiro.ts` em vez de ter a sua, então não existem dois números para
+divergir. Isto está certo e é o padrão que eu quero nas outras medidas.
+
+`tipografia.test.ts` também prova a regra que a HIG pede (a ordem dos tetos
+igual à ordem em repouso); conferi a conta à mão: 78,4 > 60 > 51 > 50,4 > 36,1 >
+32 = 32 > 26 > 18,7. Hierarquia preservada a 200%.
+
+### 🟠 P2 — três coisas novas sem nenhum chamador, duas com teste verde
+
+Isto é o pior achado do pacote, e é do tipo que só aparece lendo o diff inteiro:
+
+1. **`Tela comBarraDeAbas`** (`app/src/ui/tela.tsx:35`) — **ninguém passa
+   `false`**. `grep -rn comBarraDeAbas app/` devolve só a própria `tela.tsx` e
+   o teste. As **11 telas que vivem em `Stack` e não têm barra de abas**
+   (`app/entrada/*` ×4 e `app/paciente/[id]/*` ×7 — os dois `_layout.tsx` são
+   `Stack`, conferido) continuam reservando **70 px + área segura** de vão
+   vazio no fim. **Esta é a minha ressalva A1 do Portão 5**: o conserto foi
+   construído, documentado, testado — e ligado em ninguém. Dois dos 6 casos de
+   `respiro.test.ts` cobrem um caminho que nenhuma tela do app alcança.
+2. **`ProvedorDeVidro semMedidor`** (`vidro.tsx:117`) — o comentário diz
+   *"Só para a galeria"*, e a galeria **não passa**. Zero chamadores, 1 teste
+   verde.
+3. `deveEmpilhar`/`ESCALA_QUE_EMPILHA` são usados (via `useTextoAmpliado` em
+   `linha-de-refeicao.tsx:61`) — este eu conferi e **está ligado**, cito para
+   mostrar que a lista acima é por verificação e não por suspeita.
+
+Teste verde sobre caminho morto é pior do que teste nenhum: ele faz o BOARD
+dizer "fechado". **Dono: designer. Prioridade: antes da próxima rodada de
+design** (ligar os 11 chamadores, ou tirar o parâmetro e o teste).
+
+## 6. A recusa da chave de "texto maior" — ✅ argumento de pé, 🟡 substituto incompleto
+
+**O argumento se sustenta, e é verificável.** `maxFontSizeMultiplier` do React
+Native multiplica o `fontScale` do sistema; uma escala própria do app entraria
+como segundo fator sobre o mesmo tamanho. A pessoa a 200% com 1.3 do app
+receberia 260%, e os tetos por papel (`tetoDeAmpliacao`) estão calibrados em
+cima do `fontScale` cru — um multiplicador do app passaria por fora deles. Não
+é desculpa: é a conta. Recusar a própria ideia por motivo técnico, e escrever o
+motivo, é o comportamento que eu quero ver.
+
+**O substituto resolve menos do que anuncia.** Mostrar a escala, a amostra no
+tamanho real e onde mudar **informa**, não conserta — mas eu aceito, porque o
+conserto de verdade são os tetos por papel e o empilhamento, e esses entraram
+no código e chegam às 31 telas pelo `Txt`. Duas ressalvas:
+
+- 🟠 **P3:** `useTextoAmpliado` lê `useWindowDimensions().fontScale`, que **na
+  web é sempre 1** (`medidas.ts:69-73`). No build web — que é o que está
+  publicado hoje — a tela vai afirmar *"Seu aparelho está com o texto em
+  100%"* para quem está com 150%, e a amostra não muda. Uma frase que informa
+  errado é pior do que nenhuma. Esconder a linha quando `Platform.OS === 'web'`.
+- 🟡 Não verificado aqui: que a amostra e os tetos se comportem num aparelho a
+  200%. Não tenho tela. O teste prova a aritmética da hierarquia, não o pixel.
+
+## Diff, cadeia de entrega e segurança
+
+- **Sem dependência nova** (nenhuma linha de `package.json`/lock no commit) —
+  a regra do BOARD §6 foi respeitada.
+- `grep` no diff por `console.log`, `TODO`, `FIXME`, segredo, `Bearer`,
+  `localhost`: **nada**. Nenhum texto de interface fora do i18n nos arquivos de
+  produção (os literais do diff são comentário; os da galeria são de `__DEV__`).
+- Nenhum teste apagado ou desligado; a contagem só subiu (80 → 126).
+- Arquivos fora da área do designer: só `docs/agentes/BOARD.md` (+97), que é
+  onde ele deve prestar contas. Nada meu, nada da API.
+- Cadeia: a proposta Apple §6 foi implementada nos itens 11 e 13; o que o
+  guardião exigiu nesta rodada, nada — ele não abriu item.
+- **Atenção:** `app:textos` **não** é verificador de i18n (é
+  `verifica-textos-de-lembrete.mjs`, só mensagens de lembrete). Então "nenhum
+  texto fixo fora do i18n" nesta rodada é **leitura minha do diff**, não
+  verificação automática. Falta um verificador de literal em JSX — vale uma
+  tarefa.
+- `npm audit` sem novidade: `domutils` (alto, via `react-native-svg`, conserto
+  é quebra de versão) e `minimatch` (moderado). Nenhum dos dois é alcançável
+  pelo app em execução; seguem registrados, não liberados.
+
+## O que falta para ficar pronto (desta rodada)
+
+| # | o que | onde | dono | prioridade |
+| --- | --- | --- | --- | --- |
+| P1 | "92% no escuro" contradiz a correção da própria rodada | `docs/DESIGN.md:716` | designer | **antes de publicar** |
+| P2 | `comBarraDeAbas` e `semMedidor` sem nenhum chamador; A1 do Portão 5 segue aberta nas 11 telas em `Stack` | `app/src/ui/tela.tsx:35`, `app/src/tema/vidro.tsx:117` | designer | alta |
+| P3 | "texto em 100%" mente no build web | `app/src/funcionalidades/aparencia/seletor.tsx:134` | designer | alta |
+| P4 | comentário falso sobre a migração de `'vidro'`; `sanear()` sem teste | `app/src/funcionalidades/aparencia/index.ts:39` | designer | média |
+| P5 | abertura do app: fonte de 390 kB + `/auth/me` com teto de 20 s + splash sem `preventAutoHide` | `app/app/_layout.tsx:108`, `app/src/estado/sessao.tsx:126` | casca do app | **alta — é a queixa viva do dono** |
+| P6 | BOARD diz "5 arquivos" de teste; são 4 | `docs/agentes/BOARD.md` §14 | designer | baixa |
+| P7 | não existe verificador de texto fixo fora do i18n | `scripts/` | orquestrador | média |
+
+---
+
 # PORTÃO 5 — Rodada 9 (30/12/2026) · portão de publicação
 
 ## Veredito

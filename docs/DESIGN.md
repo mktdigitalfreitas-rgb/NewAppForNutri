@@ -713,8 +713,8 @@ travar a pedido). Nenhum dos dois entra. Quem tinha `'vidro'` gravado no
 aparelho cai em `'sistema'`, que é o que o valor sempre significou na prática.
 
 **O vidro do NutriApp é fosco, não cristalino, e isso é contraste medido, não
-gosto.** A superfície da moldura é `molduraVidro` — 94% no claro, 92% no
-escuro. A 82%, que era mais bonito, o rótulo inativo da aba dava 3.27:1 sobre
+gosto.** A superfície da moldura é `molduraVidro` — 94% nos dois temas, alinhados
+nesta rodada (o escuro estava em 92%, e a tabela prometia 94%). A 82%, que era mais bonito, o rótulo inativo da aba dava 3.27:1 sobre
 uma foto preta deslizando por baixo e reprovava no AA. A sensação de vidro vem
 de **flutuar** (forma arredondada, sombra, conteúdo deslizando sob a borda) e
 do fosco, não de transparecer.
