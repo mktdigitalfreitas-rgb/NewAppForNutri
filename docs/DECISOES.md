@@ -439,3 +439,49 @@ cadastro e a troca de senha chamam a API — rotas públicas. Tratar `undefined`
 como sessão ausente, que era o conserto sugerido, **derrubaria o login**.
 `src/api/cliente.test.ts` fixa as duas metades: a que recusa (`null`, `''`) e
 a que precisa continuar saindo sem cabeçalho.
+
+**Correção (30/12/2026).** O parágrafo acima — e o comentário que estava em
+`src/api/cliente.ts` — davam ao guarda um mérito que ele não tem: o de impedir
+o apagamento da sessão e do cache. Não impede. O erro que o guarda levanta tem
+status **401**, e `ErroDaApi.sessaoExpirou` é literalmente `status === 401`:
+entregue ao `useTrataErro`, ele apaga a sessão igualzinho ao 401 do servidor.
+O que o guarda faz de verdade é poupar a ida à rede e impedir que um pedido
+autenticado saia anônimo. O apagamento só não acontece hoje porque o único
+caminho que chega ali com token vazio engole o erro em vez de repassá-lo —
+quem escrever uma chamada nova tem de tratar `codigo === 'sem_sessao'` à
+parte.
+
+## As permissões que o APK pedia, e as cinco que saíram (30/12/2026)
+
+O `aapt dump permissions` do APK publicado devolvia **`RECORD_AUDIO`,
+`SYSTEM_ALERT_WINDOW`, `WRITE_EXTERNAL_STORAGE`, `USE_BIOMETRIC` e
+`USE_FINGERPRINT`** — nenhuma delas usada por uma linha do nosso código. Elas
+não estavam no `app.json`: vêm somadas pelos manifestos das bibliotecas
+(`expo-image-picker` traz `RECORD_AUDIO` por causa do vídeo, `expo-secure-store`
+traz as duas biométricas por causa do `requireAuthentication`, que não usamos),
+e o `prebuild` as funde no manifesto final.
+
+Num app de **saúde** isso não é detalhe de engenharia: a ficha da loja passa a
+dizer "microfone" e "sobrepor outras telas", e uma paciente desiste de instalar
+por causa disso — com razão.
+
+**A correção tem de ser no `app.json`**, em `android.blockedPermissions`, e
+nunca no `android/app/src/main/AndroidManifest.xml`: a pasta `android/` é
+gerada e ignorada pelo git, então toda edição à mão some no próximo
+`expo prebuild`. O `blockedPermissions` faz o plugin escrever
+`tools:node="remove"` no manifesto, e o merge do Gradle apaga a permissão que
+a biblioteca pediu.
+
+**Medido, no APK, antes e depois** (`aapt dump permissions`): as cinco saíram e
+nenhuma outra mudou.
+
+**O que ficou, e por quê:** `INTERNET` e `ACCESS_NETWORK_STATE` (a API),
+`CAMERA` e `READ_EXTERNAL_STORAGE` com `maxSdkVersion=32` (a foto da refeição,
+pela câmera e pela galeria — em Android 13+ o seletor dispensa a leitura, por
+isso o teto), `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` e `WAKE_LOCK` (os
+lembretes locais, que precisam sobreviver a um reinício), `VIBRATE` (o retorno
+tátil e a notificação) e `com.google.android.c2dm.permission.RECEIVE` (o push).
+As permissões de contador de ícone (`*.permission.*BADGE*`, dos lançadores
+Samsung, Huawei, Sony…) vêm do `expo-notifications`, são de nível normal, não
+aparecem como aviso para o usuário e **bloqueá-las apagaria o contador** — por
+isso ficam.
