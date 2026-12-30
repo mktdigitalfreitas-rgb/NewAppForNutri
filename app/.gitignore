@@ -5,10 +5,11 @@ node_modules/
 
 # Expo
 .expo/
-dist/
-# Exportacoes por plataforma, geradas para publicar atualizacao pelo ar.
-dist-android/
-dist-ios/
+# `dist*/` com estrela: alem do `dist/` e das exportacoes por plataforma
+# (`dist-android/`, `dist-ios/`, feitas para publicar atualizacao pelo ar),
+# pega as pastas de conferencia feitas a mao (`dist-web-conferir/`), que ja
+# quase entraram num commit. Toda pasta que comeca com `dist` e gerada.
+dist*/
 web-build/
 expo-env.d.ts
 
