@@ -47,6 +47,23 @@ function partes(data: string | null | undefined): {
   dia: number;
 } | null {
   if (typeof data !== 'string' || data.length === 0) return null;
+  /**
+   * Também aceita um INSTANTE ISO (`2026-12-30T03:31:35.108Z`), convertido
+   * para o dia no fuso do aparelho.
+   *
+   * Sem isto, `'2026-12-30T03:31:35.108Z'.split('-')` dava dia `NaN` e a tela
+   * imprimia "Respondido em , NaN dez" — apareceu na ficha do paciente
+   * (respostas do primeiro acesso) e em "Termos aceitos em" nos dois perfis.
+   */
+  if (data.includes('T')) {
+    const instante = new Date(data);
+    if (Number.isNaN(instante.getTime())) return null;
+    return {
+      ano: instante.getFullYear(),
+      mes: instante.getMonth() + 1,
+      dia: instante.getDate(),
+    };
+  }
   const [ano = '0', mes = '1', dia = '1'] = data.split('-');
   return { ano: Number(ano), mes: Number(mes), dia: Number(dia) };
 }
@@ -113,8 +130,21 @@ export function nomeDoDia(data: string): string {
   return DIAS()[diaDaSemana(data)] ?? '';
 }
 
+/**
+ * De qualquer um dos dois formatos para o DIA `AAAA-MM-DD`.
+ *
+ * Quem compara datas como texto (e aqui se compara) precisa dos dois lados no
+ * mesmo formato — senão um instante nunca é "Hoje".
+ */
+export function comoDia(data: string): string {
+  const p = partes(data);
+  if (!p) return '';
+  return `${p.ano}-${String(p.mes).padStart(2, '0')}-${String(p.dia).padStart(2, '0')}`;
+}
+
 /** "Hoje", "Ontem", "Amanhã" ou a data — como uma pessoa diria. */
-export function dataRelativa(data: string): string {
+export function dataRelativa(entrada: string): string {
+  const data = comoDia(entrada);
   const agora = hoje();
   if (data === agora) return 'Hoje';
   if (data === somarDias(agora, -1)) return 'Ontem';
