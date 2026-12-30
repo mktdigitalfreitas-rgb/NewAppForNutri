@@ -14,10 +14,12 @@
  *     foto junto.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findMealLog } from '../src/data/logs.js';
 import {
   JANELA_DE_DESFAZER_HORAS,
   estadoDoRecibo,
   expurgarRemocoesVencidas,
+  removerRefeicao,
 } from '../src/data/remocoes.js';
 import type { RemovalReceiptRow } from '../src/data/types.js';
 import {
@@ -362,6 +364,83 @@ describe('quem pode remover e desfazer', () => {
       token: outroPaciente.token,
     });
     expect(tentativa.status).toBe(404);
+  });
+
+  /**
+   * As DUAS portas do desfazer, uma de cada vez.
+   *
+   * Pelas rotas de hoje só o próprio paciente abre recibo, então as duas
+   * condições de `POST /me/removals/:id/undo` se cobrem uma à outra: apagar
+   * qualquer uma delas deixava a suíte inteira verde (achado P5 do fiscal).
+   * Um recibo é, porém, um dado de banco — a função `removerRefeicao` já
+   * recebe `actorUserId` e `actorRole` justamente porque outro ator pode
+   * remover, e qualquer rota futura de nutricionista escreverá exatamente
+   * essas linhas. Os três testes abaixo montam cada estado com a MESMA
+   * função de produção e exigem o 404. Cada um morre sozinho se a sua linha
+   * sumir:
+   *
+   *  - recibo inexistente  → morre sem `!linha`
+   *  - recibo de OUTRO paciente, removido por MIM → morre sem `patient_id`
+   *  - recibo MEU, removido por OUTRA pessoa      → morre sem `actor_user_id`
+   */
+  it('recibo que não existe responde 404, e não estoura', async () => {
+    const resposta = await chamar(h.app, 'POST', '/me/removals/999999/undo', {
+      token: paciente.token,
+    });
+    expect(resposta.status).toBe(404);
+    expect(resposta.body.error?.message ?? resposta.body.message).toMatch(/não encontrado/i);
+  });
+
+  it('recibo de OUTRO paciente não se desfaz nem quando fui eu quem removeu', async () => {
+    const id = await registrar(outroPaciente);
+    const refeicao = await findMealLog(h.db, id);
+    // O estado que a rota tem de recusar: a linha é do outro paciente, mas o
+    // ator do recibo sou eu. Só a condição do `patient_id` segura isto.
+    const recibo = await removerRefeicao(h.db, {
+      refeicao: refeicao!,
+      actorUserId: paciente.userId,
+      actorRole: 'patient',
+    });
+
+    const tentativa = await chamar(h.app, 'POST', `/me/removals/${recibo.id}/undo`, {
+      token: paciente.token,
+    });
+    expect(tentativa.status).toBe(404);
+
+    // E a refeição do outro continua removida — não ressuscitou pelas minhas mãos.
+    const depois = await findMealLog(h.db, id);
+    expect(depois?.deleted_at).not.toBeNull();
+    const diarioDoOutro = await chamar(h.app, 'GET', '/me/diary', {
+      token: outroPaciente.token,
+    });
+    expect(diarioDoOutro.body.meals.map((m: { id: number }) => m.id)).not.toContain(id);
+  });
+
+  it('recibo MEU removido por OUTRA pessoa não se desfaz pela minha mão', async () => {
+    const id = await registrar(paciente);
+    const refeicao = await findMealLog(h.db, id);
+    // O estado simétrico: a linha é minha, mas quem removeu foi a
+    // nutricionista. Só a condição do `actor_user_id` segura isto.
+    const recibo = await removerRefeicao(h.db, {
+      refeicao: refeicao!,
+      actorUserId: nutri.id,
+      actorRole: 'nutritionist',
+    });
+
+    // O recibo aparece na MINHA lista (é do meu prontuário)...
+    const lista = await chamar(h.app, 'GET', '/me/removals', { token: paciente.token });
+    expect(lista.body.recibos.map((r: { id: number }) => r.id)).toContain(recibo.id);
+
+    // ...mas desfazer o que não fui eu que fiz, não.
+    const tentativa = await chamar(h.app, 'POST', `/me/removals/${recibo.id}/undo`, {
+      token: paciente.token,
+    });
+    expect(tentativa.status).toBe(404);
+
+    const depois = await findMealLog(h.db, id);
+    expect(depois?.deleted_at).not.toBeNull();
+    const diario = await chamar(h.app, 'GET', '/me/diary', { token: paciente.token });
+    expect(diario.body.meals.map((m: { id: number }) => m.id)).not.toContain(id);
   });
 });
 
