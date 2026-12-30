@@ -27,6 +27,7 @@ export { TrilhoLateral, type AcaoDoTrilho, type Identidade } from './trilho';
 export { MolduraDeAparelho } from './moldura-de-aparelho';
 export { FaixaDoTopo, BotaoDeVisao, type TextosDoBotao } from './faixa-do-topo';
 export { BotaoDeAjustes } from './botao-de-ajustes';
+export { PontoDeAviso } from './ponto-de-aviso';
 export { DuasColunas, TextoCorrido } from './duas-colunas';
 export { MolduraDeEntrada } from './entrada-no-computador';
 export { useTituloDaPagina } from './titulo-da-pagina';

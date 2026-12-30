@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { formatarAbertura, type Marco } from './abertura';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  aberturaTerminou,
+  aoTerminarAAbertura,
+  formatarAbertura,
+  marcar,
+  reiniciarAberturaParaTeste,
+  type Marco,
+} from './abertura';
 
 describe('formatarAbertura', () => {
   it('põe as etapas na ordem da abertura, não na ordem em que chegaram', () => {
@@ -39,5 +46,63 @@ describe('formatarAbertura', () => {
       { etapa: 'fontes', em: 50 },
     ]);
     expect(linha).not.toContain('+-');
+  });
+});
+
+/**
+ * O aviso de "a abertura terminou".
+ *
+ * Existe para que coisas secundárias com rede — o contador de mensagens não
+ * lidas, a faixa da semana na coluna do computador — esperem a pessoa já estar
+ * vendo o conteúdo. Sem ele, a alternativa seria um `setTimeout` arbitrário,
+ * que é adivinhação e envelhece mal.
+ */
+describe('aoTerminarAAbertura', () => {
+  beforeEach(() => {
+    reiniciarAberturaParaTeste();
+  });
+
+  it('avisa quando o conteúdo aparece, e não antes', () => {
+    let avisos = 0;
+    aoTerminarAAbertura(() => {
+      avisos += 1;
+    });
+    expect(avisos).toBe(0);
+    // Outras etapas não disparam: só o conteúdo encerra a abertura.
+    marcar('primeira-tela');
+    marcar('fontes');
+    expect(avisos).toBe(0);
+    marcar('primeiro-conteudo');
+    expect(avisos).toBe(1);
+  });
+
+  it('quem chega depois é avisado na hora', () => {
+    marcar('primeiro-conteudo');
+    let avisado = false;
+    aoTerminarAAbertura(() => {
+      avisado = true;
+    });
+    expect(avisado).toBe(true);
+    expect(aberturaTerminou()).toBe(true);
+  });
+
+  it('cancelar a inscrição impede o aviso', () => {
+    let avisos = 0;
+    const cancelar = aoTerminarAAbertura(() => {
+      avisos += 1;
+    });
+    cancelar();
+    marcar('primeiro-conteudo');
+    expect(avisos).toBe(0);
+  });
+
+  it('avisa uma vez só, mesmo com a marca repetida', () => {
+    let avisos = 0;
+    aoTerminarAAbertura(() => {
+      avisos += 1;
+    });
+    marcar('primeiro-conteudo');
+    marcar('primeiro-conteudo');
+    expect(avisos).toBe(1);
   });
 });

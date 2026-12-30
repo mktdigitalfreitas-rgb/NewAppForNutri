@@ -18,6 +18,7 @@ import {
 import { Avatar } from './avatar';
 import type { DestinoDeAba } from './destinos';
 import { LogoMarca } from './logo-marca';
+import { PontoDeAviso } from './ponto-de-aviso';
 import { tato } from './tato';
 
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
@@ -183,7 +184,9 @@ function ItemDoTrilho({
   return (
     <Pressionavel
       accessibilityRole="tab"
-      accessibilityLabel={destino.rotulo}
+      accessibilityLabel={
+        destino.aviso && destino.rotuloDoAviso ? destino.rotuloDoAviso : destino.rotulo
+      }
       accessibilityState={{ selected: ativo }}
       onFocus={() => setComFoco(true)}
       onBlur={() => setComFoco(false)}
@@ -215,11 +218,14 @@ function ItemDoTrilho({
         animado,
       ]}
     >
-      <Ionicons
-        name={ativo ? destino.iconeAtivo : destino.icone}
-        size={22}
-        color={ativo ? cores.principal : cores.textoFraco}
-      />
+      {/* O mesmo ponto da pílula, pela mesma razão. Ver `ponto-de-aviso.tsx`. */}
+      <PontoDeAviso aceso={destino.aviso === true} corDoAnel={cores.cartao}>
+        <Ionicons
+          name={ativo ? destino.iconeAtivo : destino.icone}
+          size={22}
+          color={ativo ? cores.principal : cores.textoFraco}
+        />
+      </PontoDeAviso>
       {comRotulo ? (
         <Text
           numberOfLines={1}

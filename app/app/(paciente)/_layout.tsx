@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { chamarApi } from '@/api/cliente';
 import type { Chaves } from '@/api/tipos';
 import { useSessao } from '@/estado/sessao';
-import { t } from '@/i18n';
+import { useMensagensNaoLidas } from '@/funcionalidades/conversa/nao-lidas';
+import { t, tn } from '@/i18n';
 import { useCores } from '@/tema';
 import {
   Navegacao,
@@ -124,6 +125,18 @@ export default function LayoutDoPaciente() {
    */
   useTituloDaPagina([tituloDaRotaDoPaciente(segmentos), nome.split(' ')[0]]);
 
+  /**
+   * O ponto de mensagem nova, que era do botão do cabeçalho e agora é do
+   * destino Conversa.
+   *
+   * O pedido vem do LEIAUTE, e leiaute é a primeira coisa que monta — por isso
+   * o hook espera a marca `primeiro-conteudo` antes de tocar na rede, e não
+   * busca nada quando a chave de mensagens está desligada (aí nem destino há).
+   * A conta e os três guardas estão em `funcionalidades/conversa/nao-lidas.ts`.
+   */
+  const rotaEmFoco = segmentos[segmentos.length - 1] ?? null;
+  const naoLidas = useMensagensNaoLidas({ ativo: mensagens, rotaEmFoco });
+
   const destinos: DestinoDeAba[] = useMemo(
     () => [
       { rota: 'index', rotulo: t('abas.hoje'), icone: 'today-outline', iconeAtivo: 'today' },
@@ -147,11 +160,15 @@ export default function LayoutDoPaciente() {
               rotulo: t('abas.conversa'),
               icone: 'chatbubbles-outline',
               iconeAtivo: 'chatbubbles',
+              // O ponto vermelho sobre o ícone, e o que o leitor de tela diz
+              // no lugar dele.
+              aviso: naoLidas > 0,
+              rotuloDoAviso: naoLidas > 0 ? tn('conversa.destinoComNovas', naoLidas) : undefined,
             },
           ] as const)
         : []),
     ],
-    [diario, mensagens],
+    [diario, mensagens, naoLidas],
   );
 
   return (

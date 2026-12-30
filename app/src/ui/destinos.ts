@@ -21,6 +21,26 @@ export type DestinoDeAba = {
   /** Ícone preenchido, para o item ativo. */
   iconeAtivo: keyof typeof Ionicons.glyphMap;
   /**
+   * Um ponto de aviso sobre o ícone: há algo novo aqui dentro.
+   *
+   * Nasceu quando a Conversa voltou a ser destino (Rodada 8) e o botão do
+   * cabeçalho — que levava o ponto de mensagem nova — deixou de existir. O
+   * aviso tinha de ir junto com o destino, senão a volta da Conversa para a
+   * barra teria custado ao paciente a única pista de que a nutricionista
+   * respondeu.
+   *
+   * É `boolean`, e não número, de propósito: "tem coisa nova" é a informação
+   * que cabe num ponto de 10 px. QUANTAS é informação de texto, e vai no
+   * `rotuloDoAviso`, que o leitor de tela lê.
+   */
+  aviso?: boolean;
+  /**
+   * O que o leitor de tela diz quando o ponto está aceso. Sem ele o ponto
+   * seria informação só para quem enxerga — e o ponto é justamente o aviso de
+   * que alguém falou com você.
+   */
+  rotuloDoAviso?: string;
+  /**
    * Outras rotas que acendem este destino.
    *
    * É o que mantém a barra honesta quando o paciente está no Diário: o item

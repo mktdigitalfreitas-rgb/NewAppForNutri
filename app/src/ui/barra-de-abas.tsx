@@ -29,6 +29,7 @@ import {
   useMovimento,
 } from '@/tema';
 import type { DestinoDeAba } from './destinos';
+import { PontoDeAviso } from './ponto-de-aviso';
 import { useBarraParada, useRecolhimentoDaBarra } from './recolhimento';
 import { tato } from './tato';
 
@@ -271,7 +272,9 @@ function ItemDaPilula({
     <Animated.View style={[leiaute, estiloDeToque]}>
       <Pressable
         accessibilityRole="tab"
-        accessibilityLabel={destino.rotulo}
+        accessibilityLabel={
+          destino.aviso && destino.rotuloDoAviso ? destino.rotuloDoAviso : destino.rotulo
+        }
         accessibilityState={{ selected: ativo }}
         onPressIn={() => {
           escala.value = withSpring(0.96, movimento.mola(molaPressao));
@@ -298,11 +301,19 @@ function ItemDaPilula({
             estiloDaAltura,
           ]}
         >
-          <Ionicons
-            name={ativo ? destino.iconeAtivo : destino.icone}
-            size={24}
-            color={ativo ? cores.principal : cores.textoFraco}
-          />
+          {/*
+            O ponto de "tem mensagem nova" (Rodada 8). Ele acompanha o DESTINO:
+            a Conversa voltou para a barra e o botão do cabeçalho que levava o
+            ponto deixou de existir. Quem conta quantas são é o rótulo
+            acessível, logo acima.
+          */}
+          <PontoDeAviso aceso={destino.aviso === true}>
+            <Ionicons
+              name={ativo ? destino.iconeAtivo : destino.icone}
+              size={24}
+              color={ativo ? cores.principal : cores.textoFraco}
+            />
+          </PontoDeAviso>
           {mostrarRotulo ? (
             <Animated.View style={[{ overflow: 'hidden' }, estiloDoRotulo]}>
               <Text

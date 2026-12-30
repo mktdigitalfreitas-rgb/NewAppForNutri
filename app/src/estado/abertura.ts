@@ -18,7 +18,7 @@
  * que o app publicado não fique escrevendo no console do aparelho de ninguém.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export type EtapaDaAbertura =
   /** O primeiro código nosso rodou (este módulo foi avaliado). */
@@ -93,9 +93,66 @@ const imprimindo =
   (typeof __DEV__ !== 'undefined' && __DEV__) ||
   process.env.EXPO_PUBLIC_MEDIR_ABERTURA === '1';
 
+/**
+ * Quem quer ser avisado de que a abertura terminou.
+ *
+ * Existe por uma regra do projeto: **nada que não seja a primeira tela pode
+ * disputar a rede durante a abertura**. O contador de mensagens não lidas, por
+ * exemplo, é informação de um pontinho de 10 px — e chegou a ser o terceiro
+ * pedido em série de uma abertura que o dono já tinha reclamado duas vezes.
+ * Com este gancho ele espera `primeiro-conteudo` e sai depois, sem relógio
+ * arbitrário e sem adivinhação.
+ */
+const ouvintesDoFim = new Set<() => void>();
+
+/** Já houve conteúdo na tela nesta execução? */
+export function aberturaTerminou(): boolean {
+  return marcos.some((marco) => marco.etapa === 'primeiro-conteudo');
+}
+
+/**
+ * Avisa quando a abertura termina. Se já terminou, avisa na hora.
+ * Devolve a função que cancela a inscrição.
+ */
+export function aoTerminarAAbertura(ouvinte: () => void): () => void {
+  if (aberturaTerminou()) {
+    ouvinte();
+    return () => undefined;
+  }
+  ouvintesDoFim.add(ouvinte);
+  return () => {
+    ouvintesDoFim.delete(ouvinte);
+  };
+}
+
+/**
+ * `false` até a primeira tela ter conteúdo; `true` daí em diante.
+ *
+ * É o guarda de tudo o que é secundário e usa rede: o trabalho só começa
+ * quando a pessoa já está vendo o que veio ver.
+ */
+export function useDepoisDaAbertura(): boolean {
+  const [terminou, setTerminou] = useState(aberturaTerminou);
+  useEffect(() => {
+    if (terminou) return;
+    return aoTerminarAAbertura(() => setTerminou(true));
+  }, [terminou]);
+  return terminou;
+}
+
+/** Só para teste: esquece as marcas e os ouvintes desta execução. */
+export function reiniciarAberturaParaTeste(): void {
+  marcos.length = 0;
+  ouvintesDoFim.clear();
+}
+
 export function marcar(etapa: EtapaDaAbertura, nota?: string): void {
   if (marcos.some((marco) => marco.etapa === etapa)) return;
   marcos.push({ etapa, em: agora(), nota });
+  if (etapa === 'primeiro-conteudo') {
+    for (const ouvinte of [...ouvintesDoFim]) ouvinte();
+    ouvintesDoFim.clear();
+  }
   if (!imprimindo) return;
   const ultimo = marcos[marcos.length - 1]!;
   // Uma linha por etapa, com prefixo fácil de filtrar no logcat e no console.
