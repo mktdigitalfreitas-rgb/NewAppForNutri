@@ -7,6 +7,7 @@ import type { Usuario } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Etiqueta, Linha, Tela, Txt } from '@/componentes/base';
 import { useRecurso } from '@/estado/recurso';
 import { AjusteDeAparencia } from '@/funcionalidades/aparencia/seletor';
+import { RodapeDeVersao } from '@/funcionalidades/conta/rodape-de-versao';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataCurta } from '@/formato';
 import { t } from '@/i18n';
@@ -187,9 +188,12 @@ export default function PerfilDoProfissional() {
           onPress={confirmarSaida}
         />
 
-        <Txt tipo="legenda" cor="apagado" style={{ textAlign: 'center' }}>
-          {t('perfil.rodape')}
-        </Txt>
+        <View style={{ gap: espaco.xs }}>
+          <Txt tipo="legenda" cor="apagado" style={{ textAlign: 'center' }}>
+            {t('perfil.rodape')}
+          </Txt>
+          <RodapeDeVersao />
+        </View>
       </Tela>
     </SafeAreaView>
   );

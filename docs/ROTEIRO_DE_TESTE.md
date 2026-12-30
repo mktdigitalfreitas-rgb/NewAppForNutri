@@ -295,12 +295,29 @@ o registro tem de aparecer como **"Jantar"**, não como "Refeição".
 Só vale com o **APK novo**, o primeiro que leva dentro o endereço do servidor
 de atualizações e o certificado de assinatura. Instale esse APK uma vez.
 
-**14.1 A atualização chega sem instalar nada.** Peça uma mudança de texto
-visível (por exemplo, o título de uma aba), eu publico com
+**14.0 Onde se confere a versão.** Abra **Perfil** (nos dois papéis) e role
+até o fim. No rodapé, abaixo de "NutriApp · dados hospedados no Brasil",
+aparece em letra pequena:
+
+- `Versão 1.0.0` — a versão do app, a mesma do `app.json`;
+- e, logo abaixo, de onde veio o conteúdo que está rodando:
+  - recém-instalado pelo APK: **"Conteúdo original da instalação, de
+    28/12/2026 · código a1b2c3d4"**;
+  - depois que uma atualização pelo ar pegou: **"Atualização de 30/12/2026 ·
+    código f47ac10b"**.
+
+Esse `código` são os primeiros 8 caracteres do identificador da atualização
+publicada: é com ele que eu caso o que está no seu aparelho com o que está no
+servidor quando algo der errado. No navegador (a bancada web) aparece só a
+linha da versão — lá não existe atualização pelo ar.
+
+**14.1 A atualização chega sem instalar nada.** Anote antes o que o rodapé do
+Perfil diz (passo 14.0). Peça uma mudança visível, eu publico com
 `npm run publicar:atualizacao`, e no celular: **feche o app, abra** (a
-atualização baixa em segundo plano), **feche e abra de novo**. O texto novo
-tem de aparecer — sem instalar APK nenhum. São duas aberturas de propósito: o
-app não espera a rede para abrir.
+atualização baixa em segundo plano), **feche e abra de novo**. A mudança tem
+de aparecer — sem instalar APK nenhum — e o rodapé do Perfil tem de ter
+virado "Atualização de <a data de hoje> · código <outro>". É esse rodapé que
+prova que pegou.
 
 **14.2 A fechadura (o teste que prova a assinatura).** Com a chave privada
 guardada no lugar certo, publicar funciona. Agora peça para eu escrever no

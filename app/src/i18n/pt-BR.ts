@@ -408,6 +408,21 @@ export const ptBR = {
       'O seu acompanhamento aqui é pelos dias registrados. Continue registrando as refeições — é o que o seu nutricionista vê.',
   },
 
+  /**
+   * O rodapé de versão do Perfil (regra em `src/estado/versao.ts`). Sem
+   * jargão: nada de "updateId", "manifesto" ou "build" — quem lê é o paciente
+   * lendo em voz alta para o profissional ao telefone.
+   */
+  versao: {
+    app: 'Versão {versao}',
+    appDesconhecida: 'Versão do app não identificada',
+    instalacao: 'Conteúdo original da instalação',
+    instalacaoComData: 'Conteúdo original da instalação, de {data}',
+    atualizacao: 'Com uma atualização recebida pelo app',
+    atualizacaoComData: 'Atualização de {data}',
+    codigo: 'código {codigo}',
+  },
+
   perfil: {
     titulo: 'Perfil',
     nome: 'Nome',
