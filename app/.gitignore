@@ -6,6 +6,9 @@ node_modules/
 # Expo
 .expo/
 dist/
+# Exportacoes por plataforma, geradas para publicar atualizacao pelo ar.
+dist-android/
+dist-ios/
 web-build/
 expo-env.d.ts
 
