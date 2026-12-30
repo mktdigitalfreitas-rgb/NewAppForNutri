@@ -5,6 +5,237 @@ copiado: cada linha tem o comando que eu rodei e a saída que eu vi.
 
 ---
 
+# PORTÃO 4 — Rodada 8 (30/12/2026) · portão de publicação
+
+## Veredito: **APROVADA COM RESSALVAS**
+
+Liberada para publicar. Nenhum ❌ em item [M], nenhum achado de segurança
+crítico ou alto aberto, `node scripts/check.mjs` **VERDE (2 avisos
+conhecidos)** rodado por mim do zero. As quatro coisas que o orquestrador
+pediu nominalmente eu verifiquei no dado que sai da rota, não no código: as
+quatro passam. As ressalvas abaixo são cobradas na rodada 9 e **duas delas
+precisam de um passo do orquestrador antes do deploy** (§R1 e §R2).
+
+## O quadro que eu rodei
+
+```
+api:testes ok · api:tipos ok · api:build ok · borda:tipos ok · borda:fumaca ok
+api:semente ok · api:eval ok · app:testes ok · app:tipos ok · app:lint ok
+app:textos ok · api:automacoes ok · app:marca ok · api:documento ok
+api:alimentos ok · atualizacoes:{testes,tipos,apk} ok
+app:expo-doctor AVISO (exige exp.host, bloqueado nesta rede)
+api:auditoria ok · app:auditoria AVISO (domutils, minimatch)
+VERDE (com 2 aviso(s))
+```
+
+Além da régua: `npm test` da API **431 testes**, quatro corridas completas;
+`npx expo export --platform android` **saiu limpo** (bundle 5,1 MB, código 0);
+semente num banco descartável criando os três pacientes; API de pé em
+`:4411` e exercitada por `curl`.
+
+## 1. A doutrina de retenção, nos marcos — ✅ verificado, e os testes mordem
+
+Rodei `catalogo.test.ts` (6 testes) e `resumo.test.ts` (6 testes): verdes. Mas
+nome de teste não é prova, então **mutei os textos e conferi que o vermelho
+aparece**:
+
+- troquei `marcos.refeicoes10` por *"Nao perca sua sequencia: melhor recorde,
+  10 refeicoes."* → **2 testes falharam**, um por "perca/sequencia", outro por
+  "melhor/recorde";
+- acrescentei a `resumoDaCarteira` a chave *"Ranking: o melhor e o pior
+  paciente da semana, por pontuacao."* → **1 teste falhou**.
+
+Os dois iteram sobre os textos **resolvidos** (`t(...)` e `ptBR.*`), não sobre
+nomes de chave. Revertido; árvore limpa.
+
+O resto da doutrina também confere: `api/src/lib/marcos.ts` não tem **uma**
+regra que olhe para dias consecutivos; `UNIQUE (patient_id, code)` está na
+migração 9; a chama de dias seguidos saiu do cabeçalho de Hoje e virou legenda
+`cor="apagado"` em Progresso.
+
+**Ressalva R4**: o teste dos marcos enumera o **catálogo**, não o *namespace*
+`ptBR.marcos`. Uma chave nova em `marcos.*` que não entre no catálogo escapa da
+rede. O teste do resumo faz o contrário (varre o namespace) e é o padrão certo.
+
+## 2. O resumo da carteira não é placar — ✅ verificado no dado
+
+`GET /digests/latest`, resposta real da minha instância: `needsAttention` com
+`{patientId, name, reason, reasonDays, action}`, `doingWell` só com
+`{patientId, name}`, `numbers` só da carteira. **Sem `score`, sem `rank`, sem
+`position`, sem nota, sem percentual por paciente.** O peso que ordena fica
+dentro da função pura e não sai.
+
+Autorização conferida ao vivo: sem token **401**; como paciente, `/digests` e
+`/digests/latest` **403**. Nenhuma string fixa nas duas telas novas — todo
+texto vem do i18n.
+
+O teste `não existe nota, posição nem pontuação por paciente` eu li com
+desconfiança (ele filtra a lista esperada pelas chaves presentes). Conferi a
+álgebra: chave **a mais** quebra a igualdade de tamanho; o filtro só perdoa a
+opcional ausente. É honesto.
+
+## 3. As chaves de ocultar números — ✅ verificado, os dois casos
+
+| Teste meu | Resultado |
+|---|---|
+| Beatriz (`show_weight=0`), `GET /me/progress` | sem `weights`, sem `trendKg`, sem `lastWeight`, sem `targetWeightKg` — a seção some inteira |
+| Beatriz, marcos | `primeiro_peso` **não** é concedido; os outros quatro vêm |
+| Mariana com `show_weight=0` temporário | paciente não recebe peso; `POST /me/weight` → **403** |
+| o mesmo paciente visto pelo profissional | **7 pontos com `trendKg` e a meta** — a chave é sobre o que o paciente vê |
+| `milestones_enabled=0`, varri `/me`, `/me/today`, `/me/progress`, `/me/plan`, `/me/diary`, `/me/routine`, `/me/measurements`, `/me/messages`, `/me/summary` | **nenhum marco em nenhuma** |
+
+A única ocorrência remanescente de "milestone" é `settings.milestonesEnabled:
+false` — o estado do próprio interruptor, como as outras chaves. Chaves
+restauradas ao fim.
+
+**Ressalva R5** (baixa): `POST /me/milestones/:code/seen` responde **200** com
+o interruptor desligado. Não vaza nada; grava `seen_at` de um recurso apagado.
+
+## 4. O cabeçalho `x-partida` — ✅ verificado no estado de publicação
+
+Escrevi um arranjo próprio que roda a função de borda **sem `medir_partida` em
+`app_config`** — que é o estado em que a produção vai subir. Quatro pedidos:
+
+```
+sem x-medir             -> null
+x-medir com senha certa -> null
+x-medir vazio           -> null
+x-medir de 200 bytes    -> null
+cabeçalhos da resposta  -> (nenhum)
+```
+
+Falha fechado, como prometido. `pediuAMedicao` tranca em
+`if (!segredoDaMedicao || !valor) return false`, compara com `timingSafeEqual`,
+e `x-partida` não está em `Access-Control-Expose-Headers`. O `x-medir` é
+consumido na borda e não chega à API. As três condições do guardião valem.
+
+**Ressalva R2**: com a chave ausente, **o orquestrador não consegue medir a
+partida a frio que acabou de otimizar**. Para medir: inserir a chave, medir,
+apagar — e o `PUBLICAR.md` §"Medir a partida a frio" não diz isso.
+**Ressalva R6**: a tranca não está em `docs/DECISOES.md`; está só no BOARD.
+
+## 5. Specs 03 e 07 — a entrega da rodada 7 estava mesmo feita?
+
+**Sim, no essencial.** Não foi dada por pronta cedo demais, mas nenhuma das
+duas está 100%.
+
+**Spec 03 (água):** critérios 1, 2, 4 e a autorização cruzada têm teste de API
+(`test/agua.test.ts`, 4 testes, verdes). Critério 6 (sem tarefa de água, sem
+cartão) confere por leitura — `filter(tarefa => tarefa.kind === 'water')`.
+Critério 7 confere: `accessibilityRole`, `accessibilityLabel` por botão e
+`minHeight: toque.confortavel` = **48 px** (PRD pede ≥ 44).
+🟡 Critério 5 (modo avião): `src/funcionalidades/agua/fila.ts` existe e a
+lógica está correta, mas **não tem um único teste**. ⚪ Critério 3 (virada da
+meia-noite no fuso do aparelho) não é verificável aqui.
+**Desvio pequeno**: a spec pede a fila por paciente
+(`routine.pending.<patientId>`); a implementação usa uma chave global
+`rotina.pendentes`. Num aparelho compartilhado o pendente de A vira 404 ao
+tentar sair — não vaza, mas some em silêncio.
+
+**Spec 07 (comentar do feed):** os 7 critérios estão atendidos; 7 testes de API,
+incluindo as duas autorizações cruzadas, o desfazer em 5 min e a tentativa de
+apagar comentário alheio. A dica "Comece pelo que o paciente fez bem…" está no
+i18n e ligada em `feed.tsx:261`. Os 4 emojis vivem num arquivo só, nenhum de
+julgamento.
+🟡 **Ressalva R7**: a spec chama o critério 6 de testável e **não há teste**
+sobre `emojis.ts`. Amanhã alguém acrescenta 👎 e nada fica vermelho — enquanto
+os marcos e o resumo ganharam exatamente essa rede.
+
+## 6. O teste de sessão do guardião — **frágil, e eu sei por quê**
+
+Eu reproduzi. Oito corridas isoladas: 8 verdes. **Quatro corridas da suíte
+completa: 1 vermelha.**
+
+```
+test/security/sessao.test.ts (16 tests | 1 failed)
+AssertionError: conta existente 6.07 ms x inexistente 1.99 ms (razão 3.05):
+expected 3.053641298822597 to be less than 2.5
+```
+
+Não é instabilidade genérica de temporização, e **não é regressão de produto**:
+a defesa está lá e correta (`referenciaDeTempo` em `src/routes/auth.ts:78`, o
+bcrypt roda sempre, inclusive contra o hash fantasma). O defeito é da **régua**:
+`src/lib/password.ts:8` usa `ROUNDS = 4` em teste e `10` em produção. Com custo
+4 o bcrypt custa ~2 ms, então a busca do usuário no banco — que só o caminho
+"conta existe" paga — é um termo **da mesma ordem** e sozinha põe a razão em 3×.
+Em produção o bcrypt custa ~100 ms e essa mesma busca é 1–2% dele: a razão fica
+≈ 1. O teste mede uma razão cujo denominador foi encolhido 64 vezes de
+propósito. Intercalar as medidas não resolve isso; é assimetria estrutural, não
+ruído.
+
+**Julgamento: frágil demais para ser portão como está.** Um teste de segurança
+que fica vermelho sozinho em 1 de 4 corridas ensina todo mundo a ignorar
+vermelho — e o próximo vermelho pode ser de verdade. **Não baixar a barra e não
+apagar o teste.** Consertar a medição: forçar `ROUNDS = 10` dentro deste teste
+(são 42 chamadas, ~4 s a mais, uma vez), ou medir só o `verifyPassword`. A
+faixa 0.4–2.5 continua pegando o que precisa (tirar o hash fantasma põe a razão
+em dois dígitos). **Prioridade alta, dono: guardião. Não bloqueia publicar** —
+bloqueia confiar na régua.
+
+## 7. Revisão dos diffs
+
+Limpo. Zero `TODO`/`FIXME` de verdade (os aparentes são a palavra portuguesa
+"TODOS"), zero `@ts-ignore`, zero `eslint-disable`, zero `.skip(`/`.only(`,
+zero teste apagado — 431 passam, contra 320 no portão 3. Nenhum `console.log`
+com dado pessoal: os três da função de borda imprimem tempos de partida e erro
+de subida. Nenhuma dependência nova nesta rodada (`api/package.json` ganhou só
+os dois scripts da borda). Nenhum texto fixo fora do i18n nas telas novas.
+Nenhum segredo no código: os da partida nascem de `gen_random_bytes` dentro do
+Postgres. As duas migrações novas seguem o padrão das 26 tabelas
+(`ENABLE ROW LEVEL SECURITY` sem política, acesso só pela conexão direta) e são
+idempotentes (`IF NOT EXISTS`), então reaplicá-las é seguro.
+
+## 8. Cadeia de entrega entre agentes
+
+- **Pesquisador → engenheiro**: specs 04, 08 e 09 implementadas critério a
+  critério; cada arquivo cita a spec que o origina. Decisões registradas em
+  `docs/DECISOES.md` (meia-vida de 7 dias, reinício de 21 dias, por que nada
+  zera), como as specs exigiam.
+- **Designer → telas**: os marcos usam `toque`/`Txt`/cores do tema; o alvo de
+  48 px vem de `src/tema/medidas.ts`. Sem cor de alerta na corrente
+  interrompida, como pedido.
+- **Guardião → engenheiro**: o parecer 16.4 pedia portão, CORS fechado e
+  nenhum tempo por pedido. Os três foram aplicados **e testados**
+  (`borda:fumaca`), e a lacuna 16.5 — a função de borda fora da régua — foi
+  fechada com `borda:tipos` + `borda:fumaca`. Esta é a melhor entrega de
+  cadeia até aqui. A ressalva é que a decisão não desceu para `DECISOES.md`.
+
+## Ressalvas, com dono e prioridade
+
+| # | O quê | Dono | Prioridade |
+|---|---|---|---|
+| R1 | Confirmar `schema_migrations` da produção em `1..10` **antes** de publicar o pacote: a borda sobe com `RUN_MIGRATIONS: 'false'` e as migrações 9 e 10 **nasceram nesta rodada** (41b15c6 e 66c2c65). Se a produção estiver em `1..8`, o código novo quebra em `milestones` e `nutritionist_weekly_digests`. Eu **não** verifiquei a produção. | orquestrador | **bloqueia o deploy** |
+| R2 | `PUBLICAR.md` não diz que medir a partida exige inserir `medir_partida` e apagá-la depois | engenheiro-infra | alta |
+| R3 | `test/security/sessao.test.ts` vermelho em 1 de 4 corridas por `ROUNDS=4` (§6) | guardião | alta |
+| R4 | Teste dos marcos varre o catálogo, não o namespace `ptBR.marcos` | engenheiro-funcional | média |
+| R5 | `POST /me/milestones/:code/seen` responde 200 com o interruptor desligado | engenheiro-funcional | baixa |
+| R6 | A tranca do `x-partida` não está em `docs/DECISOES.md` | engenheiro-infra | baixa |
+| R7 | Sem teste sobre `src/funcionalidades/feed/emojis.ts` (critério 6 da spec 07) | engenheiro-funcional | média |
+| R8 | Fila de água com chave global, não por paciente (spec 03 pede por paciente) | engenheiro-funcional | baixa |
+| R9 | `domutils` (2 altas) e `minimatch` (moderada) seguem abertos no app | engenheiro-infra | baixa — ver abaixo |
+
+**Sobre o R9, para não virar pânico nem desleixo**: as seis advertências do
+`domutils` são negação de serviço ao percorrer documento muito aninhado, e
+chegam por `react-native-svg → css-select → domutils`. Fui ver se o caminho é
+alcançável: o app usa **só** componentes declarativos (`Svg`, `Path`, `Circle`,
+`Rect`, `Line`), **nenhum `SvgXml` nem `SvgUri`** — nada no app entrega SVG de
+terceiro para ser interpretado. O conserto é `react-native-svg@10`, uma
+regressão de versão que quebraria todos os gráficos. **Aceitar e anotar** é a
+decisão certa aqui; o `override` de `minimatch` para `^11.0.12` não resolve
+porque a advertência vai até `11.0.24`.
+
+## O que ainda falta para ficar pronto
+
+1. Confirmar as migrações da produção (R1).
+2. Consertar a régua de tempo do guardião (R3) — antes que alguém se acostume.
+3. As três redes de teste que faltam: fila de água, emojis do feed, namespace
+   dos marcos (R4, R7, R8).
+4. Nada disto se prova sem aparelho: lembrete que dispara, câmera, push,
+   virada da meia-noite no fuso, partida a frio real. **Não verificado** aqui,
+   e nenhum deles é "ok".
+
+---
+
 # PORTÃO 3 — Rodada 3 (29/12/2026)
 
 ## Veredito: **APROVADA COM RESSALVAS**
