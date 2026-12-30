@@ -55,6 +55,7 @@ import {
   replaceRoutine,
 } from '../data/plan.js';
 import { listIntakeAnswers } from '../data/intake.js';
+import { registrarRotasDePlanoImportado } from './plano-importado.js';
 import { listarMarcos } from '../data/marcos.js';
 import { expurgarRemocoesVencidas, tamanhoDaFilaDeFotos } from '../data/remocoes.js';
 import { drenarFilaDeFotos } from '../automations/manutencao.js';
@@ -152,6 +153,17 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
     );
     return patient;
   };
+
+  /**
+   * As rotas da importação de plano por PDF.
+   *
+   * Registradas AQUI, dentro deste arquivo, para receberem o mesmo `owned()`
+   * das outras: ele é o único caminho até o dado de um paciente e é ele que
+   * grava a auditoria de acesso. Uma rota que fizesse a própria conferência
+   * "quase igual" sairia do registro sem ninguém notar. Ver
+   * `src/routes/plano-importado.ts`.
+   */
+  registrarRotasDePlanoImportado(app, { owned });
 
   // -------------------------------------------------------------------------
   // Lista e criação

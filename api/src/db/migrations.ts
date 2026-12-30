@@ -851,6 +851,208 @@ CREATE INDEX IF NOT EXISTS idx_fotos_a_apagar ON photo_deletions (queued_at);
 ALTER TABLE photo_deletions ENABLE ROW LEVEL SECURITY;
 `,
   },
+  {
+    version: 14,
+    name: 'plano_importado_de_pdf',
+    sql: `
+-- ===========================================================================
+-- IMPORTAR O PLANO DE UM PDF, E O PLANO EM VARIANTES
+-- ===========================================================================
+--
+-- Duas mudanças que andam juntas, porque a primeira não cabe no modelo
+-- antigo sem a segunda.
+--
+-- 1) O PLANO NÃO É UM DIA — SÃO VARIANTES.
+--
+--    O plano real que serviu de exemplo tem quatro dias inteiros
+--    alternativos: "DIA A DIA OPÇÃO 1", "DIA A DIA OPÇÃO 2", "2 REFS
+--    (JEJUM)" e "DIA DE REF LIVRE". O paciente escolhe um por dia. O modelo
+--    antigo tinha UM plano por paciente, com \`weekday\` opcional — que é
+--    outra coisa: "toda terça" não é "quando você quiser jejuar".
+--
+--    \`diet_meals.variant_id\` NULL continua significando o plano único de
+--    sempre. Nenhum paciente existente muda de comportamento, nenhuma
+--    aderência é recalculada, e o app que não conhece variante continua
+--    funcionando.
+--
+-- 2) CADA ITEM É UM CONJUNTO DE EQUIVALENTES.
+--
+--    "2 escumadeiras de arroz (170 g) ou 4 colheres de arroz, picada de
+--    batata (240 g) ou …" é UM item com três opções, e o paciente escolhe
+--    uma. Guardar isso como texto corrido em \`description\` perderia o
+--    plano: a tela não teria como oferecer a troca, a lista de compras não
+--    saberia o que comprar, e a conta de nutrientes não teria onde se
+--    apoiar. Por isso são duas tabelas, e não uma coluna de texto.
+--
+--    Dentro de um equivalente ainda há variações — "(acém OU musculo OU
+--    file mignon)". Elas ficam em \`variations\`, separadas das opções: são
+--    o mesmo equivalente escrito de outro jeito, não uma escolha a mais.
+--    Misturar as duas coisas inventaria comida que o plano não deu.
+
+-- ---------------------------------------------------------------------------
+-- A importação: o PDF, o rascunho e a conferência
+
+-- O RASCUNHO é o ponto do desenho inteiro: o que sai da transcrição NUNCA
+-- entra em vigor sozinho. A nutricionista revisa, corrige o que o leitor não
+-- entendeu e aprova. Este formato é de um consultório; o próximo PDF será
+-- diferente, e errar calado aqui é errar na comida de um paciente.
+CREATE TABLE IF NOT EXISTS plan_imports (
+  id              bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id      bigint      NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  -- Quem importou. É o profissional do app, e NÃO quem assina o PDF.
+  nutritionist_id bigint      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind            text        NOT NULL CHECK (kind IN ('plano', 'explicacao')),
+  status          text        NOT NULL DEFAULT 'rascunho'
+                              CHECK (status IN ('rascunho', 'aprovado', 'descartado')),
+
+  -- O ARQUIVO ORIGINAL fica guardado junto. Quando a transcrição estiver
+  -- errada — e vai estar, em algum PDF —, alguém vai querer conferir com a
+  -- fonte. Dentro do Postgres, e não no armazenamento de fotos, por três
+  -- razões: o balde só aceita imagem e tem regras de expurgo pensadas para
+  -- foto de refeição; a cascata daqui apaga o arquivo junto com a ficha, sem
+  -- segundo sistema para dar errado; e um PDF de plano tem centenas de
+  -- quilobytes, não dezenas de megabytes.
+  file_name       text        NOT NULL,
+  file_bytes      bytea       NOT NULL,
+  file_size       integer     NOT NULL,
+  file_sha256     text        NOT NULL,
+  pages           integer     NOT NULL DEFAULT 0,
+
+  -- O que o PDF diz do paciente: nome, idade, profissional que assina,
+  -- consultório. É CONFERÊNCIA, e nada disso encosta no cadastro. O arquivo
+  -- pode ser de outra pessoa — é o erro mais provável do mundo real, e o
+  -- mais grave, porque plano trocado é comida errada.
+  header_json     text,
+  -- Os avisos da conferência ("este PDF diz ser de Fulano, e esta ficha é de
+  -- Beltrana").
+  warnings_json   text,
+  -- O rascunho transcrito: variantes, refeições, seções, itens, opções.
+  draft_json      text,
+  -- O que o leitor NÃO entendeu, com o trecho original do PDF do lado.
+  unparsed_json   text,
+  -- A "Conclusão" (meta de água, macros, justificativa), quando kind =
+  -- 'explicacao'.
+  conclusion_json text,
+  read_ms         integer,
+
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  approved_at     timestamptz,
+  approved_by     bigint      REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_imports_paciente
+  ON plan_imports (patient_id, created_at DESC);
+
+ALTER TABLE plan_imports ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------------
+-- As variantes do plano
+
+CREATE TABLE IF NOT EXISTS plan_variants (
+  id         bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  patient_id bigint  NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  name       text    NOT NULL,
+  position   integer NOT NULL DEFAULT 0,
+  -- A variante que a tela abre quando o paciente não escolheu nenhuma.
+  is_default integer NOT NULL DEFAULT 0,
+  source_import_id bigint REFERENCES plan_imports(id) ON DELETE SET NULL,
+  archived_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_variants_paciente
+  ON plan_variants (patient_id, "position");
+
+ALTER TABLE plan_variants ENABLE ROW LEVEL SECURITY;
+
+-- NULL = a refeição vale para o plano inteiro, que é todo paciente que já
+-- existe. Nada muda para quem não usa variante.
+ALTER TABLE diet_meals
+  ADD COLUMN IF NOT EXISTS variant_id bigint REFERENCES plan_variants(id) ON DELETE CASCADE;
+
+CREATE INDEX IF NOT EXISTS idx_diet_meals_variante ON diet_meals (variant_id);
+
+-- ---------------------------------------------------------------------------
+-- Os itens e os equivalentes
+
+CREATE TABLE IF NOT EXISTS diet_meal_items (
+  id        bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  meal_id   bigint  NOT NULL REFERENCES diet_meals(id) ON DELETE CASCADE,
+  -- 'ENTRADA', 'SOBREMESA'… NULL = os itens antes de qualquer seção nomeada.
+  section   text,
+  position  integer NOT NULL DEFAULT 0,
+  -- "SALADA A VONTADE", "REFEIÇÃO LIVRE": sem quantidade, de propósito.
+  free_amount integer NOT NULL DEFAULT 0,
+  -- O texto CRU do PDF. É o que permite conferir a transcrição contra a
+  -- fonte, e é o que a tela mostra quando o leitor não entendeu a linha.
+  raw_text  text,
+  -- 0 = o leitor não conseguiu separar alimento de quantidade. A tela pinta.
+  parsed    integer NOT NULL DEFAULT 1
+);
+
+CREATE INDEX IF NOT EXISTS idx_diet_meal_items_refeicao
+  ON diet_meal_items (meal_id, "position");
+
+ALTER TABLE diet_meal_items ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS diet_meal_item_options (
+  id          bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  item_id     bigint  NOT NULL REFERENCES diet_meal_items(id) ON DELETE CASCADE,
+  position    integer NOT NULL DEFAULT 0,
+  description text    NOT NULL,
+  grams       double precision,
+  -- A medida caseira: "2 escumadeiras médias cheias". É o que o paciente usa
+  -- na cozinha, e o que a tela mostra em letra grande.
+  measure     text,
+  -- As variações de dentro dos parênteses, separadas por '|'. NÃO são
+  -- equivalentes a mais: são o mesmo equivalente dito de outro jeito.
+  variations  text
+);
+
+CREATE INDEX IF NOT EXISTS idx_diet_meal_item_options_item
+  ON diet_meal_item_options (item_id, "position");
+
+ALTER TABLE diet_meal_item_options ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------------
+-- A "Conclusão": o PDF de explicação, separado do plano
+
+-- O dono pediu isto explicitamente separado: a explicação não se mistura com
+-- as refeições, e fica atrás de um botão "Conclusão". São coisas de uso
+-- diferente — uma se consulta todo dia na hora de comer, a outra se lê uma
+-- vez e se relê quando bate a dúvida de por que a dieta é assim.
+CREATE TABLE IF NOT EXISTS plan_conclusions (
+  patient_id    bigint  PRIMARY KEY REFERENCES patients(id) ON DELETE CASCADE,
+  water_ml      integer,
+  kcal          double precision,
+  protein_g     double precision,
+  carb_g        double precision,
+  fat_g         double precision,
+  fiber_g       double precision,
+  -- O texto corrido da justificativa, como estava no PDF.
+  body          text,
+  source_import_id bigint REFERENCES plan_imports(id) ON DELETE SET NULL,
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE plan_conclusions ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------------
+-- O perfil: quem cadastrou
+
+-- "Nutricionista responsável pelo cadastro" é quem criou a ficha NO
+-- APLICATIVO — e é por isso que ele não vem do PDF. O profissional que
+-- assina o documento importado é outra coisa, mora em
+-- \`plan_imports.header_json\` e nunca sobe para cá. Num consultório com mais
+-- de um profissional, \`nutritionist_id\` pode mudar de dono; esta coluna
+-- guarda quem abriu a ficha.
+ALTER TABLE patients
+  ADD COLUMN IF NOT EXISTS registered_by_user_id bigint REFERENCES users(id) ON DELETE SET NULL;
+
+-- Ficha que já existe: quem cadastrou foi o nutricionista dela.
+UPDATE patients SET registered_by_user_id = nutritionist_id WHERE registered_by_user_id IS NULL;
+`,
+  },
 ];
 
 /**

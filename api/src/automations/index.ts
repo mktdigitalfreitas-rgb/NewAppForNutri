@@ -28,7 +28,8 @@ export type ChaveDeAutomacao =
   | 'plano_atualizado'
   | 'resumo_semanal'
   | 'volta_ao_app'
-  | 'resumo_da_carteira';
+  | 'resumo_da_carteira'
+  | 'feliz_aniversario';
 
 export interface DefinicaoDeAutomacao {
   chave: ChaveDeAutomacao;
@@ -71,6 +72,16 @@ export const AUTOMACOES: DefinicaoDeAutomacao[] = [
       'Uma vez por semana, um resumo de quem precisa de você e por quê — com o motivo e ' +
       'a ação ao lado de cada nome. É para você, não para o paciente, e não é placar: ' +
       'a ordem é de urgência de cuidado, sem nota e sem comparação entre pessoas.',
+    padrao: true,
+    porEvento: false,
+  },
+  {
+    chave: 'feliz_aniversario',
+    nome: 'Desejar feliz aniversário',
+    explicacao:
+      'No dia do aniversário, o paciente recebe uma mensagem de parabéns. Uma por ano, ' +
+      'e só para quem tem a data de nascimento preenchida na ficha. O texto não fala de ' +
+      'peso, de meta nem de dieta — é o aniversário da pessoa.',
     padrao: true,
     porEvento: false,
   },
@@ -244,6 +255,28 @@ export interface ResultadoDaCorrida {
 }
 
 /**
+ * Hoje é o aniversário de quem nasceu em `nascimento`?
+ *
+ * O caso 29/2 é tratado de propósito: num ano comum, a data não existe, e
+ * quem nasceu nela ficaria sem aniversário em três de cada quatro anos.
+ * Comemora-se em 28/2, que é a convenção mais comum no Brasil — e é
+ * infinitamente melhor que o silêncio.
+ */
+export function ehAniversario(nascimento: string, hoje: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || !/^\d{4}-\d{2}-\d{2}$/.test(hoje)) {
+    return false;
+  }
+  const mesDiaDoNascimento = nascimento.slice(5);
+  const mesDiaDeHoje = hoje.slice(5);
+  if (mesDiaDoNascimento === mesDiaDeHoje) return true;
+  if (mesDiaDoNascimento !== '02-29') return false;
+  // Ano comum: 29/2 não existe, então vale o 28.
+  const ano = Number(hoje.slice(0, 4));
+  const bissexto = (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0;
+  return !bissexto && mesDiaDeHoje === '02-28';
+}
+
+/**
  * O laço do agendador: olha todos os pacientes ativos do nutricionista e
  * executa as automações que não são por evento.
  */
@@ -262,6 +295,7 @@ export async function rodarAutomacoes(
 
   const resumoLigado = await ligada(db, nutritionistId, 'resumo_semanal');
   const voltaLigada = await ligada(db, nutritionistId, 'volta_ao_app');
+  const aniversarioLigado = await ligada(db, nutritionistId, 'feliz_aniversario');
 
   /**
    * O resumo da CARTEIRA (spec 08) é por nutricionista, não por paciente:
@@ -305,6 +339,39 @@ export async function rodarAutomacoes(
       ) {
         await createSystemMessage(db, paciente.id, TEXTOS.resumoSemanal(dias));
         conta('resumo_semanal');
+      }
+    }
+
+    /**
+     * O ANIVERSÁRIO.
+     *
+     * Três decisões que valem explicar:
+     *
+     *  - **Uma por ano, garantida pelo banco.** O período é o ano, então a
+     *    chave única de `automation_log` impede a segunda mensagem mesmo se
+     *    o agendador rodar vinte vezes no dia. Receber "feliz aniversário"
+     *    duas vezes é a diferença entre carinho e robô.
+     *  - **29 de fevereiro é comemorado em 28 nos anos comuns.** Sem isso,
+     *    quem nasceu nesse dia passaria três anos de cada quatro sem nada —
+     *    e seria o único caso de um recurso que falha em silêncio para
+     *    sempre, para a mesma pessoa.
+     *  - **Não entra no mesmo dia em que a ficha foi criada.** Cadastrar
+     *    alguém no dia do aniversário dela e disparar parabéns no mesmo
+     *    instante parece erro de sistema, não lembrança.
+     */
+    if (aniversarioLigado && paciente.birth_date && ehAniversario(paciente.birth_date, hoje)) {
+      const ano = hoje.slice(0, 4);
+      const primeiroNome = paciente.name.trim().split(/\s+/)[0] ?? null;
+      if (
+        await reservar(db, {
+          chave: 'feliz_aniversario',
+          nutritionistId,
+          patientId: paciente.id,
+          periodo: ano,
+        })
+      ) {
+        await createSystemMessage(db, paciente.id, TEXTOS.feliz_aniversario(primeiroNome));
+        conta('feliz_aniversario');
       }
     }
 

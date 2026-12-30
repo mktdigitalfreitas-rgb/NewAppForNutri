@@ -507,12 +507,79 @@ function planoEmImagem() {
 }
 
 // ---------------------------------------------------------------------------
+// As EXPLICAÇÕES — o segundo PDF, que vira a "Conclusão"
+
+/** Centraliza uma linha de texto corrido, como o original faz. */
+function paragrafo(texto, y, largura = 100, x = 60) {
+  return quebrar(texto, largura).map((parte, i) => ({
+    x,
+    y: y - i * 16,
+    tamanho: 11,
+    negrito: false,
+    texto: parte,
+  }));
+}
+
+/**
+ * Como o arquivo real: o texto é texto, e os MACROS estão num gráfico —
+ * aqui representado por uma imagem. É o caso que precisa produzir a frase
+ * honesta "esses números estão numa imagem, digite-os à mão".
+ */
+function explicacaoSemMacros() {
+  const pagina = [
+    { x: 56, y: 566, tamanho: 16, negrito: true, texto: 'CL\u00cdNICA RAIZ' },
+    { x: 56, y: 548, tamanho: 9, negrito: false, texto: 'Dra. Helena Prado de Almeida' },
+    { x: 56, y: 520, tamanho: 9, negrito: true, texto: 'Joana Ribeiro da Silva' },
+    { x: 330, y: 520, tamanho: 9, negrito: false, texto: 'IDADE 34 anos' },
+    ...paragrafo('BEBER NO MINIMO 3.5 LITROS DE \u00c1GUA POR DIA.', 480),
+    ...paragrafo(
+      'CONSUMIR O M\u00c1XIMO DE VEGETAIS, LEGUMES E VERDURAS \u00c0 VONTADE POIS ESTES ' +
+        'N\u00c3O POSSUEM CALORIAS NECESSARIAS PARA CONTABILIZA\u00c7\u00c3O, COM ISSO ' +
+        'AJUDAM NA SACIEDADE E POR CONTA DAS FIBRAS TAMB\u00c9M AJUDAM NO FUNCIONAMENTO ' +
+        'INTESTINAL.',
+      450,
+    ),
+    ...paragrafo(
+      'CONSIDERANDO ALTURA, SEXO, PESO, FATOR ATIVIDADE E IDADE FOI CALCULADA A DIETA COM ' +
+        'UM DEFICIT CALORICO DE 700KCAL. A PROTEINA TEM FUN\u00c7\u00c3O DE MELHORAR A ' +
+        'SINTESE PROTEICA QUE FACILITA A MANTER MASSA MUSCULAR. SEGUE TABELA DE CALORIAS ' +
+        'BASEADA NAS INFORMA\u00c7\u00d5ES PASSADAS.',
+      390,
+    ),
+  ];
+  return montarPdf([pagina], { imagem: true });
+}
+
+/** O mesmo documento de outra clínica, com os macros ESCRITOS como texto. */
+function explicacaoComMacros() {
+  const pagina = [
+    { x: 56, y: 566, tamanho: 16, negrito: true, texto: 'NUTRIVIDA CONSULT\u00d3RIO' },
+    { x: 56, y: 548, tamanho: 9, negrito: false, texto: 'Dr. Caio Nogueira Esteves' },
+    { x: 56, y: 520, tamanho: 9, negrito: true, texto: 'Marcos Antunes de Lima' },
+    ...paragrafo('Meta de \u00e1gua: 3 litros por dia, distribu\u00eddos ao longo das horas.', 470),
+    ...paragrafo(
+      'O plano foi calculado para manuten\u00e7\u00e3o de massa magra durante a fase de ' +
+        'treino. Ajuste as por\u00e7\u00f5es conforme a fome, mantendo as propor\u00e7\u00f5es.',
+      440,
+    ),
+    { x: 60, y: 380, tamanho: 11, negrito: true, texto: 'Valor energ\u00e9tico: 2450 kcal' },
+    { x: 60, y: 362, tamanho: 11, negrito: false, texto: 'Lip\u00eddios: 68.5g' },
+    { x: 60, y: 344, tamanho: 11, negrito: false, texto: 'Carboidratos: 290.0g' },
+    { x: 60, y: 326, tamanho: 11, negrito: false, texto: 'Prote\u00ednas: 165.0g' },
+    { x: 60, y: 308, tamanho: 11, negrito: false, texto: 'Fibra alimentar: 38.2g' },
+  ];
+  return montarPdf([pagina]);
+}
+
+// ---------------------------------------------------------------------------
 
 await mkdir(DESTINO, { recursive: true });
 const arquivos = [
   ['plano-consultorio-a.pdf', planoDoConsultorioA()],
   ['plano-consultorio-b.pdf', planoDoConsultorioB()],
   ['plano-em-imagem.pdf', planoEmImagem()],
+  ['explicacao-sem-macros.pdf', explicacaoSemMacros()],
+  ['explicacao-com-macros.pdf', explicacaoComMacros()],
 ];
 for (const [nome, bytes] of arquivos) {
   await writeFile(path.join(DESTINO, nome), bytes);
