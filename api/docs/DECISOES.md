@@ -633,3 +633,163 @@ Dois passos seguintes ficam à espera desse número, porque cada um tem custo:
 - **O pacote dentro da própria função**, em vez do Storage. Mata uma das duas
   idas e voltas que sobraram, e em troca toda mudança da API vira uma
   reimplantação da função — hoje basta trocar o objeto no balde.
+
+## 31. Remover um registro é remoção lógica com prazo, e deixa recibo
+
+A rota de remover refeição fazia `DELETE` na hora: o registro sumia sem
+rastro, e não havia volta. Quem decidiu é o paciente, mas o dado é clínico, e
+as duas pontas do problema doem — some o que a pessoa não queria apagar, e
+some também a prova de que existiu.
+
+**O que foi escolhido.** `deleted_at` em `meal_logs` e `weight_logs`
+(migração 11). O registro desaparece de TODA leitura no mesmo instante; durante
+`JANELA_DE_DESFAZER_HORAS` (72 h) quem removeu pode desfazer; vencido o prazo,
+o expurgo apaga a linha e a foto de verdade.
+
+**O que foi descartado, e por quê.** "Apagar na hora e guardar uma cópia em
+outra tabela" parece mais limpo e é pior: a refeição tem comentário do
+profissional pendurado com `ON DELETE CASCADE`. Apagar levaria a conversa
+clínica junto, e desfazer não a traria de volta — um toque errado apagaria o
+retorno da nutricionista para sempre.
+
+**Quem pode o quê** (esta é a parte que importa):
+
+- **Remover:** só o paciente, e só o que ele registrou. O nutricionista **não**
+  remove registro de paciente. Não há no PRD nenhuma regra que lhe dê esse
+  poder; o que ele tem é corrigir itens e gramas (que fica guardado em
+  `analysis_feedback`) e comentar. Dar-lhe o apagador transformaria o diário
+  num documento que o paciente não controla.
+- **Desfazer:** quem removeu, e ninguém mais. O recibo guarda o
+  `actor_user_id` e a rota confere; o recibo de um paciente responde 404 para
+  o outro, não 403 — quem não é dono não descobre nem que existe.
+- **Prazo:** 72 h. O aviso na tela dura segundos, mas o erro aparece quando a
+  pessoa volta ao diário, tipicamente no dia seguinte. Três dias cobrem
+  remover numa sexta à noite e perceber na segunda de manhã, que é o buraco de
+  um prazo de 24 h. O prazo é conferido pelo RELÓGIO na leitura, não por um
+  campo gravado: assim um agendador atrasado não reabre janela nenhuma.
+
+**O que o recibo diz, e o que não diz.** Diz o quê (uma linha: "Almoço"), de
+que dia, quando saiu e até quando dá para voltar. **Não** diz caloria nem
+peso: é lido por quem pode ter os números desligados pelo profissional, e um
+"removido: 820 kcal" furaria a chave `show_calories`.
+
+**O nutricionista não é avisado.** Um aviso de "a paciente apagou um registro"
+vira vigilância, que é o oposto do que este app faz (PRD §4). O que ele vê é o
+diário sem aquele registro — igual a um dia em que a pessoa não registrou.
+
+**A foto.** Fica guardada durante o prazo (sem os bytes não há desfazer), mas
+**ninguém a lê**, nem a dona: `GET /photos/:file` responde 404 enquanto a
+refeição estiver removida, e volta a 200 quando ela desfaz. Removido é
+removido; a única coisa que a remoção deixa para trás é o recibo.
+
+**O caso do peso regravado.** `weight_logs` é único por dia. Registrar o peso
+de novo num dia cujo peso foi removido ressuscita a linha (`deleted_at =
+NULL`) — sem isso o número novo nasceria invisível — e fecha o recibo como
+`substituido`: um "desfazer" que escrevesse o valor velho por cima do novo
+seria pior do que não ter desfazer.
+
+**O que ficou de fora.** "Fiz ✓" e rotina (água) não geram recibo: desmarcar
+já é reversível por natureza, é um toque no mesmo botão. E o expurgo depende
+de alguém bater em `POST /automations/run`; sem isso o registro fica
+removido-e-invisível para sempre em vez de apagado, o que é o lado seguro do
+erro, mas não cumpre a promessa de remover. O recorte do expurgo é por
+consultório, para o agendador de um nunca apagar o dado dos pacientes do
+outro.
+
+## 32. A lista de compras é derivada, e não inventa quantidade
+
+O plano alimentar deste app é TEXTO escrito pelo nutricionista; o "plano
+calculado" (escolher alimentos da base) é um [S] do PRD que não existe. Então
+a lista de compras nasce de ler esse texto.
+
+**Derivada, nunca guardada.** É montada a cada leitura. Uma cópia gravada
+deixaria a lista velha no aparelho quando o plano mudasse na quarta — e lista
+de compras errada é pior do que lista nenhuma, porque ela manda comprar.
+
+**O que é guardado é só a marcação da pessoa**, por semana (`shopping_checks`,
+migração 12) e presa à chave normalizada do item (nome sem acento, minúsculo,
+singular). Assim o nutricionista reescrever "Arroz integral" como "arroz
+integral" não desmarca nada, e a semana que vem não nasce toda marcada.
+
+**Nada inventado.** Quantidade só aparece quando está escrita no plano; item
+sem quantidade entra com o nome e `semQuantidade: true`. Unidades diferentes
+("2 fatias", "100 g") ficam lado a lado em vez de virar um número só, porque
+somá-las exigiria uma conversão que ninguém escreveu.
+
+**Os dois casos reais de plano que muda no meio da semana:**
+
+1. Refeição acrescentada na quarta vale a partir da quarta (`effective_from`,
+   migração 8), então conta 5 dias, não 7. A lista é montada **dia a dia**, e é
+   isso que acerta a conta sozinho.
+2. Item marcado que SAI do plano some da lista — mas a marcação fica e volta
+   em `foraDoPlano`. Sumir calado faria a pessoa achar que esqueceu de marcar;
+   apagar a marca faria pior, porque ela já comprou.
+
+**Substituições ficam de fora.** São alternativas ("troque o arroz por
+quinoa"); comprar as duas é o erro que a substituição existe para evitar.
+
+**O setor** vem do grupo da TACO (15 grupos, mapa fechado em
+`lib/lista-de-compras.ts`), quando o nome casa com a base acima do mesmo
+limiar da análise de foto. Não casou: setor "Conferir", que é honesto — ali a
+pessoa precisa olhar o plano.
+
+## 33. Texto livre vira itens pela base, sem passar por IA
+
+O PRD descreve o registro por texto como "a IA estima". Para a FOTO isso é
+inevitável: só um modelo de visão sabe o que há no prato. Para o texto, não —
+a pessoa já escreveu os nomes. O que falta é casar nome com tabela, e isso a
+busca da base faz sem rede, sem custo, sem espera e **sem inventar número**.
+
+Chamar um modelo aqui acrescentaria uma estimativa de gramas que a pessoa vai
+revisar de qualquer jeito, mais um caminho que só funciona com chave de IA
+configurada — e o texto existe justamente como alternativa para quando a foto
+(e a IA) não dá.
+
+**De onde saem os gramas**, em ordem: (1) do que a pessoa escreveu ("200 g de
+arroz"), marcado `quantidadeInformada: true`; (2) de uma porção padrão por
+grupo de alimento (`PORCOES_PADRAO`), marcada como NÃO informada, com a
+resposta contando quantos itens precisam de conferência. Medida caseira
+(colher, concha, xícara) **não** é convertida em grama: não existe conversão
+honesta que sirva para arroz e para azeite ao mesmo tempo.
+
+**O que não é reconhecido não vira item.** Sai em `naoReconhecidos`, só com o
+texto que a pessoa escreveu, e fica de fora da conta. A alternativa — chutar
+uma caloria para o desconhecido — é o silêncio que o PRD §2.4 proíbe: um
+número que soa certo, soma no total do dia, e ninguém sabe de onde veio.
+
+A refeição ("Almoço", "Jantar") é sugerida pelo verbo da frase, e só por ele;
+"comi" não sugere nada, porque quem decide é a pessoa.
+
+## 34. `CORS_ORIGIN` é reduzido à origem, e o erro é gritado — não é fatal
+
+O site do dono é GitHub Pages em subpasta
+(`https://…github.io/NewAppForNutri/`), e o nosso próprio `.env.example` e
+`README.md` mandavam configurar `CORS_ORIGIN` com a subpasta junto. **Origem
+não tem caminho:** o navegador manda só `https://…github.io`, a comparação de
+texto nunca batia, e o site ficaria mudo — sem erro, sem log, sem pista,
+porque quem recusa é o navegador. É o mesmo apagão que esse módulo nasceu para
+acabar, pela outra porta.
+
+**O conserto tem duas metades:**
+
+1. `normalizar()` reduz cada item à origem com `new URL(...).origin` — caminho,
+   barra no fim, caixa e porta padrão somem. O que não é endereço de navegador
+   (`localhost:8081` sem esquema, `file://`) é **descartado**, nunca aceito
+   pela metade: uma entrada quebrada que casa com algo é pior que uma entrada a
+   menos.
+2. `problemasNasOrigens()` denuncia o que foi consertado e o que não deu para
+   entender, no log da subida e em `GET /health` (campo `corsAvisos`).
+
+**Por que não recusar a subida**, que era a preferência do fiscal: a mesma
+configuração serve a API inteira, inclusive a do paciente que está registrando
+o almoço. Recusar subir por causa do endereço do SITE trocaria "o site fica
+mudo" por "o app inteiro para", que é estritamente pior — e na função de borda
+isso significaria 500 em toda requisição a cada partida a frio. Então
+consertamos o valor e gritamos onde o dono olha: `/health` é a primeira coisa
+que se abre depois de publicar. `/health` devolve a QUANTIDADE de origens, não
+a lista, porque é aberto sem sessão.
+
+De quebra, o `Vary` do CORS passou a **somar** `Origin` em vez de sobrescrever
+o cabeçalho: hoje ninguém mais escreve `Vary`, mas no dia em que entrar
+compressão (`Vary: Accept-Encoding`) apagá-la seria um defeito caríssimo de
+diagnosticar.
