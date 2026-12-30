@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -20,7 +20,11 @@ import {
   GAP_DO_ROTULO,
   RESPIRO_DO_ATIVO,
   larguraEncolhidaDaPilula,
-  larguraDoRotuloNaCaixa,
+  aplicarMedicao,
+  chaveDaMedicao,
+  medicaoVazia,
+  medicaoVigente,
+  tetoDoRotulo,
   molaPressao,
   planoDaPilula,
   raio,
@@ -34,6 +38,7 @@ import {
   useTamanhoDeIcone,
   useTextoAmpliado,
 } from '@/tema';
+import type { MedicaoDoRotulo } from '@/tema';
 import type { DestinoDeAba } from './destinos';
 import { PontoDeAviso } from './ponto-de-aviso';
 import { useAnelDeFoco } from './foco';
@@ -273,45 +278,49 @@ function ItemDaPilula({
   const tamanhoDoRotulo = useFonteEscalada(14, tetoDeMoldura.aba);
 
   /**
-   * A largura que o rótulo TEM quando desenhado por inteiro.
+   * A medição do rótulo, e o mundo em que ela foi tirada.
    *
-   * **Aqui morava a catraca.** Este número era usado como `width` de leiaute do
-   * invólucro do rótulo; a partir da primeira medição, o `onLayout` do texto só
-   * podia reportar o número já pregado, e a guarda `if (medida !== largura)`
-   * nunca mais disparava. Medido pequeno (ícone sem fonte ainda, primeiro
-   * quadro) → "Pacient…" para sempre, que é o que está no ar. Medido grande
-   * (janela maior, rotação, tela dividida) → o rótulo vazando da bolha por cima
-   * do vizinho, que é a foto do dono.
+   * **Aqui morava a catraca, e ela voltou uma vez.** A primeira volta: a medida
+   * era usada como `width` de leiaute, então o `onLayout` só podia reportar o
+   * número já pregado e a guarda nunca mais disparava. Isso virou `maxWidth` —
+   * um TETO, que maior que o conteúdo não estica nada e cortado pelo espaço
+   * produz reticências dentro da bolha.
    *
-   * Duas mudanças desfazem isso:
+   * **A segunda volta, publicada, foi pior**, porque o conserto parecia feito:
+   * a invalidação era um `useEffect` com uma lista de dependências escrita à
+   * mão, e o tamanho da LETRA ficou de fora dela. Mudar a letra pela engrenagem
+   * não acordava o efeito (e `espacoParaORotulo` não depende da escala, então
+   * também não entrava por tabela), o teto de 85 px continuava valendo para um
+   * texto que agora pedia 110, o texto cortava dentro do teto e o `onLayout`
+   * reportava de volta o mesmo 85. Catraca travada por dado obsoleto.
    *
-   *  1. **A medida não é mais largura de leiaute**, é `maxWidth` — um TETO.
-   *     Teto maior do que o conteúdo não estica nada; teto cortado pelo espaço
-   *     real produz reticências dentro da bolha. Nos dois casos o leiaute
-   *     continua sendo decidido pelo conteúdo, que é quem sabe.
-   *  2. **Re-medimos quando o mundo muda**: rótulo, escala de fonte, tamanho do
-   *     ícone e espaço disponível. Zerar o estado faz o `onLayout` seguinte
-   *     valer de novo — sem isto, a catraca continuaria, só que mais discreta.
+   * Agora **não há lista escrita à mão e não há efeito**: a medição carrega a
+   * CHAVE do mundo em que foi tirada, e `medicaoVigente` a descarta no mesmo
+   * quadro em que a chave muda. A decisão inteira é pura, mora em
+   * `tema/medicao-do-rotulo.ts` e tem o caso do fiscal como teste — era disso
+   * que a rodada passada precisava e não tinha, porque o defeito nunca esteve
+   * na aritmética.
    */
-  const [larguraDoRotulo, setLarguraDoRotulo] = useState(0);
-  useEffect(() => {
-    setLarguraDoRotulo(0);
-  }, [destino.rotulo, espacoParaORotulo, tamanhoDoIcone, soIcones]);
+  const chave = chaveDaMedicao({
+    rotulo: destino.rotulo,
+    // O `fontSize` de fato aplicado, e não a escala crua: é ele que o `Text`
+    // recebe, e era ele que faltava.
+    tamanhoDaFonte: tamanhoDoRotulo,
+    tamanhoDoIcone,
+    espacoParaORotulo,
+    soIcones,
+  });
+  const [guardada, setMedicao] = useState<MedicaoDoRotulo>(() => medicaoVazia(chave));
+  const medicao = medicaoVigente(guardada, chave);
 
   /**
    * O teto do rótulo, já cortado pelo espaço que existe.
    *
-   * Enquanto ninguém mediu, o teto é o próprio espaço disponível: assim o
-   * primeiro quadro já desenha o rótulo (cortado, se for o caso) em vez de
-   * desenhá-lo solto e corrigir depois. `escala: 1` porque a medição do
-   * `onLayout` JÁ vem ampliada pelo aparelho — multiplicar de novo contaria a
-   * ampliação duas vezes.
+   * Enquanto ninguém mediu NESTE mundo, o teto é o próprio espaço disponível:
+   * o primeiro quadro depois de uma mudança desenha com toda a caixa que há, em
+   * vez de herdar o teto de um texto que já não existe.
    */
-  const tetoDoRotulo = larguraDoRotuloNaCaixa({
-    rotuloMedido: larguraDoRotulo > 0 ? larguraDoRotulo : espacoParaORotulo,
-    escala: 1,
-    espacoParaORotulo,
-  });
+  const teto = tetoDoRotulo({ medicao, espacoParaORotulo });
 
   const estiloDeToque = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
 
@@ -322,9 +331,9 @@ function ItemDaPilula({
       // `maxWidth`, e não `width`: o recolher fecha o teto até zero (o mesmo
       // efeito visual de antes), mas em nenhum quadro o invólucro pode ficar
       // MAIOR do que o conteúdo ou do que a caixa.
-      maxWidth: interpolate(r, [0, 1], [tetoDoRotulo, 0], Extrapolation.CLAMP),
+      maxWidth: interpolate(r, [0, 1], [teto, 0], Extrapolation.CLAMP),
     };
-  }, [tetoDoRotulo, parada]);
+  }, [teto, parada]);
 
   const estiloDaAltura = useAnimatedStyle(() => {
     const r = parada ? 0 : recolhida.value;
@@ -368,6 +377,17 @@ function ItemDaPilula({
           destino.aviso && destino.rotuloDoAviso ? destino.rotuloDoAviso : destino.rotulo
         }
         accessibilityState={{ selected: ativo }}
+        /*
+          `aria-selected` ESCRITO, e não só `accessibilityState`.
+          `react-native-web` não encaminha `accessibilityState` para o DOM
+          (`forwardedProps/index.js` lista `aria-selected` e o antigo
+          `accessibilitySelected`, e nenhum `accessibilityState`): o resultado
+          publicado era quatro `[role="tab"]` sem nenhum `aria-selected`, isto
+          é, um leitor de tela na web em que ABA NENHUMA é a atual. No nativo o
+          `accessibilityState` funciona; os dois ficam, porque o React Native
+          aceita `aria-selected` desde a 0.71 e os dois dizem a mesma coisa.
+        */
+        aria-selected={ativo}
         // O alvo de toque nunca encolhe junto com o texto: 44 px é piso.
         style={[{ flexShrink: 1, minWidth: toque.minimo }, foco.estilo]}
         onFocus={foco.props.onFocus}
@@ -428,14 +448,14 @@ function ItemDaPilula({
                 maxFontSizeMultiplier={tetoDeMoldura.aba}
                 onLayout={(e) => {
                   /*
-                    A medição agora é só uma DICA para o teto da animação, e não
-                    mais a largura do leiaute. Ela é lida com a caixa já
-                    limitada, então o que ela reporta é no máximo o espaço
-                    disponível — e, se o mundo mudar, o efeito acima zera o
-                    estado e esta medição vale de novo.
+                    A medição é só uma DICA para o teto, e não a largura do
+                    leiaute. `aplicarMedicao` arredonda, ignora medida não
+                    positiva e devolve a MESMA referência quando nada mudou —
+                    por isso este `setMedicao` não gira em falso. A medição
+                    nasce já carimbada com a chave do mundo de agora, então ela
+                    morre sozinha quando o mundo mudar.
                   */
-                  const medida = Math.ceil(e.nativeEvent.layout.width);
-                  if (medida > 0 && medida !== larguraDoRotulo) setLarguraDoRotulo(medida);
+                  setMedicao((antes) => aplicarMedicao(medicaoVigente(antes, chave), e.nativeEvent.layout.width));
                 }}
                 style={{
                   fontSize: tamanhoDoRotulo,

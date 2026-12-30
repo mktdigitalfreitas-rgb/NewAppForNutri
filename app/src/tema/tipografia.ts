@@ -2,8 +2,14 @@
  * Tipografia.
  *
  * Pilha do sistema: San Francisco (iOS), Roboto (Android), `system-ui` (web).
- * `@expo-google-fonts` não está instalado e o designer não instala dependências
- * (pedido no BOARD §6). Trocar a fonte depois mexe só neste arquivo.
+ * Nenhum token declara `fontFamily`, e é por isso que **o app não embarca fonte
+ * de texto nenhuma** — a única no pacote é a dos ícones (Ionicons). O "Sobre
+ * nós" chegou a afirmar que o app usa Inter, com MIT e OFL, o que era falso nos
+ * três pontos: a fonte não está carregada, não está no pacote e a licença citada
+ * não se aplica a nada. Texto corrigido em `i18n/pt-BR.ts`. Se um dia uma fonte
+ * entrar, ela entra aqui — e o "Sobre nós" muda junto, no mesmo commit.
+ * (`@expo-google-fonts/inter` está declarada no `package.json` e não é usada por
+ * ninguém: pedido de remoção no BOARD, porque o designer não mexe em dependência.)
  *
  * Nenhum token tem `height`: fonte ampliada do sistema precisa crescer.
  */
@@ -66,8 +72,14 @@ export type NomeDeFonte = keyof typeof fonte;
  *
  * **O que isto NÃO é:** uma chave de "texto maior" dentro do app. Multiplicar a
  * escala do aparelho pela escala do app é somar duas ampliações, e é assim que
- * se quebra leiaute — o app acompanha o aparelho, e a tela de Aparência mostra
- * em que escala ele está (`aparencia.textoEscalaAtual`).
+ * se quebra leiaute.
+ *
+ * **Isto mudou na Rodada 9 e este parágrafo ficou para trás.** O app passou a
+ * ter sim uma chave de tamanho de letra, na Acessibilidade, e ela não
+ * multiplica: usa `min(2,0; max(aparelho, escolha))` — o MAIOR dos dois, com
+ * teto no dobro (`acessibilidade.ts`, com teste). Os tetos por papel abaixo
+ * continuam valendo e valem para os dois caminhos de ampliação, que é o que faz
+ * os dois pararem no mesmo lugar.
  */
 export const tetoDeAmpliacao: Record<NomeDeFonte, number> = {
   /** 56 → 78 px. Acima disso o número sozinho ocupa a tela. */

@@ -66,6 +66,19 @@ export {
   type PlanoDaPilula,
 } from './pilula';
 
+// A VIDA da medição do rótulo de aba: quando ela vale e quando ela morre. A
+// aritmética acima estava certa e a catraca voltou mesmo assim, porque o
+// defeito era fiação — ver `medicao-do-rotulo.ts`.
+export {
+  aplicarMedicao,
+  chaveDaMedicao,
+  medicaoVazia,
+  medicaoVigente,
+  tetoDoRotulo,
+  type InsumosDaMedicao,
+  type MedicaoDoRotulo,
+} from './medicao-do-rotulo';
+
 // Aparência: provedores de tema e de movimento (escolha manual + galeria)
 export {
   ProvedorDeTema,

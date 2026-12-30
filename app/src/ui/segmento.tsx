@@ -86,6 +86,17 @@ function FaceDoSegmento({
         accessibilityRole="tab"
         accessibilityLabel={opcao.rotulo}
         accessibilityState={{ selected: escolhida }}
+        /*
+          `aria-selected` ESCRITO, e não só `accessibilityState`.
+          `react-native-web` não encaminha `accessibilityState` para o DOM
+          (`forwardedProps/index.js` lista `aria-selected` e o antigo
+          `accessibilitySelected`, e nenhum `accessibilityState`): o resultado
+          publicado era quatro `[role="tab"]` sem nenhum `aria-selected`, isto
+          é, um leitor de tela na web em que ABA NENHUMA é a atual. No nativo o
+          `accessibilityState` funciona; os dois ficam, porque o React Native
+          aceita `aria-selected` desde a 0.71 e os dois dizem a mesma coisa.
+        */
+        aria-selected={escolhida}
         onPressIn={() => {
           escala.value = withSpring(0.97, movimento.mola(molaPressao));
         }}

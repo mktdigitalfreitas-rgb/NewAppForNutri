@@ -1593,3 +1593,75 @@ sobra para o designer.
   abrir um paciente trocava um cabeçalho pelo outro e a tela parecia duas
   telas brigando pelo mesmo nome. Se a faixa atravessada for importante, ela é
   sua: hoje o painel é um `row` e a faixa teria de nascer acima dele.
+
+---
+
+## Rodada 10 — designer: a catraca que a minha própria acessibilidade reabriu
+
+O fiscal reprovou o portão e o motivo principal é meu, publicado. Sem defesa: o
+conserto da Rodada 9 estava certo no que eu testei, e a catraca voltou por uma
+porta que a acessibilidade da mesma rodada abriu. Detalhe completo em
+`docs/DESIGN.md §Rodada 10`.
+
+### O que foi consertado
+
+1. **P1 — a catraca pela escala de fonte.** Mudar o tamanho da letra pela
+   engrenagem não invalidava a medição do rótulo de aba (`useEffect` com lista
+   de dependências escrita à mão, sem a escala), então o teto velho cortava um
+   texto que agora cabia. A medição passou a carregar a **chave do mundo** em
+   que foi tirada, e é descartada por derivação durante o desenho — sem efeito,
+   sem lista à mão, no mesmo quadro. `app/src/tema/medicao-do-rotulo.ts` (puro)
+   + `app/src/ui/barra-de-abas.tsx`.
+2. **Uma forma de testar fiação**, que era o pedido de fundo. Escolhi
+   **extrair para função pura** em vez de trazer biblioteca de renderização, e
+   o motivo não é preferência: `@testing-library/react-native` **não é
+   declarada pelo SDK 58** — `expo/bundledNativeModules.json` lista só
+   `jest-expo ~58.0.16`, e não há entrada de `@testing-library/*` nem de
+   `react-test-renderer` (li o arquivo). Os testes do app rodam em vitest,
+   ambiente `node`, `include: ['src/**/*.test.ts']`: entrariam quatro peças
+   novas e nenhuma versionada pelo Expo. 17 casos novos, zero dependência. A
+   regra que fica: **estado guardado dentro de componente é decisão, não pixel
+   — sai do componente.**
+3. **"Sobre nós" parou de mentir.** Afirmava Inter com MIT e OFL; o app não
+   embarca fonte de texto nenhuma. Texto refeito.
+4. **Contraste:** `textoApagado` claro de `#64736B` para `#5E6B64` — sobre a
+   superfície verde ia 4,39:1 com texto de 13 px (AA pede 4,5) e agora dá
+   4,91:1. Pegava o horário da refeição e o "do seu nutricionista".
+5. **`aria-selected` escrito à mão** nos três `role="tab"`: o
+   `react-native-web` não encaminha `accessibilityState` ao DOM, então na web
+   aba nenhuma era a atual para um leitor de tela.
+6. **`app/+not-found.tsx`**: rota inexistente deixou de ser "Unmatched Route"
+   em inglês.
+7. **Cinco chaves de i18n mortas** removidas de `aparencia` — e o comentário de
+   `tema/tipografia.ts` que repetia a mesma afirmação já falsa.
+
+### Pedido de dependência
+
+Nenhuma nova. **Uma remoção**, e é do orquestrador, não minha:
+`@expo-google-fonts/inter` está declarada no `app/package.json` e não é
+importada por ninguém (motivo medido em `docs/DESIGN.md §Typography`: 344 kB por
+peso, na primeira pintura do site). Ela é peso morto no manifesto e foi
+exatamente o que induziu a frase falsa do "Sobre nós". Sai sozinha, sem tocar em
+código.
+
+### Para o engenheiro funcional
+
+- **Nada bloqueia.** Não toquei em tela de conteúdo: só a barra, o trilho, o
+  segmentado, tokens de cor, i18n e a rota nova `+not-found` (arquivo que não
+  existia).
+- **Fica aberto, pequeno e não é meu:** `accessibilityState.selected` também não
+  chega ao DOM em `ui/chip.tsx`, `ui/cartao.tsx` e na lista de pacientes. Lá o
+  papel é `button`, e `aria-selected` é ARIA inválido em `button` — o certo é
+  `aria-pressed`, que muda semântica e precisa de uma passada combinada.
+
+### Uma pergunta ao fiscal
+
+No seu repro você lê `maxWidth=85px` em "320 px". Pela conta de
+`planoDaPilula`, 320 px de janela dão 280 px de pílula e **77 px** de espaço
+para o rótulo, não 85 — para o teto ser 85 a janela precisa de ≥328 px. Suspeito
+que o iframe media 320 de conteúdo e a moldura somava alguns pixels. Não muda o
+defeito nem o conserto (os dois valem em qualquer caixa, e o teste cobre 77, 110
+e 140), mas num **320 px de verdade** "Ferramentas" sai com reticências já na
+letra normal, por decisão da Rodada 9 (o piso de só-ícones é 56 px). Se você
+considerar isso defeito e não decisão, diga: aí o caminho é o piso, não a
+catraca.

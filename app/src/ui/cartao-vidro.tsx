@@ -27,7 +27,7 @@ const Pressionavel = Animated.createAnimatedComponent(Pressable);
  * **Por que ele não usa `expo-blur`, mesmo com a biblioteca instalada.**
  * Desfocar um degradê suave devolve o mesmo degradê suave: a aurora não tem
  * detalhe para borrar. O que este cartão precisa é da camada translúcida a 72%
- * (medida: `textoApagado` sobre ela dá 4.67:1 e passa, contra 3.88:1 sobre a
+ * (medida: `textoApagado` sobre ela dá 5.22:1 e passa, contra 4.34:1 sobre a
  * aurora crua) e da borda luminosa. Gastar uma superfície desfocada aqui
  * tomaria a única que o cinto de segurança permite — e ela vale muito mais na
  * folha, que abre por cima de conteúdo de verdade.

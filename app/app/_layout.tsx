@@ -72,6 +72,10 @@ function Roteador() {
       <Stack.Screen name="paciente/[id]" />
       {/* A galeria. O próprio `app/dev/_layout.tsx` a fecha em produção. */}
       <Stack.Screen name="dev" />
+      {/* Endereço que não existe. Declarada para entrar com a mesma transição
+          das outras — o expo-router a acharia sozinho, mas então ela chegaria
+          com a animação padrão dele, que não é a do app. */}
+      <Stack.Screen name="+not-found" />
     </Stack>
   );
 }

@@ -38,7 +38,7 @@ colors:
     bordaVidro: "rgba(255,255,255,0.85)"
     texto: "#101A14"
     textoFraco: "#55635B"
-    textoApagado: "#64736B"
+    textoApagado: "#5E6B64"
     principal: "#1F7A4D"
     principalFraco: "#E8F3EC"
     principalTexto: "#FFFFFF"
@@ -504,7 +504,7 @@ telas (só mudam valores de token):
 
 | token | era | virou | por quê |
 | --- | --- | --- | --- |
-| `textoApagado` (claro) | `#8A9890` → **2.92:1, reprovado** | `#64736B` → 4.99:1 | era o `placeholderTextColor` de **todos** os campos do app: a pior falha de acessibilidade do tema |
+| `textoApagado` (claro) | `#8A9890` → **2.92:1, reprovado** | `#64736B` → 4.99:1 (e `#5E6B64` → 5,58:1 na Rodada 10, ver abaixo) | era o `placeholderTextColor` de **todos** os campos do app: a pior falha de acessibilidade do tema |
 | `aviso` (claro) | `#8A6A12` | `#7A5D10` → 5.63:1 | folga sobre `avisoFraco` |
 | `neutroFraco` (claro) | `#EEF0EE` → 4.36:1 sob legenda | `#F2F4F2` → 4.52:1 | é o fundo do chip "Sem registro", que leva texto apagado |
 
@@ -2520,3 +2520,157 @@ com leiaute de texto pequeno.)
 - **Nenhum teste renderiza componente, ainda.** O conserto da barra é testado
   pela conta pura e visto na galeria (seção 12, as duas barras em 320/360/390 na
   mesma tela); um teste de árvore continua pedido no BOARD.
+
+
+---
+
+## Rodada 10 — a catraca que voltou pela porta da acessibilidade
+
+A Rodada 9 consertou a catraca do rótulo de aba, provou o conserto com 73 casos
+de teste e **publicou um defeito pior do que o que consertou**. Este capítulo
+existe para que a causa não se perca na linha de código, porque a linha é o
+menor dos dois problemas.
+
+### 1. O que foi ao ar (P1, nos dois papéis)
+
+Reproduzido pelo fiscal no build publicado:
+
+```
+nutricionista, 320 px, aba Ferramentas (rótulo 85 px, maxWidth 85 px)
+→ engrenagem → Acessibilidade → "Muito maior" (só a letra)
+→ tocar Ferramentas na própria barra, SEM recarregar:
+      fs=18px  maxWidth=85px  texto=85  CORTADO (110/85)
+→ depois de recarregar: maxWidth=110px, texto 109,8, inteiro
+```
+
+Paciente em 390 px: `CORTADO (89/69)`. **Havia espaço de sobra nos dois casos.**
+
+A causa, em três passos: a medição de 85 px foi tirada com a letra a 14 px; a
+chave de acessibilidade levou a letra a 18 px; o `useEffect` que invalidava a
+medição tinha uma lista de dependências **escrita à mão** em que a escala não
+entrava — e ela também não entrava por tabela, porque `espacoParaORotulo` não
+depende da escala. O teto velho continuou valendo como `maxWidth`, o texto
+cortou **dentro** do teto, e o `onLayout` reportou de volta o mesmo 85: a guarda
+`medida !== largura` nunca mais disparou. Recarregar o app era a única forma de
+a medição valer de novo.
+
+Pior do que o defeito original por um motivo de produto: o caminho é
+exatamente o de quem precisa de letra maior. O controle de acessibilidade
+quebrava o que ele existe para arrumar.
+
+### 2. O conserto: sem lista escrita à mão e sem efeito
+
+A medição passou a carregar a **chave do mundo em que foi tirada**
+(`app/src/tema/medicao-do-rotulo.ts`, puro):
+
+```
+chave = rótulo ∥ tamanhoDaFonte ∥ tamanhoDoIcone ∥ espacoParaORotulo ∥ soIcones
+```
+
+`tamanhoDaFonte` é o `fontSize` em pixels de fato aplicado — não a escala crua
+—, porque é ele que o `<Text>` recebe. Chave diferente, medição descartada, e
+**no mesmo quadro**: `medicaoVigente()` é derivação durante o desenho, não
+efeito. Enquanto ninguém mediu no mundo novo, o teto é a caixa inteira, que é
+justamente o que faltava no caso do fiscal.
+
+### 3. A lição: como se testa fiação neste projeto
+
+O defeito **nunca morou na aritmética** — os 73 casos de `pilula.test.ts`
+estavam certos e continuam certos, e os 6 mutantes que o fiscal plantou neles
+morreram todos. Morava no `useState` do componente, e nenhum componente deste
+app tem teste.
+
+As duas saídas postas na mesa, e a escolha:
+
+| saída | custo | decisão |
+| --- | --- | --- |
+| `@testing-library/react-native` | **não é declarada pelo SDK 58** — `expo/bundledNativeModules.json` lista só `jest-expo ~58.0.16`, e nenhuma entrada de `@testing-library/*` nem de `react-test-renderer` (conferido no arquivo, não chutado). Os testes do app rodam em **vitest**, ambiente `node`, `include: ['src/**/*.test.ts']`: entrariam a biblioteca, o `react-test-renderer`, transformação de `.tsx` e uma ponte jest→vitest | **não agora** |
+| extrair a decisão para função pura | um arquivo de 9 funções sem React, 17 casos, zero dependência | **feita** |
+
+A regra que fica escrita, e que é mais estreita que a anterior ("a decisão tem
+teste, o pixel tem a galeria"): **estado guardado dentro de componente é
+decisão, não pixel — sai do componente e vai para função pura com teste.** O
+componente guarda o valor e desenha; quem decide se o valor ainda vale é código
+testável.
+
+O caso que teria pego este defeito antes de publicar está escrito como teste e
+não depende de ninguém lembrar de nada: ele percorre **os campos do próprio
+tipo** de insumos e exige que cada um mude a chave. Acrescentar um insumo e
+esquecê-lo na chave passa a quebrar o teste.
+
+O pedido de `@testing-library/react-native` continua de pé, em **baixa**
+prioridade, para o dia em que o que quebrar for gesto, foco ou ordem de
+montagem — coisas que só existem na árvore.
+
+### 4. Contraste: `textoApagado` reprovava sobre a superfície verde
+
+Medido: `#64736B` sobre `principalFraco` (`#E8F3EC`) dá **4,39:1**, e o AA pede
+4,5 para texto de 13 px. Não era caso de borda — pegava o **horário da próxima
+refeição** e o selo **"do seu nutricionista"**, duas das coisas mais lidas do
+app.
+
+| texto | sobre | era | virou |
+| --- | --- | --- | --- |
+| `textoApagado` 13 px | `principalFraco` `#E8F3EC` | 4,39:1 ❌ | **4,91:1** ✅ |
+| `textoApagado` 13 px | `bruma` `#F4F7F5` | 4,63:1 | 5,17:1 |
+| `textoApagado` 13 px | `brumaVerde` `#EAF4EE` | 4,44:1 | 4,96:1 |
+| `textoApagado` 13 px | branco | 4,99:1 | 5,58:1 |
+| `textoApagado` 13 px | `cartaoVidro` 0,72 | 4,67:1 | 5,22:1 |
+
+`textoApagado` (claro) passou de `#64736B` para **`#5E6B64`**. Só a cor mudou.
+A hierarquia de três níveis sobrevive — `textoFraco` dá 5,56:1 sobre a mesma
+superfície verde, acima do apagado —, que era a única condição para consertar
+isto com cor em vez de com tamanho. O modo escuro já passava (`gizApagado`
+sobre `verde950`: 5,08:1) e não foi tocado.
+
+### 5. `aria-selected`: na web, nenhuma aba era a atual
+
+`react-native-web` **não encaminha `accessibilityState` para o DOM** — o
+`forwardedProps` dele lista `aria-selected` e o antigo `accessibilitySelected`,
+e nenhum `accessibilityState`. Resultado publicado: quatro `[role="tab"]` sem
+`aria-selected` nenhum, isto é, um leitor de tela na web em que aba nenhuma é a
+atual. No nativo funcionava.
+
+`aria-selected` passou a ser escrito explicitamente nos três lugares com
+`role="tab"`: a pílula (`ui/barra-de-abas.tsx`), o trilho do computador
+(`ui/trilho.tsx`) e o segmentado (`ui/segmento.tsx`). Os dois convivem: o React
+Native aceita `aria-selected` desde a 0.71 e os dois dizem a mesma coisa.
+
+> **Fica aberto, menor:** `accessibilityState.selected` também não chega ao DOM
+> em `ui/chip.tsx`, `ui/cartao.tsx` e na lista de pacientes. Lá o papel é
+> `button`, e `aria-selected` é ARIA **inválido** em `button` — o certo é
+> `aria-pressed`, que é mudança de semântica e não cabia no portão desta
+> rodada.
+
+### 6. Duas telas que mentiam
+
+- **"Sobre nós"** afirmava que o app usa a tipografia **Inter**, com MIT e SIL
+  OFL. Falso nos três pontos: nenhuma fonte de texto é carregada, nenhuma entra
+  no pacote (a única é a dos ícones) e a licença citada não se aplicava a nada
+  dentro do app. A Inter aparece **só** no gráfico da loja, que é imagem, e isso
+  já está registrado em *Icons* acima. O texto passou a dizer o que o pacote tem
+  e o que ele não tem. Citar licença de software que não existe, justamente na
+  tela que existe para não inventar, é o pior lugar possível para esse erro.
+- **Rota inexistente** mostrava a tela padrão do expo-router — *"Unmatched
+  Route / Page could not be found"*, em inglês, sem o desenho do app, há muitas
+  rodadas. Agora há `app/+not-found.tsx`: mesmo `EmptyState` dos outros estados
+  de ausência (figura "busca"), texto em português que não acusa a pessoa (link
+  velho é quase sempre do app, não dela) e saída por `replace`, para o endereço
+  morto sair do histórico.
+
+### 7. Cinco chaves de i18n mortas, e mentindo
+
+`aparencia.texto`, `textoEscalaAtual`, `ajudaTexto`, `textoAmostraTitulo` e
+`textoAmostraCorpo` não eram usadas por ninguém, e o texto delas afirmava que
+"o app não tem chave própria de ampliação" — o oposto do que a Rodada 9
+publicou. Saíram, e o parágrafo de `tema/tipografia.ts` que dizia o mesmo foi
+corrigido junto. Texto de interface que ninguém lê e que mente é pior do que
+texto nenhum: a próxima pessoa a abrir o arquivo acredita nele.
+
+### 8. Pedido de dependência
+
+Nenhuma nova. Uma **remoção** pedida ao orquestrador, porque `package.json` não
+é meu: `@expo-google-fonts/inter` está declarada e não é importada por ninguém
+(a decisão de não ligá-la está em *Typography*, com os 344 kB por peso medidos).
+Com o "Sobre nós" corrigido, ela deixou de ter qualquer leitura possível a
+favor — é peso morto no manifesto e foi exatamente o que induziu a frase falsa.

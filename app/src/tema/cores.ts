@@ -38,7 +38,26 @@ const paleta = {
   linhaForte: '#7E8C85',
   tinta: '#101A14',
   tintaFraca: '#55635B',
-  tintaApagada: '#64736B',
+  /**
+   * O texto mais apagado do modo claro — escurecido na Rodada 10, por medição.
+   *
+   * Era `#64736B`, e sobre `verde050` (a superfície da refeição de agora, do
+   * selo da nutricionista) dava **4,39:1** com texto de 13 px: reprova o AA,
+   * que pede 4,5 para texto pequeno. Não era um caso de borda — é o horário da
+   * próxima refeição e o "do seu nutricionista", duas das coisas mais lidas do
+   * app, no papel de quem tem menos vista.
+   *
+   * `#5E6B64` dá **4,91:1** sobre `verde050`, 5,17 sobre `bruma`, 5,58 sobre
+   * branco e 4,96 sobre `brumaVerde` — passa em todas as superfícies fracas do
+   * tema, com margem para arredondamento. Sobre o cartão de vidro a 72% o
+   * mesmo texto sobe de 4,67 para 5,22.
+   *
+   * Continua sendo o degrau mais fraco: `textoFraco` dá 5,56:1 sobre a mesma
+   * superfície, então a hierarquia de três níveis (texto → fraco → apagado)
+   * sobrevive ao conserto, que era a única condição para fazê-lo com uma cor em
+   * vez de com um tamanho.
+   */
+  tintaApagada: '#5E6B64',
 
   // Neutros escuros
   breu: '#0C1210',

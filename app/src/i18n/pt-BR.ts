@@ -153,19 +153,15 @@ export const ptBR = {
       'Sem vidro, a barra de baixo e as folhas ficam opacas, sem deixar o conteúdo passar por trás. Ajuda em aparelhos mais simples e em quem prefere menos camadas na tela. O app também desliga o vidro sozinho se perceber que o seu aparelho está perdendo quadros.',
     vidroDesligadoPorFps: 'O app desligou o vidro para manter a rolagem fluida neste aparelho.',
 
-    /**
-     * Tamanho do texto. O app NÃO tem uma chave própria de ampliação, e isso é
-     * deliberado: duas escalas somadas (a do aparelho e a do app) é
-     * exatamente o que quebra leiaute. O que cabe aqui é dizer em que escala o
-     * aparelho está e garantir que o app acompanha — com os tetos por papel de
-     * texto de `src/tema/tipografia.ts`.
+    /*
+     * O tamanho do texto NÃO mora aqui. Ele tem chave própria desde a Rodada 9
+     * e vive em `acessibilidade`, junto do tamanho dos ícones, do contraste e
+     * do foco — que é onde a pessoa procura. Havia cinco chaves de ampliação
+     * sobrando nesta gaveta, sem nenhum uso, e o texto delas ainda dizia que "o
+     * app não tem chave própria de ampliação": o oposto do que foi publicado.
+     * Saíram. Um texto de interface que ninguém lê e que mente é pior do que
+     * texto nenhum, porque a próxima pessoa a ler o arquivo acredita nele.
      */
-    texto: 'Tamanho do texto',
-    textoEscalaAtual: 'Seu aparelho está com o texto em {escala}.',
-    ajudaTexto:
-      'O app acompanha o tamanho de texto do seu aparelho. Para mudar, procure por “Tamanho do texto” ou “Fonte” nos ajustes de acessibilidade do celular.',
-    textoAmostraTitulo: 'Café da manhã',
-    textoAmostraCorpo: 'Assim o texto do app fica no tamanho que você escolheu.',
   },
 
   /**
@@ -237,8 +233,17 @@ export const ptBR = {
     versao: 'Versão',
     fontes: 'De onde vêm os números',
     licencas: 'Software de terceiros',
+    /*
+     * Esta frase afirmava que o app usa a tipografia Inter, com MIT e SIL Open
+     * Font License. Era FALSO: o app não embarca fonte de texto nenhuma — a
+     * única fonte no pacote é a dos ícones, e todo texto usa a pilha do próprio
+     * sistema (`src/tema/tipografia.ts`). Citar a licença de uma fonte que não
+     * existe, justamente na tela que existe para não inventar nada, é o pior
+     * lugar possível para um erro desses. Agora a frase diz o que o pacote tem,
+     * e diz também o que ele não tem.
+     */
     textoLicencas:
-      'Feito com React Native e Expo, ícones Ionicons e a tipografia Inter — todos com licença livre (MIT e SIL Open Font License), reproduzidos sem alteração de autoria.',
+      'Feito com React Native e Expo, com os ícones Ionicons — todos com licença livre MIT, reproduzidos sem alteração de autoria. O texto não usa fonte própria: é a do seu aparelho (San Francisco no iPhone, Roboto no Android), para o app ler igual ao resto do sistema e obedecer ao tamanho de letra que você escolheu nele.',
     contato: 'Contato e problemas',
     textoContato:
       'Fale com a sua nutricionista pela Conversa. Se for algo que parece defeito do app, diga a ela a versão mostrada acima — é por ela que o problema é encontrado.',
@@ -287,6 +292,19 @@ export const ptBR = {
     siglaGordura: 'G',
     papelProfissional: 'PROFISSIONAL',
     abrindo: 'Abrindo…',
+
+    /*
+     * Rota que não existe. Até a Rodada 10 isto era a tela padrão do
+     * expo-router: "Unmatched Route — Page could not be found", em inglês, com
+     * a tipografia e o fundo de ninguém. Um endereço velho num print, um link
+     * de WhatsApp quebrado ou um `/plano` digitado à mão caíam nela, e a pessoa
+     * via um app que não era o dela — e em outro idioma. O texto não acusa:
+     * endereço errado é quase sempre um link velho, não um erro de quem tocou.
+     */
+    rotaInexistenteTitulo: 'Este endereço não existe',
+    rotaInexistenteTexto:
+      'O link pode ser de uma versão antiga do app, ou ter vindo cortado. O que você procura continua no início.',
+    rotaInexistenteAcao: 'Ir para o início',
     carregando: 'Carregando…',
     olaNome: 'Olá, {nome}',
   },
