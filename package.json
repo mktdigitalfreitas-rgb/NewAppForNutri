@@ -13,6 +13,7 @@
     "seed": "cd api && npm run seed",
     "importar:alimentos": "cd api && npm run import:foods",
     "eval": "cd api && npm run eval",
+    "medir:abertura": "node scripts/medir-abertura.mjs",
     "docs:api": "node scripts/gerar-api-md.mjs",
     "dev:api": "cd api && npm run dev",
     "dev:app": "cd app && npx expo start",
