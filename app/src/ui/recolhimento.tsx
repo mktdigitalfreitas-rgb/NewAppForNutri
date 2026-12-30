@@ -69,9 +69,15 @@ export function useBarraParada(): boolean {
 export function useRolagemQueRecolheABarra() {
   const recolhida = useRecolhimentoDaBarra();
   const parada = useBarraParada();
-  // O último deslocamento conhecido. Mora num valor compartilhado porque é
-  // lido e escrito dentro do worklet, nunca no JavaScript.
-  const ultimoY = useSharedValue(0);
+  // A ÂNCORA do movimento: o ponto de onde a distância rolada está sendo
+  // medida, e não o `y` do quadro anterior. Mora num valor compartilhado
+  // porque é lida e escrita dentro do worklet, nunca no JavaScript.
+  //
+  // Guardar o `y` de cada evento era o defeito: o deslocamento comparado com
+  // os 6 px era sempre o de um quadro só, o que transforma o limiar numa
+  // exigência de VELOCIDADE (360 px/s a 60 Hz, 720 px/s a 120 Hz). Em tela de
+  // 120 Hz a pílula podia nunca encolher. Ver `recolher.ts`.
+  const ancora = useSharedValue(0);
 
   return useAnimatedScrollHandler(
     {
@@ -79,16 +85,16 @@ export function useRolagemQueRecolheABarra() {
         if (!recolhida || parada) return;
         const y = evento.contentOffset.y;
         const estavaRecolhida = recolhida.value > 0.5;
-        const deveRecolher = proximoEstadoDaBarra({
+        const proximo = proximoEstadoDaBarra({
           y,
-          yAnterior: ultimoY.value,
+          ancora: ancora.value,
           recolhida: estavaRecolhida,
         });
-        ultimoY.value = y;
+        ancora.value = proximo.ancora;
         // Só dispara a mola quando o estado MUDA: reiniciar a mesma animação a
         // cada quadro de rolagem é o jeito mais fácil de ela nunca terminar.
-        if (deveRecolher !== estavaRecolhida) {
-          recolhida.value = withSpring(deveRecolher ? 1 : 0, molaDaBarra);
+        if (proximo.recolhida !== estavaRecolhida) {
+          recolhida.value = withSpring(proximo.recolhida ? 1 : 0, molaDaBarra);
         }
       },
     },

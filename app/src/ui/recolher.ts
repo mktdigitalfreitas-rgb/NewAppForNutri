@@ -25,29 +25,67 @@ export const LIMIAR_DE_TOPO = 24;
 export const PASSO_DE_ROLAGEM = 6;
 
 /**
- * O próximo estado da barra, dado onde a rolagem está e onde estava.
+ * O estado da barra e a âncora de onde o próximo movimento será medido.
+ */
+export interface EstadoDaBarra {
+  /** A barra está encolhida? */
+  recolhida: boolean;
+  /**
+   * O ponto de referência do movimento atual — NÃO é "o y do quadro
+   * anterior".
+   *
+   * Esta diferença é o conserto desta rodada. A versão anterior guardava o
+   * `y` de cada evento e comparava o próximo contra ele: o deslocamento
+   * medido era sempre o de UM quadro, e os 6 px viravam uma exigência de
+   * velocidade, não de distância. A 60 Hz isso é 360 px/s; a 120 Hz, que é a
+   * tela da maioria dos Android novos, são 720 px/s — uma rolagem comum
+   * nunca chegaria lá e a pílula podia **nunca encolher** no aparelho do
+   * dono. A âncora só se mexe quando o movimento muda de sentido, então os
+   * 6 px são ACUMULADOS e a regra passa a valer igual em qualquer taxa de
+   * atualização.
+   */
+  ancora: number;
+}
+
+/**
+ * O próximo estado da barra, dado onde a rolagem está e de onde ela partiu.
  *
- * Devolve o estado ATUAL quando o movimento é pequeno demais para decidir —
- * é o que impede o pisca-pisca.
+ * Devolve o estado ATUAL (com a âncora atualizada) quando o movimento
+ * acumulado ainda é pequeno demais para decidir — é o que impede o
+ * pisca-pisca.
  */
 export function proximoEstadoDaBarra({
   y,
-  yAnterior,
+  ancora,
   recolhida,
 }: {
   /** Deslocamento vertical atual da rolagem. */
   y: number;
-  /** O deslocamento do último quadro. */
-  yAnterior: number;
+  /** De onde o movimento atual está sendo medido (ver `EstadoDaBarra`). */
+  ancora: number;
   /** A barra está encolhida agora? */
   recolhida: boolean;
-}): boolean {
+}): EstadoDaBarra {
   'worklet';
   // Perto do topo, sempre aberta — inclusive no repique de "puxar para
-  // atualizar", onde `y` fica negativo.
-  if (y <= LIMIAR_DE_TOPO) return false;
-  const delta = y - yAnterior;
-  if (delta > PASSO_DE_ROLAGEM) return true;
-  if (delta < -PASSO_DE_ROLAGEM) return false;
-  return recolhida;
+  // atualizar", onde `y` fica negativo. A âncora reinicia aqui: descer a
+  // partir do topo é um movimento novo.
+  if (y <= LIMIAR_DE_TOPO) return { recolhida: false, ancora: y };
+
+  const delta = y - ancora;
+  // Andou o bastante para baixo (somando quadros): encolhe, e a contagem
+  // recomeça daqui.
+  if (delta > PASSO_DE_ROLAGEM) return { recolhida: true, ancora: y };
+  // Andou o bastante para cima: abre.
+  if (delta < -PASSO_DE_ROLAGEM) return { recolhida: false, ancora: y };
+
+  // Movimento pequeno: o estado fica, mas a âncora acompanha o extremo já
+  // alcançado no sentido CONTRÁRIO ao que estamos esperando. Aberta, a barra
+  // espera uma descida, então a âncora é o ponto mais alto visitado; encolhida,
+  // espera uma subida, e a âncora é o ponto mais baixo. Sem isso, o tremor da
+  // mão arrastaria a referência junto e o acúmulo nunca chegaria aos 6 px.
+  return {
+    recolhida,
+    ancora: recolhida ? (y > ancora ? y : ancora) : y < ancora ? y : ancora,
+  };
 }
