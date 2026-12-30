@@ -143,6 +143,30 @@ export async function lerMarcacoes(
  * chave que recebeu, mas uma chamada escrita à mão não pode criar uma
  * marcação que a lista nunca reencontra.
  */
+/**
+ * Teto de marcações por semana.
+ *
+ * Uma semana de plano alimentar de verdade tem dezenas de itens — nunca
+ * centenas. O teto não existe para a pessoa que faz compras: existe porque a
+ * marcação é a ÚNICA coisa que o paciente grava sem nenhuma revisão, e sem
+ * teto ele grava linhas sem fim em `shopping_checks`.
+ */
+export const MAX_MARCACOES_POR_SEMANA = 200;
+
+/** Quantos itens já estão marcados nesta semana. */
+export async function contarMarcacoes(
+  db: Db,
+  patientId: number,
+  weekStart: string,
+): Promise<number> {
+  const linha = await db.get<{ total: number }>(
+    `SELECT COUNT(*)::int AS total FROM shopping_checks
+      WHERE patient_id = @patientId AND week_start = @weekStart`,
+    { patientId, weekStart },
+  );
+  return Number(linha?.total ?? 0);
+}
+
 export async function marcarItem(
   db: Db,
   entrada: { patientId: number; weekStart: string; itemKey: string; checked: boolean },

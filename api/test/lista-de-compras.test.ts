@@ -21,12 +21,14 @@ import {
   porSetor,
   setorDoGrupo,
 } from '../src/lib/lista-de-compras.js';
+import { MAX_MARCACOES_POR_SEMANA } from '../src/data/lista-de-compras.js';
 import {
   carregarAlimentos,
   chamar,
   criarApp,
   criarNutricionista,
   criarPaciente,
+  diasAtras,
   hojeISO,
   type Harness,
   type Nutricionista,
@@ -368,5 +370,55 @@ describe('dono e chave da lista de compras', () => {
   it('a nutricionista não entra pela rota do paciente', async () => {
     const r = await chamar(h.app, 'GET', '/me/shopping-list', { token: nutri.token });
     expect(r.status).toBe(403);
+  });
+
+  /**
+   * A marcação é a ÚNICA coisa que o paciente grava sem revisão de ninguém, e
+   * a rota aceitava chave de 120 caracteres e semana qualquer: dava para
+   * encher `shopping_checks` de linhas sem fim.
+   */
+  describe('os tetos do que o paciente grava', () => {
+    const marcar = (body: Record<string, unknown>) =>
+      chamar(h.app, 'POST', '/me/shopping-list/check', { token: paciente.token, body });
+
+    it('chave comprida demais é recusada', async () => {
+      const r = await marcar({ itemKey: 'a'.repeat(81), checked: true });
+      expect(r.status).toBe(400);
+      // O maior nome que o plano produz cabe (itensDoTextoDoPlano corta em 80).
+      expect((await marcar({ itemKey: 'a'.repeat(80), checked: true })).status).toBe(200);
+    });
+
+    it('semana fora do período é recusada, com mensagem em português', async () => {
+      for (const weekStart of [diasAtras(400), hojeISO().replace(/^\d{4}/, '2099')]) {
+        const r = await marcar({ itemKey: 'arroz', checked: true, weekStart });
+        expect(r.status).toBe(400);
+        expect(r.body.message).toContain('fora do período');
+      }
+    });
+
+    it('a semana de hoje e a que vem continuam valendo', async () => {
+      expect((await marcar({ itemKey: 'arroz', weekStart: hojeISO() })).status).toBe(200);
+      expect((await marcar({ itemKey: 'feijao', weekStart: diasAtras(-7) })).status).toBe(200);
+      expect((await marcar({ itemKey: 'banana', weekStart: diasAtras(30) })).status).toBe(200);
+    });
+
+    it('há um teto de marcações por semana, e desmarcar sempre funciona', async () => {
+      const semana = diasAtras(-28); // uma semana limpa, dentro da janela
+      for (let i = 0; i < MAX_MARCACOES_POR_SEMANA; i += 1) {
+        const r = await marcar({ itemKey: `item ${i}`, checked: true, weekStart: semana });
+        expect(r.status).toBe(200);
+      }
+
+      const estourou = await marcar({ itemKey: 'a mais', checked: true, weekStart: semana });
+      expect(estourou.status).toBe(400);
+      expect(estourou.body.message).toContain('limite');
+
+      // Quem bateu no teto não pode ficar sem como limpar a própria lista.
+      const desmarcou = await marcar({ itemKey: 'item 0', checked: false, weekStart: semana });
+      expect(desmarcou.status).toBe(200);
+      expect((await marcar({ itemKey: 'a mais', checked: true, weekStart: semana })).status).toBe(
+        200,
+      );
+    });
   });
 });

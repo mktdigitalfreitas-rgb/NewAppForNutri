@@ -20,7 +20,12 @@ import {
   upsertWeight,
 } from '../data/logs.js';
 import { countUnread, createMessage, listMessages, markMessagesRead } from '../data/messages.js';
-import { marcarItem, montarListaDeCompras } from '../data/lista-de-compras.js';
+import {
+  contarMarcacoes,
+  marcarItem,
+  montarListaDeCompras,
+  MAX_MARCACOES_POR_SEMANA,
+} from '../data/lista-de-compras.js';
 import { segundaDaSemana } from '../data/resumo-da-carteira.js';
 import {
   acharRecibo,
@@ -1071,10 +1076,22 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /** Marcar e desmarcar no corredor do mercado. */
+  /**
+   * Marcar e desmarcar item da lista.
+   *
+   * **Os tetos.** Esta é a única coisa que o paciente grava sem nenhuma
+   * revisão de ninguém, e a rota aceitava chave de 120 caracteres e semana
+   * qualquer — dava para encher `shopping_checks` de linhas, cada uma
+   * pequena, sem fim. Então: a chave cabe no maior nome de item que o plano
+   * produz (`itensDoTextoDoPlano` corta em 80), a semana tem de estar numa
+   * janela em volta de hoje, e há um teto de marcações por semana. Nenhuma
+   * lista de compras de verdade chega perto; quem chega está enchendo a
+   * tabela de propósito.
+   */
   app.post('/me/shopping-list/check', { preHandler: requirePatient }, async (request) => {
     const body = z
       .object({
-        itemKey: z.string().trim().min(1).max(120),
+        itemKey: z.string().trim().min(1).max(80),
         checked: z.boolean().default(true),
         weekStart: isoDate.optional(),
       })
@@ -1087,6 +1104,30 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const semana = segundaDaSemana(body.weekStart ?? todayUtc());
+    /**
+     * A janela de semanas. Para trás, o bastante para a pessoa olhar o
+     * histórico de um semestre; para frente, a semana que vem e um pouco
+     * mais, porque ninguém faz a compra de agosto em janeiro.
+     */
+    const hoje = segundaDaSemana(todayUtc());
+    if (semana < addDays(hoje, -7 * 26) || semana > addDays(hoje, 7 * 8)) {
+      throw badRequest('Essa semana está fora do período da lista de compras.');
+    }
+
+    /**
+     * O teto só barra o que ACRESCENTA: desmarcar sempre funciona, senão
+     * alguém que bateu no teto ficaria sem como limpar a própria lista.
+     */
+    if (body.checked) {
+      const jaMarcados = await contarMarcacoes(app.db, patient.id, semana);
+      if (jaMarcados >= MAX_MARCACOES_POR_SEMANA) {
+        throw badRequest(
+          `Você já marcou ${MAX_MARCACOES_POR_SEMANA} itens nesta semana, que é o limite. ` +
+            'Desmarque algum para marcar outro.',
+        );
+      }
+    }
+
     const chave = await marcarItem(app.db, {
       patientId: patient.id,
       weekStart: semana,

@@ -212,6 +212,37 @@ e compare com as versões em `api/src/db/migrations.ts`. Se faltar alguma, apliq
 o SQL dela (é tudo idempotente, com `IF NOT EXISTS`) e registre a linha em
 `schema_migrations`.
 
+**Desde 30/12/2026 o `/health` faz essa conferência sozinho.** Com o banco
+atrás do código ele responde:
+
+    { "ok": false, "database": "esquema-desatualizado",
+      "esquema": { "exigida": 13, "aplicada": 10, "faltando": [11, 12, 13] },
+      "esquemaAvisos": ["O banco está atrás do código: faltam as migrações …"] }
+
+Antes dizia `{"ok":true,"database":"ok"}` num banco onde o diário, o total do
+dia e a aderência quebravam com `column "deleted_at" does not exist` — saúde
+verde num banco que não servia nenhuma tela. O mesmo aviso sai como **erro** no
+log da subida da função. Abrir o `/health` depois de publicar passou de bom
+hábito a conferência de verdade.
+
+### O expurgo das remoções roda sozinho (não precisa agendar nada)
+
+Quando a paciente remove uma refeição ou uma pesagem, a linha some de todas as
+telas na hora e é apagada **de verdade** 72 h depois. Essa limpeza era feita só
+quando alguém abria a tela de automações e tocava "rodar agora" — ou seja, em
+produção ela nunca rodava, e "removido é removido" não era verdade.
+
+Agora ela pega carona numa requisição qualquer da API, no máximo uma vez por
+hora, com o banco guardando a hora da última corrida. **Nada a configurar no
+painel.** Para conferir:
+
+    select * from maintenance_jobs;          -- quando foi a última limpeza
+    select count(*) from photo_deletions;    -- fotos esperando o armazenamento (normal: 0)
+
+Se um dia você quiser que o relógio não dependa de ter tráfego, dá para apontar
+um monitor gratuito (UptimeRobot, cron-job.org) para `GET /health` de hora em
+hora — isso basta, porque qualquer requisição serve de batimento. **É opcional.**
+
 ### Dados de exemplo na conta do dono
 
 Há três pacientes de demonstração na conta do profissional (id 4), criados em
