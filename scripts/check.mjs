@@ -100,6 +100,24 @@ const ETAPAS = [
     cmd: 'node',
     args: ['scripts/verifica-base-de-alimentos.mjs'],
   },
+  // O servidor de atualizações pelo ar (spec `servidor-de-atualizacoes.md`).
+  // O hash errado faz o app descartar a atualização EM SILÊNCIO e o 500 no
+  // lugar do 204 o faz tentar de novo em laço: nenhum dos dois aparece sem
+  // teste, então os dois são conferidos aqui.
+  {
+    nome: 'atualizacoes:testes',
+    pasta: '.',
+    cmd: 'node',
+    args: ['scripts/verifica-atualizacoes.mjs'],
+  },
+  // O miolo da função (manifesto.ts) é TypeScript e roda em dois runtimes;
+  // o tsc do api/ é o único instalado aqui.
+  {
+    nome: 'atualizacoes:tipos',
+    pasta: 'api',
+    cmd: 'npx',
+    args: ['tsc', '-p', '../supabase'],
+  },
   { nome: 'app:expo-doctor', pasta: 'app', cmd: 'npx', args: ['expo-doctor'], tolerante: true },
   { nome: 'api:auditoria', pasta: 'api', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },
   { nome: 'app:auditoria', pasta: 'app', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },

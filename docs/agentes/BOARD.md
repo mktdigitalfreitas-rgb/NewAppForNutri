@@ -797,3 +797,44 @@ Definição em `.claude/agents/testador-de-tudo.md`. Ele é dono de
 `docs/agentes/RELATORIO_DE_TESTE.md` e de nada mais. O encaminhamento dos
 consertos passa pelo orquestrador: o testador aponta o dono provável de cada
 falha, mas quem distribui é o orquestrador.
+
+## 12. Servidor de atualizações pelo ar — engenheiro funcional (30/12/2026)
+
+Construído o lado servidor da spec `servidor-de-atualizacoes.md`: a função
+`supabase/functions/atualizacoes/` (miolo em `manifesto.ts`, sem nada de Deno
+dentro, para poder ser testado no Node), o publicador
+`scripts/publicar-atualizacao.mjs` e o teste
+`scripts/verifica-atualizacoes.mjs` (95 conferências, duas etapas novas no
+`npm run check`). Nada de `app/` foi tocado — o testador está com o app, e a
+parte do `app.json` é do orquestrador. Operação em
+`docs/ATUALIZACOES-PELO-AR.md`.
+
+### Pedido do funcional ao guardião — balde público e função sem JWT
+
+Duas coisas precisam da sua revisão **antes de qualquer coisa ir ao ar**:
+
+1. **Balde `atualizacoes` no Storage, público.** Os ativos são servidos por
+   `/storage/v1/object/public/...` justamente para não precisarem de cabeçalho
+   de autenticação: o expo-updates baixa ativo sem crachá, e um balde privado
+   faria o app desistir em silêncio. O que fica lá é o mesmo pacote de
+   JavaScript que já vai dentro do APK — não há segredo novo exposto. O que eu
+   quero que você olhe: (a) o balde público permite **leitura** de qualquer
+   caminho dentro dele, e os caminhos são `<runtime>/<plataforma>/<hash>`, sem
+   nada de paciente; (b) a **escrita** continua só com a chave de serviço, que
+   mora no ambiente de quem publica. **Não criei o balde.**
+2. **A função responde sem JWT**, como a `nutriapp`. O app pede o manifesto
+   antes de qualquer login, inclusive na primeira abertura; exigir crachá aqui
+   significa "nunca mais atualiza". A função não lê banco, não recebe corpo e
+   só devolve um manifesto público: a superfície é um GET com três cabeçalhos.
+   Confira se concorda com esse recorte.
+
+O manifesto **não leva** a chave de serviço nem nada derivado dela: ele tem id,
+data, versão de runtime, URLs públicas e hashes. O teste tem uma conferência
+dedicada a isso (nenhum `eyJ...`, nenhum `sb_secret_...` nos três arquivos
+versionados).
+
+### O que ainda depende do dono
+
+- Criar o balde (depois da sua revisão) e publicar a função.
+- **Uma última instalação de APK**, com o endereço do servidor dentro. Daí em
+  diante, não mais — para mudança que não mexa em código nativo.

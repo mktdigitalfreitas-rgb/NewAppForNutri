@@ -98,3 +98,41 @@ o plano de HOJE — o plano não é datado. Arquivar não resolve isso; só impe
 que o dado desapareça. Guardar o plano vigente em cada data é mudança maior,
 e fica registrada aqui como a próxima da fila se o histórico precisar ser
 exato depois de uma troca grande de plano.
+
+## O servidor de atualizações responde 204 até quando o erro é nosso (30/12/2026)
+
+**O que foi decidido.** A função `atualizacoes` nunca devolve 5xx. Storage fora
+do ar, chave errada, manifesto corrompido, defeito nosso inesperado: tudo sai
+como **204, sem corpo**, com os cabeçalhos do protocolo e um
+`x-atualizacoes-motivo` dizendo o que houve.
+
+**Por quê.** O expo-updates trata 5xx como falha temporária e volta a tentar. No
+aparelho do paciente isso vira laço de requisição — bateria e dados dele gastos
+por um defeito nosso. Com 204 ele entende "nada novo", desiste até a próxima
+abertura, e o app continua funcionando com o pacote que já tem. A
+especificação permite: resposta multipart sem partes **pode** ser 204
+(§Response).
+
+**O que se perde.** Um manifesto quebrado deixa de gritar. Por isso o motivo
+vai no cabeçalho e no `console.error` da função, e o `npm run check` tem seis
+casos cobrindo cada caminho que leva a 204.
+
+## Desempate do `accept`: multipart ganha do JSON (30/12/2026)
+
+O expo-updates manda `application/expo+json, application/json, multipart/mixed`
+com os três em q=1 — a escolha é do servidor. A primeira versão pegava o
+primeiro da lista e respondia **JSON** ao app. Funciona, mas o JSON não carrega
+mais de uma parte e, portanto, não carrega diretiva nenhuma (nem a
+`rollBackToEmbedded`, que é como se desfaz uma publicação ruim). Agora, em
+empate, multipart ganha; só um `q` maior no lado do JSON inverte isso. Pego
+pelo próprio teste, antes de existir aparelho.
+
+## A validação do manifesto é escrita à mão, não em zod (30/12/2026)
+
+A regra do projeto é validar entrada com zod. `manifesto.ts` é a exceção, e por
+um motivo concreto: ele roda **nos dois runtimes** — na função (Deno, onde
+dependência vem por `npm:`) e no Node (onde vem de `node_modules`) — e é essa
+duplicidade que permite testar a resposta inteira sem Deno e sem aparelho. Uma
+importação que só resolve em um dos dois mataria o teste. O que se valida aqui
+também não é entrada de usuário: são três cabeçalhos HTTP e um arquivo que o
+nosso próprio publicador escreveu. A API, essa sim, segue com zod em tudo.
