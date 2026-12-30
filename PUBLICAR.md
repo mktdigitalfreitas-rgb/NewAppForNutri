@@ -149,3 +149,57 @@ consegue mais atualizar o app publicado.
   semana parado; basta despausar no painel.
 - **A primeira chamada depois de um tempo parado demora alguns segundos**,
   enquanto a função acorda. As seguintes são rápidas.
+
+## Publicar a API (e por que ela ficou para trás em 30/12/2026)
+
+A função `nutriapp` **não carrega o código do próprio deploy**: ela busca
+`api-bundle.mjs` no balde `codigo` do Storage na primeira requisição e o guarda
+enquanto a instância viver. Publicar a API é, portanto, duas coisas:
+
+1. Reconstruir o pacote:
+
+       cd api && node scripts/empacotar-para-supabase.mjs
+
+2. Subir por cima do que está lá:
+
+       curl -X PUT \
+         "https://hnehlfnthprertlyqrek.supabase.co/storage/v1/object/codigo/api-bundle.mjs" \
+         -H "content-type: text/javascript" -H "x-upsert: true" \
+         -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+         --data-binary @dist-supabase/api-bundle.mjs
+
+As instâncias quentes seguem com o código antigo por alguns minutos, até
+reciclarem. Não há como forçar sem republicar a função.
+
+### As migrações NÃO sobem junto
+
+`api/supabase/functions/nutriapp/index.ts` define `RUN_MIGRATIONS: 'false'`, de
+propósito: num ambiente sem servidor, migrar a cada partida a frio é trabalho
+inútil no caminho de quem espera a tela. **O esquema se aplica de fora.**
+
+Em 30/12/2026 isso custou caro: o banco de produção estava na migração **6**
+enquanto o código já pedia a **8**. As correções da aderência (B3 e N2) —
+testadas, aprovadas e comitadas — **não estavam valendo no app do dono**. Ninguém
+percebeu porque nada quebra: a API velha não usa as colunas novas, e a nova
+simplesmente não as encontra.
+
+Depois de subir o pacote, **sempre** confira:
+
+    select string_agg(version::text, ', ' order by version) from schema_migrations;
+
+e compare com as versões em `api/src/db/migrations.ts`. Se faltar alguma, aplique
+o SQL dela (é tudo idempotente, com `IF NOT EXISTS`) e registre a linha em
+`schema_migrations`.
+
+### Dados de exemplo na conta do dono
+
+Há três pacientes de demonstração na conta do profissional (id 4), criados em
+30/12/2026 para as telas deixarem de parecer vazias: Mariana (aderência ~88%),
+Rafael (~58%, para a tela de risco ter caso) e Beatriz (~96%). Todos têm
+`(exemplo)` no nome e e-mail `@exemplo.nutriapp.local`.
+
+Para removê-los:
+
+    delete from users where email like '%@exemplo.nutriapp.local';
+
+As tabelas filhas somem junto pelas chaves estrangeiras.
