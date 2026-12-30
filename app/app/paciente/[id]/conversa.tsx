@@ -75,7 +75,7 @@ export default function ConversaComPaciente() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Tela atualizando={atualizando} onAtualizar={recarregar}>
+        <Tela comBarraDeAbas={false} atualizando={atualizando} onAtualizar={recarregar}>
           <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}

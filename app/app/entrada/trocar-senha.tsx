@@ -102,7 +102,7 @@ export default function TrocarSenha() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Tela style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
+        <Tela comBarraDeAbas={false} style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
             <Txt tipo="titulo">
               {primeiroAcesso ? t('trocarSenha.titulo') : t('trocarSenha.tituloVoluntaria')}

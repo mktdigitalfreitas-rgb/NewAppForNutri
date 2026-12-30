@@ -41,7 +41,7 @@ export default function Entrar() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Tela style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
+        <Tela comBarraDeAbas={false} style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
             <Txt tipo="titulo">{t('entrar.titulo')}</Txt>
             <Txt cor="fraco">{t('entrar.subtitulo')}</Txt>

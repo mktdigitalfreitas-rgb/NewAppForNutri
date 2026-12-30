@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Cartao, Linha, Txt } from '@/componentes/base';
 import { t } from '@/i18n';
 import {
@@ -137,9 +137,19 @@ function TamanhoDoTexto() {
   return (
     <View style={{ gap: espaco.sm }}>
       <Txt tipo="legenda" cor="fraco">{t('aparencia.texto')}</Txt>
-      <Txt tipo="legenda" cor="apagado">
-        {t('aparencia.textoEscalaAtual', { escala: porcentagem })}
-      </Txt>
+      {/*
+        Na web o React Native devolve `fontScale` sempre 1 (ver
+        `useTextoAmpliado`). A linha afirmaria "o seu aparelho está com o texto
+        em 100%" para quem está com 150% no navegador — e uma informação de
+        acessibilidade que mente é pior do que a ausência dela. A amostra
+        abaixo continua: ela mostra o tamanho real, que no navegador é o único
+        jeito honesto de responder à mesma pergunta.
+      */}
+      {Platform.OS === 'web' ? null : (
+        <Txt tipo="legenda" cor="apagado">
+          {t('aparencia.textoEscalaAtual', { escala: porcentagem })}
+        </Txt>
+      )}
       {/*
         A amostra é o próprio texto do app, nos papéis que mais aparecem: quem
         aumentou a fonte vê aqui, sem sair da tela, o que vai encontrar nas

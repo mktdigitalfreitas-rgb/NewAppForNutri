@@ -19,6 +19,7 @@ import {
   espaco,
   fonte,
   raio,
+  respiroDaTela,
   sombra,
   tetoDeFonte,
   useCores,
@@ -276,38 +277,44 @@ export function EtiquetaDeAderencia({ estado }: { estado: EstadoDeAderencia }) {
   return <Etiqueta texto={rotulo} cor={cor} fundo={fundo} />;
 }
 
-/** Tela com rolagem e "arrastar para atualizar". */
+/**
+ * Tela com rolagem e "arrastar para atualizar".
+ *
+ * `comBarraDeAbas` existe porque metade das telas do app NÃO tem barra de
+ * abas: as cinco da entrada e as sete da ficha de um paciente são pilhas. Elas
+ * reservavam 70 px de vão vazio no fim do conteúdo — espaço para uma barra que
+ * não está ali, que numa tela de entrada aparece como um buraco embaixo do
+ * botão.
+ *
+ * A conta mora em `tema/respiro.ts`, que tem teste e amarra o respiro à altura
+ * real da barra: aqui estava `espaco.xxl * 2 + inset`, um 64 que não dizia de
+ * onde vinha e que deixaria de cobrir a barra no dia em que ela crescesse.
+ */
 export function Tela({
   children,
   atualizando,
   onAtualizar,
+  comBarraDeAbas = true,
   style,
 }: {
   children: ReactNode;
   atualizando?: boolean;
   onAtualizar?: () => void;
+  /** Telas fora das abas (entrada, ficha de paciente) devem passar `false`. */
+  comBarraDeAbas?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const cores = useCores();
-  /*
-    A barra de abas virou VIDRO FLUTUANTE (Rodada 5): ela está por cima do
-    conteúdo, e não mais empurrando-o. Então o respiro de baixo passou a
-    precisar da área segura também — `64 + inset` cobre os `58 + inset` da
-    barra com 6 px de folga. Sem esta linha, o último cartão de toda tela com
-    aba ficaria atrás da barra em qualquer aparelho com gesto de início.
-  */
   const areaSegura = useSafeAreaInsets();
+  const respiro = respiroDaTela({
+    areaSeguraEmbaixo: areaSegura.bottom,
+    base: espaco.lg,
+    comBarraDeAbas,
+  });
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: cores.fundo }}
-      contentContainerStyle={[
-        {
-          padding: espaco.lg,
-          gap: espaco.lg,
-          paddingBottom: espaco.xxl * 2 + areaSegura.bottom,
-        },
-        style,
-      ]}
+      contentContainerStyle={[respiro, style]}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onAtualizar ? (

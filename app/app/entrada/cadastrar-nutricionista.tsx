@@ -57,7 +57,7 @@ export default function CadastrarNutricionista() {
   if (convite) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
-        <Tela style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
+        <Tela comBarraDeAbas={false} style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
             <Txt tipo="titulo">{t('cadastrarNutricionista.contaCriada')}</Txt>
             <Txt cor="fraco">{t('cadastrarNutricionista.contaCriadaSubtitulo')}</Txt>
@@ -96,7 +96,7 @@ export default function CadastrarNutricionista() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Tela style={{ gap: espaco.xl }}>
+        <Tela comBarraDeAbas={false} style={{ gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
             <Txt tipo="titulo">{t('cadastrarNutricionista.titulo')}</Txt>
             <Txt cor="fraco">{t('cadastrarNutricionista.subtitulo')}</Txt>

@@ -202,7 +202,7 @@ export default function Ficha() {
   if (!dados) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
-        <Tela>
+        <Tela comBarraDeAbas={false}>
           <Botao titulo={t('fichaIndex.voltar')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}
@@ -229,7 +229,7 @@ export default function Ficha() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
-      <Tela atualizando={atualizando} onAtualizar={recarregar}>
+      <Tela comBarraDeAbas={false} atualizando={atualizando} onAtualizar={recarregar}>
         <Linha style={{ justifyContent: 'space-between' }}>
           <Botao titulo={t('fichaIndex.voltarParaPacientes')} variante="texto"
           icone="chevron-back"

@@ -104,7 +104,7 @@ export default function Energia() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
-      <Tela>
+      <Tela comBarraDeAbas={false}>
         <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}

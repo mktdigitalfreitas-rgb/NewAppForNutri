@@ -104,7 +104,7 @@ export default function DiarioDoPaciente() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
-      <Tela atualizando={atualizando} onAtualizar={recarregar}>
+      <Tela comBarraDeAbas={false} atualizando={atualizando} onAtualizar={recarregar}>
         <Botao titulo={t('ficha.voltarParaFicha')} variante="texto"
           icone="chevron-back"
           onPress={() => router.back()}

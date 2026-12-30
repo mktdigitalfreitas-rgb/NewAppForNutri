@@ -71,7 +71,7 @@ export default function EntrarComCodigo() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Tela style={{ gap: espaco.xl }}>
+        <Tela comBarraDeAbas={false} style={{ gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
             <Txt tipo="titulo">{t('entrarComCodigo.titulo')}</Txt>
             <Txt cor="fraco">{t('entrarComCodigo.subtitulo')}</Txt>
