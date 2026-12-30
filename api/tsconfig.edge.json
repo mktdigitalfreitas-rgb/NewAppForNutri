@@ -1,0 +1,51 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "npm:@fastify/helmet@13.2.1": [
+        "./node_modules/@fastify/helmet"
+      ],
+      "npm:@fastify/jwt@10.2.9": [
+        "./node_modules/@fastify/jwt"
+      ],
+      "npm:@fastify/rate-limit@11.3.0": [
+        "./node_modules/@fastify/rate-limit"
+      ],
+      "npm:@supabase/supabase-js@2.120.0": [
+        "./node_modules/@supabase/supabase-js"
+      ],
+      "npm:bcryptjs@3.0.3": [
+        "./node_modules/bcryptjs"
+      ],
+      "npm:fastify@5.12.8": [
+        "./node_modules/fastify"
+      ],
+      "npm:pg@8.23.1": [
+        "./node_modules/pg"
+      ],
+      "npm:zod@4.6.7": [
+        "./node_modules/zod"
+      ]
+    }
+  },
+  "include": [
+    "supabase/functions/**/*.ts"
+  ]
+}

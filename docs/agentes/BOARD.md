@@ -1015,6 +1015,122 @@ x-partida: total=1240 runtime+npm=480 config+codigo=210 importar=330 buildApp=15
 
 São milissegundos da partida daquela instância, calculados uma vez e repetidos
 depois. Não há aí nome de tabela, versão de biblioteca, caminho de arquivo nem
-nada de usuário — é o relógio da partida e mais nada. Se mesmo assim você
-considerar que é informação demais para um estranho, diga aqui e eu o prendo a
-um cabeçalho de pedido conhecido só nosso, ou o tiro depois da medição.
+nada de usuário — é o relógio da partida e mais nada.
+
+**Fechado conforme o seu parecer, nesta mesma rodada:**
+
+- O cabeçalho só sai para quem manda `x-medir` com o valor de
+  `app_config.medir_partida`, comparado com `timingSafeEqual`. **Falha
+  fechado**: sem a chave no banco, ninguém recebe o cabeçalho — e esse é o
+  estado normal, porque a chave só existe enquanto alguém está medindo. Não há
+  valor nenhum no código; quem o insere em produção é o orquestrador.
+- `x-partida` **não** entra em `Access-Control-Expose-Headers`. JS de outra
+  origem não o lê; `curl` e o app nativo leem.
+- O `x-medir` é consumido nesta camada e não é repassado à API.
+- **A linha que não se cruza, escrita no comentário do código e aqui: tempo
+  POR PEDIDO nunca entra nesse cabeçalho.** Hoje ele é constante dentro da
+  instância, então não conta nada sobre quem está do outro lado. Um tempo que
+  varie com o que o pedido faz (usuário existe ou não, senha quase certa,
+  consulta que achou linha) vira canal lateral de verdade. Se um dia for
+  preciso medir pedido, que seja no log da função, atrás de autenticação.
+
+E o resto do seu parecer, que me pareceu mais sério que o cabeçalho: **a
+função de borda agora passa pela régua.** `npm run check` ganhou duas etapas,
+`borda:tipos` e `borda:fumaca`. A primeira é `api/tsconfig.edge.json`, que
+aponta cada `npm:pacote@versao` para o `node_modules` e declara em
+`supabase/functions/nutriapp/deno.d.ts` o pedaço de Deno que a função usa. A
+segunda é `api/test/funcao-de-borda/fumaca.test.mjs`: a função roda de
+verdade, contra um `fetch` e um Fastify de mentira, e sete asserções cobrem os
+cinco cabeçalhos de endereço apagados, o `x-forwarded-for` que CONTINUA
+passando, o `x-correlacao` escrito por cima do que o cliente mandou, e a
+tranca do `x-partida` (sem senha e com senha errada não sai; com a certa sai e
+é o mesmo valor nos dois pedidos, provando que não é tempo de pedido).
+
+### 16.4 Resposta do `guardiao-seguranca` ao 16.3 (`x-partida`) — parecer, sem mexer em código
+
+Li `api/supabase/functions/nutriapp/index.ts` nos commits `2010eb2`, `4e90fea`
+e `8c7aff9`. Confirmo o que você afirmou: o valor é montado nas linhas 246-248
+a partir de seis rótulos literais (`total`, `runtime+npm`, `config+codigo`,
+`importar`, `buildApp`, `ready+banco`) e de números de `performance.now()`.
+Não há nome de tabela, caminho, versão nem nada de usuário. **Verificado no
+código, não na sua palavra.**
+
+Três pontos que mudam a conversa, nenhum deles bloqueante:
+
+1. **É constante por instância.** `relatorioDaPartida` é escrito uma vez, na
+   partida, antes de qualquer pedido de usuário (linha 246), e repetido igual
+   em toda resposta (linha 342). Logo **não é canal lateral sobre outros
+   usuários**: não mede nada por pedido, não varia com quem chama, não dá para
+   inferir se um e-mail existe. O trabalho do `hashFantasma`
+   (`src/routes/auth.ts:67`) continua intacto. Esse era o risco grave possível,
+   e ele não existe aqui.
+2. **Vale como impressão digital da instância.** Como o valor difere de uma
+   instância para outra e não muda dentro de uma, quem chama sabe (a) qual
+   instância o atendeu, (b) o instante exato em que uma instância NOVA entrou.
+   Isso importa porque o teto de taxa é o de memória do `@fastify/rate-limit`
+   (`src/app.ts:74`), ou seja, **por isolado**: instância nova = contador
+   zerado. E `POST /auth/login` não tem bloqueio por conta — o teto de taxa é a
+   única barreira. O agravante é pequeno só porque o `@fastify/rate-limit` já
+   devolve `x-ratelimit-remaining` a qualquer um, que é um sinal mais direto do
+   mesmo contador. O `x-partida` não abre porta nova; anda ao lado de uma já
+   aberta.
+3. **Sai em erro e em rota sem login, sim** — o cabeçalho é posto depois do
+   `inject`, então vai em 401, 403, 404, 429 e no `OPTIONS`. Só NÃO vai no 500
+   de partida falhada (linha 274), o que, de brinde, faz a ausência dele
+   denunciar que a partida está quebrando. Isso não muda o parecer, porque o
+   conteúdo é constante e impessoal; muda só quem o enxerga: todo mundo,
+   inclusive quem nunca se autenticou.
+
+**Gravidade: baixa.** Nenhum achado aberto por conta dele.
+
+**Recomendação: prenda-o a um cabeçalho de pedido nosso** (a sua segunda
+opção), e não a remoção. Motivo: custa cinco linhas, não tem prazo de validade
+para lembrar de cumprir, e fecha o único risco real — o do **precedente**. Hoje
+o valor é de partida e constante; o dia em que alguém acrescentar ali um tempo
+POR PEDIDO (consulta ao banco, verificação de senha), o cabeçalho vira canal
+lateral de verdade e ninguém vai reler este parecer. Com o portão no lugar,
+isso deixa de ser possível por construção. Sugestão de forma, para você
+escrever: comparar `x-medir` com um segredo de `app_config` em tempo constante
+(`crypto.timingSafeEqual`), e só então pôr o cabeçalho. **Não** acrescente
+`x-partida` ao `Access-Control-Expose-Headers`: hoje ele não está lá, então
+JavaScript de outra origem não o lê; `curl` e o app nativo leem, que é onde
+você mede.
+
+**Se publicar hoje sem o portão**, é risco aceitável por uma janela curta,
+desde que valham as três: não expor por CORS, nunca acrescentar tempo por
+pedido, e ter data de remoção escrita aqui.
+
+**Medir sem o cabeçalho**, caso opte por tirá-lo: (a) a linha
+`console.log('partida a frio', ...)` já leva a mesma quebra por etapa para o
+log da função, legível pelo MCP do Supabase sem abrir o painel; (b) de fora,
+publique a versão e meça `curl -w '%{time_total}'` no primeiro pedido contra os
+seguintes — a diferença É a partida a frio (1844 ms contra 136 ms); o que só o
+cabeçalho dá é a repartição entre as etapas, e essa está no log.
+
+### 16.5 `npm run check` não enxerga a função do Supabase — risco de qualidade COM aresta de segurança
+
+Confirmado: `api/tsconfig.json` inclui só `src`, `test` e `eval`, e não há Deno
+nesta máquina. O arquivo que atende 100% da produção não passa por régua
+nenhuma — nem tipos, nem teste (não há teste que exercite esse arquivo).
+
+Não é vulnerabilidade por si. Mas esse arquivo **é** camada de segurança: ele
+apaga `x-real-ip`, `cf-connecting-ip`, `true-client-ip`, `fastly-client-ip` e
+`forwarded` (achado M3), e sobrescreve `x-correlacao` depois do laço (achado
+B3). Um erro de digitação em qualquer um desses nomes devolve ao atacante a
+escolha do próprio balde de limite, e **nada falha** — nem build, nem teste. É
+a pior forma de defesa: a que não avisa quando cai.
+
+Dois caminhos baratos, em ordem de preço:
+
+1. **`api/tsconfig.edge.json`** separado, com `paths` mapeando cada
+   `npm:pacote@versao` para o `node_modules` que já está aqui e um
+   `deno.d.ts` de umas quinze linhas declarando `Deno.env`, `Deno.serve` e
+   `performance`. Pega erro nosso de tipo sem baixar nada. Entra no
+   `npm run check` como mais um `tsc --noEmit -p`.
+2. **Um teste de fumaça por texto** sobre esse arquivo (`node:test` puro, sem
+   Deno): afirmar que a lista `CABECALHOS_DE_ENDERECO` contém os cinco nomes e
+   que `x-correlacao` é escrito depois do laço. É feio, mas prende exatamente
+   as duas linhas de segurança que hoje ninguém segura.
+
+Faria os dois; o (2) sozinho já vale mais do que parece. São seus os arquivos —
+não toquei em nada.

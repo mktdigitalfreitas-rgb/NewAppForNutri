@@ -13,6 +13,7 @@
 // API, com o segredo que está em `app_config`.
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import { Buffer } from 'node:buffer';
+import { timingSafeEqual } from 'node:crypto';
 
 // As bibliotecas da API, declaradas aqui de propósito. O pacote dela chega em
 // tempo de execução e a essa altura o runtime já fechou a lista de
@@ -56,8 +57,26 @@ const MODULO_AVALIADO = performance.now();
 const BALDE_DO_CODIGO = 'codigo';
 const CAMINHO_DO_CODIGO = 'api-bundle.mjs';
 const CABECALHO_DE_CORRELACAO = 'x-correlacao';
-/** O relatório de tempos da partida a frio. Ver `iniciar`. */
+/**
+ * O relatório de tempos da partida a frio, e a senha para pedi-lo.
+ *
+ * REGRA QUE NÃO SE CRUZA: aqui só entra tempo de PARTIDA — o que custou subir
+ * a instância, calculado uma vez e constante até ela morrer. Tempo POR PEDIDO
+ * nunca entra neste cabeçalho, nem "só para depurar": um relógio que varia
+ * com o que o pedido faz vira canal lateral sobre quem está do outro lado
+ * (usuário existe ou não, senha quase certa, consulta que achou linha). Se um
+ * dia alguém precisar medir pedido, que seja no log da função, atrás de
+ * autenticação, e não numa resposta que o cliente lê.
+ *
+ * Quem lê: só quem manda `x-medir` com o valor de `app_config.medir_partida`.
+ * Sem essa chave no banco, o cabeçalho não sai para ninguém — falha fechado,
+ * que é o estado normal: a chave só existe enquanto alguém está medindo.
+ * `x-partida` NÃO entra em `Access-Control-Expose-Headers` de propósito: JS de
+ * outra origem não o lê; `curl` e o app nativo leem.
+ */
 const CABECALHO_DE_PARTIDA = 'x-partida';
+const CABECALHO_DE_MEDICAO = 'x-medir';
+const CHAVE_DA_MEDICAO = 'medir_partida';
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -89,7 +108,7 @@ function paraBase64(bytes: Uint8Array): string {
  * PostgREST antes de a API existir, uma esperando a outra sem precisar. São
  * sempre as mesmas três chaves, então vão juntas num `in`.
  */
-async function segredos(chaves: string[]): Promise<Map<string, string>> {
+async function segredos(chaves: string[], obrigatorias: string[]): Promise<Map<string, string>> {
   const mapa = new Map<string, string>();
   const { data, error } = await supabase.from('app_config').select('key,value').in('key', chaves);
   if (!error) {
@@ -98,13 +117,14 @@ async function segredos(chaves: string[]): Promise<Map<string, string>> {
       mapa.set(linha.key, String(linha.value));
     }
   }
-  if (mapa.size === chaves.length) return mapa;
+  if (!error && obrigatorias.every((chave) => mapa.has(chave))) return mapa;
 
-  // Rede de segurança: uma chave a cada consulta, do jeito antigo — mas as
-  // três ao mesmo tempo, que é o que importa aqui. Só chega neste ponto se a
-  // consulta em bloco falhar ou vier incompleta; `cors_origin` ausente, por
-  // exemplo, é caso legítimo e cai aqui uma vez por partida. O custo é o de
-  // UMA espera, e assim nenhuma surpresa do PostgREST derruba a partida.
+  // Rede de segurança: uma chave a cada consulta, do jeito antigo — mas todas
+  // ao mesmo tempo, que é o que importa aqui. Só se chega aqui quando a
+  // consulta em bloco falha ou volta sem o que é OBRIGATÓRIO; chave opcional
+  // ausente (`cors_origin`, `medir_partida`) é caso normal e não paga este
+  // preço. O custo é o de UMA espera, e assim nenhuma surpresa do PostgREST
+  // derruba a partida.
   const linhas = await Promise.all(
     chaves.map(async (chave) => {
       const r = await supabase.from('app_config').select('value').eq('key', chave).maybeSingle();
@@ -127,6 +147,23 @@ async function baixarCodigo(): Promise<string> {
 
 /** O relatório da última partida a frio, em milissegundos. Ver `iniciar`. */
 let relatorioDaPartida = '';
+/** O valor que `x-medir` precisa trazer para o relatório sair. Ver acima. */
+let segredoDaMedicao = '';
+
+/**
+ * Confere `x-medir` contra `app_config.medir_partida`, em tempo constante.
+ *
+ * Sem chave no banco, ninguém mede — é o estado normal. A comparação byte a
+ * byte com `timingSafeEqual` exige mesmo tamanho, então o tamanho é conferido
+ * antes; isso revela só o comprimento de um valor que, de resto, é segredo.
+ */
+function pediuAMedicao(valor: string | null): boolean {
+  if (!segredoDaMedicao || !valor) return false;
+  const a = new TextEncoder().encode(valor);
+  const b = new TextEncoder().encode(segredoDaMedicao);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 /** Mede uma etapa da partida e a acrescenta ao relatório. */
 async function etapa<T>(nome: string, trabalho: () => Promise<T>): Promise<T> {
@@ -152,10 +189,15 @@ async function iniciar(): Promise<Fastify> {
   // os digitou e ninguém os viu passar.
   const [config, codigo] = await etapa('config+codigo', () =>
     Promise.all([
-      segredos(['jwt_secret', 'database_url', 'cors_origin']),
+      segredos(
+        ['jwt_secret', 'database_url', 'cors_origin', CHAVE_DA_MEDICAO],
+        ['jwt_secret'],
+      ),
       baixarCodigo(),
     ]),
   );
+
+  segredoDaMedicao = config.get(CHAVE_DA_MEDICAO) ?? '';
 
   const jwt = config.get('jwt_secret');
   const banco = config.get('database_url') ?? Deno.env.get('SUPABASE_DB_URL');
@@ -200,7 +242,7 @@ async function iniciar(): Promise<Fastify> {
     // Um módulo só entra aqui por `data:` — `blob:` este runtime recusa.
     return import(`data:text/javascript;base64,${paraBase64(fonte)}`);
   });
-  const app = await etapa('buildApp', () => modulo.buildApp());
+  const app: Fastify = await etapa('buildApp', () => modulo.buildApp());
 
   // O corpo colhido na saída do Fastify, e não no fim do `inject`.
   //
@@ -304,6 +346,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // repassá-los faz o corpo ser lido errado.
     if (nome === 'content-length' || nome === 'transfer-encoding') continue;
     if (CABECALHOS_DE_ENDERECO.includes(nome)) continue;
+    // A senha de medição é assunto desta camada; a API não tem o que fazer
+    // com ela, e o que não passa não vaza em log de requisição.
+    if (nome === CABECALHO_DE_MEDICAO) continue;
     cabecalhos[nome] = valor;
   }
 
@@ -337,10 +382,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
     else saida.set(nome, String(valor));
   }
 
-  // O relatório da partida a frio viaja na resposta, para que dê para medir
-  // o custo de subir de fora, sem depender de ler o log da função.
-  if (relatorioDaPartida) saida.set(CABECALHO_DE_PARTIDA, relatorioDaPartida);
+  // O relatório da partida a frio viaja na resposta — mas só para quem trouxe
+  // a senha de medição. Ver o comentário de CABECALHO_DE_PARTIDA.
+  if (relatorioDaPartida && pediuAMedicao(req.headers.get(CABECALHO_DE_MEDICAO))) {
+    saida.set(CABECALHO_DE_PARTIDA, relatorioDaPartida);
+  }
 
   const semCorpo = r.statusCode === 204 || r.statusCode === 304;
-  return new Response(semCorpo ? null : (colhido ?? null), { status: r.statusCode, headers: saida });
+  // O `as` é por causa do typecheck, não do runtime: o `BodyInit` da
+  // biblioteca DOM não lista `Uint8Array`, e o runtime da função aceita.
+  const saidaDoCorpo = (semCorpo ? null : (colhido ?? null)) as BodyInit | null;
+  return new Response(saidaDoCorpo, { status: r.statusCode, headers: saida });
 });

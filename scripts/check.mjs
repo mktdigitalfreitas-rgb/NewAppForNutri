@@ -35,6 +35,17 @@ const ETAPAS = [
   // A compilação de produção usa outro tsconfig que o typecheck: é o que de
   // fato vai para a função do Supabase, e já quebrou sem o typecheck acusar.
   { nome: 'api:build', pasta: 'api', cmd: 'npm', args: ['run', 'build'] },
+  /**
+   * A FUNÇÃO DE BORDA (`api/supabase/functions/nutriapp/index.ts`) ficava fora
+   * da régua: o `api/tsconfig.json` cobre só `src`, `test` e `eval`. E é ela
+   * que apaga os cinco cabeçalhos de endereço (achado M3) e que escreve o
+   * `x-correlacao` por cima do que o cliente mandou (achado B3) — defeitos que
+   * não fazem nada falhar quando quebram. O `tsconfig.edge.json` declara o
+   * pedaço de Deno que falta e aponta cada `npm:pacote@versao` para o
+   * `node_modules`; a fumaça roda a função de verdade contra dublês.
+   */
+  { nome: 'borda:tipos', pasta: 'api', cmd: 'npm', args: ['run', 'typecheck:borda'] },
+  { nome: 'borda:fumaca', pasta: 'api', cmd: 'npm', args: ['run', 'test:borda'] },
   {
     nome: 'api:semente',
     pasta: 'api',

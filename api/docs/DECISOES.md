@@ -598,8 +598,28 @@ responde com o cabeçalho `x-partida`, escrito uma vez por instância, com
 `total`, `runtime+npm` (subir o runtime e avaliar as sete bibliotecas npm, que
 rodam antes da nossa primeira linha), `config+codigo`, `importar` (base64 +
 `import` do módulo por `data:`), `buildApp` e `ready+banco`. A mesma linha vai
-para o log da função. É diagnóstico de desempenho, sem segredo nenhum, e é o
-que diz se o próximo passo vale a pena.
+para o log da função.
+
+O cabeçalho é **trancado**: só sai para quem manda `x-medir` com o valor de
+`app_config.medir_partida`, comparado em tempo constante
+(`timingSafeEqual`), e sem essa chave no banco ele não sai para ninguém —
+falha fechado, e o normal é não existir chave. Não entra em
+`Access-Control-Expose-Headers`, então JS de outra origem não o lê. **E tempo
+POR PEDIDO nunca entra nele**: hoje o valor é constante dentro da instância e
+por isso não conta nada sobre quem está do outro lado; um tempo que varie com
+o que o pedido faz (usuário existe, senha quase certa, consulta que achou
+linha) seria canal lateral. Se um dia for preciso medir pedido, vai para o log
+da função, atrás de autenticação — não para uma resposta que o cliente lê.
+
+E a função de borda **passou a ter régua**: `npm run check` ganhou
+`borda:tipos` (o `tsconfig.edge.json`, com os `npm:pacote@versao` apontando
+para o `node_modules` e o `deno.d.ts` do pouco que ela usa do Deno) e
+`borda:fumaca` (`test/funcao-de-borda/fumaca.test.mjs`, que roda a função
+contra dublês). Antes, o `tsconfig.json` cobria só `src`, `test` e `eval` —
+ou seja, o arquivo que apaga os cinco cabeçalhos de endereço (M3) e sobrescreve
+o `x-correlacao` (B3) não era nem compilado. Um erro de digitação ali devolve
+ao atacante a escolha do balde de limite de taxa e nada falha, igual ao
+defeito do `Buffer`, que só apareceu em produção.
 
 Dois passos seguintes ficam à espera desse número, porque cada um tem custo:
 

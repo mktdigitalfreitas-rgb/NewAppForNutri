@@ -18,3 +18,6 @@ eval/saidas/
 # Pacote e trabalho da função do Supabase
 dist-supabase/
 .pacote-supabase/
+
+# Trabalho do teste de fumaça da função de borda
+.fumaca-da-borda/
