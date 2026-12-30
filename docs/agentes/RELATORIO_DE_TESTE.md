@@ -5,6 +5,283 @@ Nada aqui é conserto: é prova para quem conserta.
 
 ---
 
+## Rodada 4 — 30/12/2026, 00h00 a 01h00 — conferência dos consertos B1–B4
+
+### Como testei
+
+Bancada da definição do papel, sem desvio: API local **semeada do zero**
+(`rm -rf .banco-local && npm run seed`) em `http://localhost:3333`, IA em modo
+simulado; app exportado com `EXPO_PUBLIC_API_URL=http://localhost:3333` fora do
+projeto e servido em `http://localhost:8098`; Playwright com `pageerror`,
+`console.error` e respostas ≥400 escutados em **todas** as sessões; navegação
+por `history.pushState` + `popstate`; mira por rótulo.
+Capturas (99) em `/tmp/claude-0/s/258582398363/scratchpad/t30/shots/`,
+scripts em `/tmp/claude-0/s/258582398363/scratchpad/t30/`.
+
+---
+
+### Parte 1 — os quatro defeitos que impediam de usar: **os quatro morreram**
+
+#### B1 — primeiro acesso do paciente: **morto**
+- Passos: entrei como nutricionista → Cadastrar paciente ("Paciente R4",
+  `r4.paciente@exemplo.com`) → tela deu a senha provisória `WREM4XCR` → saí →
+  entrei com essa senha → caí em "Escolha a sua senha" → senha atual + nova
+  (`NovaSenha2026`) + repetida → "Salvar e continuar".
+- Resultado: **entrou no app**. URL foi de `/entrada/trocar-senha` para `/`,
+  tela "Olá, Paciente / Hoje". Nenhum "Sessão expirada", **zero** respostas
+  ≥400 (antes havia `401 GET /auth/me`), zero `pageerror`, zero `console.error`.
+- Prova: `shots/b1-01-cadastrado.png`, `shots/b1-02-trocar-senha.png`,
+  `shots/b1-03-apos-troca.png`; script `b1.mjs` / `b1b.mjs`.
+
+#### B2 — "Sair da conta" e "Excluir a minha conta": **morto**
+- Paciente (Mariana) → Perfil → "Sair da conta": vai para `/entrada/entrar`,
+  com o formulário de entrada na tela. Nutricionista (Dra. Ana) → idem.
+  Em nenhum dos dois há "tela protegida montada sem sessão", rastro de pilha ou
+  `pageerror`.
+- "Excluir a minha conta" (conta `r4.paciente@exemplo.com`): senha errada →
+  **"A senha está incorreta."** em português (`400 DELETE /auth/me`, conta
+  intacta); senha certa → cai em `/entrada/entrar`, sem tela de erro e sem o
+  "Da última vez, o app fechou sozinho". A conta sumiu de verdade:
+  `POST /auth/login` com ela passou a **401**.
+- Prova: `shots/b2-apos-sair-mariana.png`, `shots/b2-apos-sair-nutricionista.png`,
+  `shots/b2-apos-excluir.png`; script `b2.mjs` / `b2c.mjs`.
+
+#### B3 — salvar o plano apaga a aderência: **morto** (com uma ressalva nova, N2)
+- Marquei pelo app, como Mariana, "Café da manhã" e "Almoço" → `2 de 4
+  refeições do plano`. Ids das refeições antes: `(1,2,3,4)`.
+- Como nutricionista: ficha → Plano e rotina → **Editar** → "Salvar plano" com o
+  mesmo conteúdo → "Plano salvo. O paciente já vê o novo."
+- Depois do salvamento: ids **continuam `(1,2,4…)`, nenhum id novo**
+  (`GET /patients/1/plan`), `GET /me/today` ainda traz
+  `[(1,'Café da manhã',True),(2,'Almoço',True),(3,…,False),(4,…,False)]`, e a
+  adesão da semana ficou em **79% / "Em parte"** antes e depois (antes era 83%;
+  os 4 pontos a menos são do dia de hoje passar a contar como parcial, não do
+  salvamento). Os "Fiz ✓" continuam clicáveis e desmarcam/marcam
+  (`2 de 3 → 1 de 3 → 2 de 3`).
+- **Tirar uma refeição do plano** (tirei "Café da tarde", id 3, pelo editor):
+  ela fica **arquivada, não apagada** (some de `GET /patients/1/plan` e de
+  `GET /me/today`, e o id 3 nunca mais volta nem é reaproveitado), some das
+  listas dos dois lados (Hoje, Meu plano, Plano e rotina) e **sai dos dois lados
+  da conta**: o dia 25/12 era `3/4 partial` e virou `2/3 partial`; **nenhum dia
+  com `doneMeals > plannedMeals`** em 30 dias (conferi dia a dia na resposta de
+  `/me/progress?days=30`); nenhum "5 de 4". A refeição registrada no diário com
+  o nome "Café da tarde" continua no histórico, que é o certo.
+- Prova: `shots/b3-02-marcadas.png`, `shots/b3-03-editor.png`,
+  `shots/b3-04-salvo.png`, `shots/b3-06-plano-3-refeicoes.png`,
+  `shots/b3-07-hoje-depois.png`; scripts `b3b.mjs`…`b3f.mjs`.
+
+#### B4 — gramas apagadas zeram as calorias: **morto**
+- Foto → "Ajustar Arroz branco cozido" → **apaguei** o campo → redigitei `150`:
+  ```
+  inicial     : Arroz branco cozido / 150 g / 192 kcal
+  campo vazio : (some a linha de kcal)
+  voltou 150  : Arroz branco cozido / 150 g / 192 kcal   ← voltou certo
+  ```
+  Total e macros voltam também (459 kcal / P 47 g / C 56 g / G 3,8 g).
+- Com o campo **vazio**, "Confirmar e salvar" recusa **nomeando o item**:
+  *"Informe a quantidade em gramas de: Arroz branco cozido."* Nenhuma chamada
+  ao servidor é feita (log HTTP vazio), nada entra no diário.
+- Caminho feliz conferido no banco: apaguei, digitei `200`, escolhi "Jantar" e
+  salvei → `GET /me/diary?days=1` traz `Arroz branco cozido 200 g **256 kcal**`
+  (antes gravava 0 kcal), refeição com `kcal=523` e `dietMealId=4`, e o "Fiz ✓"
+  do Jantar ficou marcado.
+- Prova: `shots/b4-01-gramas-revalidado.png`, `shots/b4-03-salvar-recusado.png`,
+  `shots/b4-04-salvo-valido.png`; scripts `b4.mjs`, `b4b.mjs`, `b4c.mjs`, `b4d.mjs`.
+
+**De quebra, dois achados da rodada 3 também caíram:**
+- **A5** (senha mínima 6 contra 10, erro em inglês): o campo agora diz "pelo
+  menos 10 caracteres" nos três formulários e **não existe mais** o
+  "Too small: expected string to have >=10 characters" — nenhuma das tentativas
+  com 7 caracteres chegou a bater no servidor.
+- **A7** (horário 99:99 aceito): o editor agora responde **"Informe um horário
+  real, como 07:30."** e não salva.
+
+---
+
+### Parte 2 — o que os consertos podem ter mexido: **um defeito novo encontrado, e um irmão do B3 que ficou de pé**
+
+#### N1. "Trocar senha" no Perfil não abre nada: joga a pessoa para a tela inicial — impede de usar (essa função)
+- **Onde:** `app/app/_layout.tsx:65` (`if (grupo !== grupoCerto && !naFichaDeAlguem) router.replace(destino)`),
+  acionado por `app/app/(paciente)/perfil.tsx:188` e
+  `app/app/(nutricionista)/perfil.tsx:154` (`router.push('/entrada/trocar-senha')`).
+- **O que fiz:** entrei (paciente `api.senha@exemplo.com` e nutricionista
+  `nutricionista@exemplo.com`) → Perfil → botão "Trocar senha".
+- **O que aconteceu:** a URL volta para `/` e a tela é **Hoje** (paciente) /
+  **Pacientes** (nutricionista). Nenhum formulário de senha aparece, nem erro.
+  Deveria abrir a tela de troca de senha. Como a rota mora em `app/entrada/`, a
+  guarda de grupo do roteador devolve o usuário logado para a área dele.
+- **Prova:** `shots/p2-perfil-trocar-1s.png` e `shots/p2-perfil-trocar-4s.png`
+  (1,2 s e 4 s depois do clique, nos dois papéis); scripts `perfilsenha2.mjs` e
+  `perfilsenha3.mjs`. Sem `pageerror`, sem HTTP — botão morto.
+- **Não é regressão destes consertos:** `_layout.tsx` e os dois `perfil.tsx` não
+  foram tocados por `909cdb2`, `a8e2e08`, `a7b628f`, `17c0ec2` nem `0fd5388`
+  (`git log -- app/app/_layout.tsx` para no commit `e6dc4b6`, anterior).
+  É defeito antigo que **eu não tinha testado na rodada 3** — declaro a falha
+  minha, não do engenheiro.
+- **Gravidade:** impede de usar — trocar a senha pelo app é impossível para quem
+  já trocou a provisória. **Conserto:** `engenheiro-funcional`.
+
+#### N2. Acrescentar uma refeição ao plano reescreve o passado do paciente: dias "em dia" viram "em parte" e a adesão desaba — atrapalha (irmão do B3, ainda vivo)
+- **Onde:** mesma conta de aderência do B3 (`/me/progress`, `/patients`): o
+  denominador de **todo dia passado** é o plano de **hoje**; não há data de
+  validade por refeição.
+- **O que fiz:** ficha → Plano e rotina → Editar → "Adicionar refeição" →
+  "Ceia / 22:00 / 150 kcal" → "Salvar plano".
+- **O que aconteceu:** dias que o paciente cumpriu inteiros passaram a aparecer
+  como cumpridos pela metade, por causa de uma refeição que não existia na época:
+  ```
+  plano com 4 refeições      26/12 full    4 / 4     semana 83% → 79%
+  tirando o "Café da tarde"  26/12 full    3 / 3     semana 79%
+  acrescentando "Ceia"       26/12 partial 3 / 4     semana 50%
+  ```
+  Na lista do nutricionista, Mariana caiu de **"86% / Em dia"** (rodada 3) para
+  **"50% / Em parte"** sem ela ter feito nada — é a mesma queixa do B3, só que
+  pelo outro lado da edição. Nenhum dia passou de `doneMeals > plannedMeals`
+  (isso o conserto resolveu); o problema é o denominador retroativo.
+  O mesmo vale para a tela "Dia anterior": `GET /me/today?date=2026-12-29` já
+  lista "Ceia" num dia em que a Ceia não existia.
+- **Prova:** `shots/p2-lista-pacientes.png` (50% na tela), `shots/p2-plano-ceia.png`;
+  saídas de `/me/progress?days=30` em `antes-adesao.txt` e no log de `plano2.mjs`.
+- **Gravidade:** atrapalha, encostando em impede — a aderência é o centro do
+  produto e continua mudando sozinha quando o nutricionista trabalha no plano.
+- **Conserto:** `engenheiro-funcional`.
+
+#### N3. No primeiro acesso, o campo "Senha atual" é decorativo: qualquer valor passa
+- **Onde:** `api/src/routes/auth.ts:276-280` (`if (user.must_change_password !== 1)`
+  — a verificação da senha atual só roda **fora** do primeiro acesso) e a tela
+  `app/app/entrada/trocar-senha.tsx`, que mostra o campo como obrigatório
+  ("a que você acabou de usar").
+- **O que fiz:** primeiro acesso de `senha.curta@exemplo.com` → senha atual
+  `ERRADA123` (errada), nova `SenhaBoaDemais1` → "Salvar e continuar".
+- **O que aconteceu:** a senha foi trocada e o app abriu. Confirmado na API:
+  login com `SenhaBoaDemais1` → 200, login com a provisória → 401. Repeti direto
+  no servidor com outra conta: `POST /auth/change-password` com
+  `currentPassword:"TotalmenteErrada99"` → **HTTP 200**. Numa conta já
+  estabelecida o mesmo pedido responde, corretamente,
+  **"A senha atual está incorreta." (400)**.
+- O comentário da rota diz que é de propósito ("a senha provisória ele não
+  escolheu"), e a decisão é defensável — mas então a tela não devia pedir o
+  campo como se ele fosse conferido.
+- **Gravidade:** atrapalha (interface que mente). **Conserto:**
+  `guardiao-seguranca` decide (conferir ou tirar o campo),
+  `engenheiro-funcional` executa.
+
+#### N4. Senha curta: o botão fica cinza e **não diz por quê**, nos três formulários
+- **O que fiz:** senha de 7 caracteres em "Escolha a sua senha", "Criar conta de
+  nutricionista" e "Entrar com código".
+- **O que aconteceu:** o botão fica com `opacity: 0.5` e o clique não faz nada —
+  nenhuma mensagem na tela, nenhuma chamada ao servidor. Medido no DOM:
+  `{"op":"0.5","pointerEvents":"auto","aria-disabled":null}` nos três. Quem não
+  tiver lido o texto de dica do campo (que some assim que se digita) fica sem
+  saber o que falta. Para leitor de tela o botão nem **está** desabilitado
+  (`aria-disabled` ausente).
+- **Prova:** `shots/p2-senha-curta-botao.png`, `shots/p2-nutri-senha-curta.png`;
+  scripts `curta.mjs`, `senhas2.mjs`, `codigo2.mjs`.
+- **Gravidade:** atrapalha. **Conserto:** `designer-ux` (a mensagem) +
+  `engenheiro-funcional` (`aria-disabled`).
+
+#### N5. Peso no cartão do paciente sai com ponto: "69.1 kg", "90 kg"
+- Lista de pacientes: "último registro Hoje · **69.1 kg**" e "28 de dezembro ·
+  **90 kg**". Em português é 69,1 — e o resto do app usa vírgula ("69,1 kg" no
+  Hoje). **Prova:** `shots/p2-lista-pacientes.png`. **Gravidade:** cosmético.
+  **Conserto:** `engenheiro-funcional` (`src/formato.ts`).
+
+#### N6. Foto: escolher a refeição do plano não nomeia o registro, e os chips não dizem qual está escolhido
+- Escolhi "Jantar" na revisão da foto e salvei: o vínculo funciona
+  (`dietMealId=4`, "Fiz ✓" do Jantar marcado), mas o diário grava
+  `title:"Refeição"` e é assim que aparece para o paciente e para o
+  nutricionista — não "Jantar".
+- Os chips de refeição têm `role="radio"` **sem `aria-checked`** (medido:
+  `radio|Café da manhã|sel=null|chk=null` nos três), então um leitor de tela não
+  tem como dizer qual está selecionado.
+- **Prova:** `shots/b4-05-chip-jantar.png`; `GET /me/diary?days=1`.
+- **Gravidade:** atrapalha (o `aria-checked`), cosmético (o nome).
+  **Conserto:** `engenheiro-funcional`.
+
+#### N7. URL desconhecida no app web mostra "Unmatched Route / Page could not be found" em inglês
+- Qualquer endereço que não casa (testei `/rota-que-nao-existe` logado e
+  deslogado) cai na tela padrão do expo-router, em inglês, com "Go back" e
+  "Sitemap". **Prova:** `shots/p2-logado--rota-que-nao-existe.png`.
+  **Gravidade:** cosmético (mas é a única tela do app fora do pt-BR).
+  **Conserto:** `designer-ux` + `engenheiro-funcional` (rota `+not-found`).
+
+#### O que olhei com desconfiança e **não** quebrou
+
+| área tocada pelos consertos | como testei | resultado |
+| --- | --- | --- |
+| Sessão e redirecionamento, deslogado | 21 rotas protegidas por `pushState` sem sessão, nos dois papéis | todas caem em `/entrada/entrar`, **nenhuma** tela de erro, nenhum rastro de pilha |
+| Sessão ao recarregar | F5 em tela protegida | continua logado, sem erro |
+| Sessão com token estragado | troquei o token no `localStorage` por lixo e recarreguei | `401 GET /auth/me` → vai para "Entrar", limpo |
+| Papel errado | paciente tentando 5 rotas de nutricionista; nutricionista tentando 3 de paciente | sempre devolvido para a própria área (o nutricionista gera um `403 GET /me` de ruído no console) |
+| Editor de plano | Cancelar não grava; "Adicionar refeição" grava com id novo (13) **sem mexer nos ids 1, 2 e 4**; horário `99:99` recusado | passou |
+| Editor de rotina | mudei a meta de água de 2000 para 2500 ml e salvei | "Rotina salva.", ids 1 e 2 preservados, histórico de água intacto (29/12 continua com 1.540 ml) |
+| Marcar/desmarcar refeição depois de editar o plano | marquei, desmarquei e remarquei pelo app | conta certa (2/3 → 1/3 → 2/3) |
+| Cadastrar paciente | pelo app, duas contas novas | 201, senha provisória na tela, paciente na lista |
+| Entrar com Código | código/PIN errados → mensagem única em pt-BR (400); par certo → conta criada e app abre | passou |
+| Cadastrar nutricionista | senha curta recusada, senha válida cria a conta com código e PIN | passou (texto "na aba Perfil" continua errado — **C18** da rodada 3) |
+| Excluir conta com senha errada | "A senha está incorreta.", conta intacta | passou |
+
+---
+
+### Parte 3 — as telas continuam abrindo
+
+**19+ telas principais, uma a uma, nos dois papéis** (`telas.mjs`): as 11 do
+paciente (Hoje, Plano, Diário, Progresso, Conversa, Perfil, registrar,
+analisar-foto, medidas, lembretes, triagem) e as 12 do nutricionista
+(Pacientes, Atividade, Ferramentas, Perfil, novo-paciente, ficha e as
+sub-telas diário, conversa, plano, relatório, progresso, energia) abriram
+**todas**, sem `pageerror`, sem tela vazia e sem "Unmatched Route".
+As **seis sem aba própria** (registrar, analisar-foto, medidas, lembretes,
+triagem, novo-paciente) continuam de pé; a triagem segue redirecionando para
+Hoje, que é o combinado com o arquivo de perguntas vazio.
+Único ruído: **C22 da rodada 3 continua** — `404 GET /me/intake` e
+`404 GET /patients/:id/intake` a cada abertura.
+
+**Tema escuro, movimento reduzido e 320 px:** varri Hoje, Plano, Progresso e
+Perfil em 320 px claro, 320 px escuro + movimento reduzido e 420 px escuro,
+medindo `scrollWidth > clientWidth` em todo elemento de texto sem reticências:
+**zero cortes** nas três combinações, e as seis abas com largura idêntica
+(53 px em 320, 70 px em 420). O corte de 2 px do "Café da tarde" (C19) não dá
+para reavaliar: essa refeição foi arquivada no teste do B3.
+
+**Estado vazio:** criei uma conta de nutricionista do zero
+(`nutri.curta@exemplo.com`) — lista com só o pedido de entrada, Atividade com
+"Nada novo hoje", Ferramentas com o código novo, Perfil completo. E o paciente
+recém-criado vê "O seu nutricionista ainda não montou o plano" e
+"0 de 0 refeições". Nenhuma tela branca.
+
+---
+
+### O que ficou SEM TESTAR nesta rodada, e por quê
+
+1. **Lembretes de verdade, câmera/galeria do aparelho, análise de IA real,
+   plano offline, push e APK no aparelho** — as cinco lacunas da rodada 3
+   continuam de pé, pelos mesmos motivos (não rodam no navegador ou dependem de
+   chave/conta do dono).
+2. **Busca na tabela TACO.** O banco semeado tem **3 alimentos** (`GET /foods?q=banana`
+   → `{"total":3,"foods":[]}`), então só exercitei o caminho de "não encontramos
+   este alimento — adicione à mão", que funciona. A busca com a TACO inteira
+   precisa de `npm run import:foods` e **não foi testada nesta rodada**.
+3. **A refeição arquivada voltando ao plano** (nutricionista recria uma refeição
+   com o mesmo nome depois de arquivá-la): não testei se o "Fiz ✓" antigo
+   ressuscita junto. É o próximo caso de borda da conta de aderência.
+4. **Leitor de tela de verdade e fonte ampliada** — conferi só os atributos no
+   DOM (e foi assim que vi o `aria-checked` faltando em N6).
+5. **Achados A6, A8–A15, C16–C22 da rodada 3** — não eram desta leva de
+   consertos; conferi de passagem que C18 e C22 continuam, e que A5 e A7
+   caíram. Os demais não foram reconferidos.
+
+### Nota de bancada
+
+Subi uma API (porta 3333) e um servidor estático (porta 8098) e **encerrei os
+dois** ao terminar; nenhum navegador ficou aberto. O banco local
+(`/home/user/api/.banco-local`) ficou com o estado dos testes: Mariana com a
+"Ceia" no plano, o "Café da tarde" arquivado e cinco contas de teste
+(`senha.curta@`, `curta2@`, `api.senha@`, `codigo.r4@`, `nutri.curta@`).
+Quem for testar depois deve semear de novo.
+
+---
+
 ## Rodada 3 — 29/12/2026, 22h40 a 23h30
 
 ### Como testei
