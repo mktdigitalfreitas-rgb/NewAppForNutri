@@ -107,6 +107,7 @@ export const ptBR = {
     fonteTaco:
       'Valores nutricionais: TACO — Tabela Brasileira de Composição de Alimentos, 4ª ed., NEPA/UNICAMP, 2011.',
     voltar: 'Voltar',
+    cancelar: 'Cancelar',
     tentarDeNovo: 'Tentar de novo',
     email: 'E-mail',
     senha: 'Senha',
@@ -181,8 +182,15 @@ export const ptBR = {
     titulo: 'Escolha a sua senha',
     subtitulo:
       'A senha que você usou para entrar foi criada pelo seu nutricionista. Defina uma só sua para continuar.',
+    // Só aparece na troca por vontade própria: no primeiro acesso o servidor
+    // não confere a senha atual, e pedir um campo que ninguém olha é mentir
+    // para quem usa (achado N3).
+    tituloVoluntaria: 'Trocar a senha',
+    subtituloVoluntaria:
+      'Depois de salvar, as outras sessões abertas nesta conta serão desconectadas.',
+    salvarVoluntaria: 'Salvar a nova senha',
     rotuloAtual: 'Senha atual',
-    dicaAtual: 'a que você acabou de usar',
+    dicaAtual: 'a senha que você usa hoje',
     rotuloNova: 'Nova senha',
     rotuloRepetida: 'Repita a nova senha',
     naoConferem: 'As duas senhas novas não são iguais. Confira e tente de novo.',

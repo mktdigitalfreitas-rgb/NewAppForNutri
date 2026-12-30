@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Carregando } from '@/componentes/base';
+import { decidirRota } from '@/estado/rota-inicial';
 import { ProvedorDeSessao, useSessao } from '@/estado/sessao';
 import { useAparenciaGuardada } from '@/funcionalidades/aparencia';
 import { ProvedorDeLembretes } from '@/funcionalidades/lembretes/contexto';
@@ -17,16 +18,10 @@ import { ProvedorDeAparencia, useCores, useNomeDoTema } from '@/tema';
 /**
  * Para onde a pessoa vai ao abrir o app.
  *
- * Três destinos, decididos aqui e em nenhum outro lugar:
- *
- *   sem sessão                      -> entrar
- *   precisa trocar a senha          -> trocar senha (e não sai de lá)
- *   nutricionista / paciente        -> a sua própria área
- *
- * A troca de senha obrigatória é uma porta, não um aviso: quem entrou com a
- * senha temporária que o profissional ditou não navega para mais nada antes
- * de definir a sua. Fosse um aviso que se pode fechar, a senha ditada ficaria
- * valendo — e ela passou por voz, papel ou mensagem.
+ * A decisão em si mora em `decidirRota` (`src/estado/rota-inicial.ts`), que é
+ * função pura e tem teste. Aqui só se aplica o que ela decidiu: enquanto a
+ * regra viveu dentro deste efeito, ninguém a testava — e foi assim que o botão
+ * "Trocar senha" do Perfil ficou morto por rodadas inteiras (achado N1).
  */
 function Roteador() {
   const { carregando, usuario, token } = useSessao();
@@ -34,35 +29,15 @@ function Roteador() {
   const router = useRouter();
 
   useEffect(() => {
-    if (carregando) return;
-
-    // `useSegments` devolve uma tupla tipada pelas rotas que existem; aqui
-    // só queremos comparar texto, então lemos como lista de strings.
-    const partes = segmentos as readonly string[];
-    const grupo = partes[0];
-    // `undefined` é a rota raiz, e ela NÃO conta como estar na entrada: a
-    // raiz é uma tela de abertura que não decide nada, e tratá-la como
-    // entrada deixava o app parado nela para sempre, sem nunca redirecionar.
-    const naEntrada = grupo === 'entrada';
-
-    if (!token || !usuario) {
-      if (!naEntrada) router.replace('/entrada/entrar');
-      return;
-    }
-
-    if (usuario.mustChangePassword) {
-      if (partes[1] !== 'trocar-senha') router.replace('/entrada/trocar-senha');
-      return;
-    }
-
-    const destino = usuario.role === 'nutritionist' ? '/(nutricionista)' : '/(paciente)';
-    const grupoCerto =
-      usuario.role === 'nutritionist' ? '(nutricionista)' : '(paciente)';
-    // A ficha de um paciente é uma pilha fora das abas, e pertence à área do
-    // nutricionista: sem esta exceção o roteador a devolveria para a lista no
-    // instante em que ela abrisse.
-    const naFichaDeAlguem = grupo === 'paciente' && usuario.role === 'nutritionist';
-    if (grupo !== grupoCerto && !naFichaDeAlguem) router.replace(destino);
+    // `useSegments` devolve uma tupla tipada pelas rotas que existem; aqui só
+    // queremos comparar texto, então lemos como lista de strings.
+    const decisao = decidirRota({
+      carregando,
+      token,
+      usuario,
+      segmentos: segmentos as readonly string[],
+    });
+    if (decisao.tipo === 'ir') router.replace(decisao.para as never);
   }, [carregando, token, usuario, segmentos, router]);
 
   if (carregando) return <Carregando texto={t('comum.abrindo')} />;

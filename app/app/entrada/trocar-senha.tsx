@@ -9,25 +9,36 @@ import {
   TAMANHO_MINIMO_DE_SENHA,
 } from '@/funcionalidades/conta/senha';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
+import { areaDe } from '@/estado/rota-inicial';
 import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
 import { espaco, useCores } from '@/tema';
 
 /**
- * Troca obrigatória de senha no primeiro acesso.
+ * Trocar a senha. A MESMA tela serve a dois momentos, e eles são diferentes:
  *
- * Não há como sair desta tela sem trocar — nem botão de voltar, nem "depois".
- * A senha atual foi ditada pelo nutricionista: passou por voz, papel ou
- * mensagem, e portanto não é mais secreta. Deixar fechar o aviso seria
- * deixá-la valendo.
+ * 1. **Primeiro acesso** (`mustChangePassword`): não há como sair sem trocar —
+ *    nem botão de voltar, nem "depois". A senha atual foi ditada pelo
+ *    nutricionista: passou por voz, papel ou mensagem, e portanto não é mais
+ *    secreta. Sair da conta continua possível, porque trancar alguém numa tela
+ *    sem saída é pior do que a senha fraca.
  *
- * Sair da conta continua possível, porque trancar alguém dentro de uma tela
- * sem nenhuma saída é pior do que a senha fraca.
+ *    Aqui o campo "Senha atual" NÃO é pedido. O servidor não o confere neste
+ *    caso (`api/src/routes/auth.ts`), e pedir um campo que ninguém olha é a
+ *    interface mentindo para quem a usa (achado N3): quem digitasse errado
+ *    passaria do mesmo jeito. Ou se confere, ou não se pede — e a sessão já
+ *    prova que a provisória foi usada há instantes.
+ *
+ * 2. **Por vontade própria**, pelo Perfil: aí a senha atual é pedida E
+ *    conferida pelo servidor, e dá para desistir e voltar (achado N1).
  */
 export default function TrocarSenha() {
   const cores = useCores();
   const router = useRouter();
   const { token, usuario, trocarToken, sair } = useSessao();
+  // Primeiro acesso ou troca voluntária: é a única diferença entre os dois
+  // modos desta tela.
+  const primeiroAcesso = usuario?.mustChangePassword === true;
 
   const [atual, setAtual] = useState('');
   const [nova, setNova] = useState('');
@@ -72,7 +83,7 @@ export default function TrocarSenha() {
         router.replace('/entrada/entrar');
         return;
       }
-      router.replace(usuario?.role === 'nutritionist' ? '/(nutricionista)' : '/(paciente)');
+      router.replace(areaDe(usuario?.role) as never);
     } catch (e) {
       setErro(mensagemDoErro(e));
     } finally {
@@ -81,7 +92,7 @@ export default function TrocarSenha() {
   }
 
   const completo =
-    atual.length > 0 &&
+    (primeiroAcesso || atual.length > 0) &&
     nova.length >= TAMANHO_MINIMO_DE_SENHA &&
     repetida.length >= TAMANHO_MINIMO_DE_SENHA;
 
@@ -93,20 +104,29 @@ export default function TrocarSenha() {
       >
         <Tela style={{ justifyContent: 'center', flexGrow: 1, gap: espaco.xl }}>
           <View style={{ gap: espaco.xs }}>
-            <Txt tipo="titulo">{t('trocarSenha.titulo')}</Txt>
-            <Txt cor="fraco">{t('trocarSenha.subtitulo')}</Txt>
+            <Txt tipo="titulo">
+              {primeiroAcesso ? t('trocarSenha.titulo') : t('trocarSenha.tituloVoluntaria')}
+            </Txt>
+            <Txt cor="fraco">
+              {primeiroAcesso
+                ? t('trocarSenha.subtitulo')
+                : t('trocarSenha.subtituloVoluntaria')}
+            </Txt>
           </View>
 
           {erro ? <Aviso texto={erro} /> : null}
 
           <View style={{ gap: espaco.lg }}>
-            <Campo
-              rotulo={t('trocarSenha.rotuloAtual')}
-              valor={atual}
-              onChange={setAtual}
-              dica={t('trocarSenha.dicaAtual')}
-              secureTextEntry
-            />
+            {primeiroAcesso ? null : (
+              <Campo
+                rotulo={t('trocarSenha.rotuloAtual')}
+                valor={atual}
+                onChange={setAtual}
+                dica={t('trocarSenha.dicaAtual')}
+                secureTextEntry
+                autoComplete="current-password"
+              />
+            )}
             <Campo
               rotulo={t('trocarSenha.rotuloNova')}
               valor={nova}
@@ -123,20 +143,28 @@ export default function TrocarSenha() {
               secureTextEntry
             />
             <Botao
-              titulo={t('trocarSenha.salvar')}
+              titulo={primeiroAcesso ? t('trocarSenha.salvar') : t('trocarSenha.salvarVoluntaria')}
               onPress={trocar}
               carregando={enviando}
               desabilitado={!completo}
             />
           </View>
 
-          <Botao
-            titulo={t('trocarSenha.sairDaConta')}
-            onPress={() => {
-              void sair().then(() => router.replace('/entrada/entrar'));
-            }}
-            variante="texto"
-          />
+          {primeiroAcesso ? (
+            <Botao
+              titulo={t('trocarSenha.sairDaConta')}
+              onPress={() => {
+                void sair().then(() => router.replace('/entrada/entrar'));
+              }}
+              variante="texto"
+            />
+          ) : (
+            <Botao
+              titulo={t('comum.cancelar')}
+              onPress={() => router.replace(areaDe(usuario?.role) as never)}
+              variante="texto"
+            />
+          )}
         </Tela>
       </KeyboardAvoidingView>
     </SafeAreaView>
