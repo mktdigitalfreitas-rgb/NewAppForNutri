@@ -66,10 +66,18 @@ export async function chamarApi<T>(caminho: string, opcoes: OpcoesDaChamada = {}
   // de a sessão ser lida do aparelho. Os dois são recusados aqui, sem rede:
   //
   //  - poupa uma ida ao servidor que só poderia voltar 401;
-  //  - e, principalmente, impede que uma chamada que PRECISA de sessão saia
-  //    anônima. Esse 401 vindo do servidor cai em `useTrataErro`, que chama
-  //    `sessaoExpirou()` — ou seja, apagaria a sessão e o cache do aparelho
-  //    por causa de um pedido que nunca deveria ter saído.
+  //  - e impede que uma chamada que PRECISA de sessão saia anônima.
+  //
+  // O que este guarda NÃO faz, apesar do que dizia aqui antes: ele não evita
+  // o apagamento da sessão e do cache. O erro que ele levanta tem status 401,
+  // e `ErroDaApi.sessaoExpirou` é exatamente `status === 401` — então, se
+  // alguém entregar este erro ao `useTrataErro` (src/estado/sessao.tsx), o
+  // efeito é o mesmo de um 401 do servidor: `sessaoExpirou()` e volta para a
+  // entrada. O que salva hoje é o único caminho que chega aqui com token
+  // vazio engolir o erro em vez de repassá-lo.
+  //
+  // Portanto: quem fizer uma chamada nova com token possivelmente vazio tem
+  // de tratar `codigo === 'sem_sessao'` à parte, e não jogar em `useTrataErro`.
   //
   // `undefined` NÃO entra aqui de propósito: é como a entrada, o cadastro e
   // a troca de senha chamam a API, e são rotas públicas. Transformar
