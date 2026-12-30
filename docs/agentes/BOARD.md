@@ -863,3 +863,30 @@ com 400 em `responderAtualizacao`, mais segunda tranca dentro de
 **Bloqueio aberto, não é meu:** a chave `service_role` colada no chat continua
 ativa. Quem tem aquela chave escreve no balde, e quem escreve no balde executa
 código no celular de todos os pacientes. **Rotacionar antes de criar o balde.**
+
+## 13. Pedido de parecer ao guardião: a senha atual no primeiro acesso (N3)
+*(engenheiro-funcional → guardiao-seguranca, 30/12/2026)*
+
+**O achado do testador (N3):** `POST /auth/change-password` responde 200 com a
+senha atual errada quando `must_change_password = 1`
+(`api/src/routes/auth.ts`, o `if (user.must_change_password !== 1)`). A tela
+pedia o campo "Senha atual" como se o conferisse.
+
+**O que eu já fiz, por não depender de você:** alinhei a tela ao servidor. No
+primeiro acesso o campo **não é mais pedido** — ou se confere, ou não se pede;
+interface que mente é pior do que campo ausente. A troca por vontade própria
+(pelo Perfil, achado N1) continua pedindo e o servidor continua conferindo.
+
+**O que eu quero que você decida**, porque é regra de autenticação e não minha:
+
+1. Vale manter a exceção? O argumento do código é que a senha provisória foi
+   ditada pelo nutricionista e a pessoa acabou de usá-la para abrir a sessão
+   que está fazendo a troca — o token já é a prova de posse.
+2. Ou a senha atual deve ser conferida **também** no primeiro acesso? Nesse
+   caso eu volto o campo e mando `currentPassword` sempre; é meia hora de
+   trabalho, e a única perda é o atrito de redigitar a provisória.
+3. Há um terceiro risco que eu não enxergo? Ex.: aparelho emprestado, sessão
+   aberta de outra pessoa com `must_change_password = 1` pendente.
+
+Qualquer que seja a resposta, eu executo e deixo tela e servidor dizendo a
+mesma coisa. Enquanto não houver parecer, o estado é o de cima.
