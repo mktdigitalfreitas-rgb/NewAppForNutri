@@ -201,13 +201,14 @@ export async function planoDesdeSempre(db: Db): Promise<void> {
 /** Carrega os alimentos que os testes de busca e de análise usam. */
 export async function carregarAlimentos(db: Db): Promise<void> {
   await upsertFoods(db, [
-    { source: 'taco', name: 'Arroz, tipo 1, cozido', kcal: 128, proteinG: 2.5, carbG: 28.1, fatG: 0.2, fiberG: 1.6, synonyms: ['arroz', 'arroz branco'] },
-    { source: 'taco', name: 'Feijão, carioca, cozido', kcal: 76, proteinG: 4.8, carbG: 13.6, fatG: 0.5, fiberG: 8.5, synonyms: ['feijão', 'feijão carioca'] },
-    { source: 'taco', name: 'Frango, peito, sem pele, grelhado', kcal: 159, proteinG: 32, carbG: 0, fatG: 2.5, fiberG: null, synonyms: ['frango', 'peito de frango', 'frango grelhado'] },
-    { source: 'taco', name: 'Ovo, galinha, inteiro, cozido', kcal: 146, proteinG: 13.3, carbG: 0.6, fatG: 9.5, fiberG: null, synonyms: ['ovo', 'ovo cozido', 'ovos'] },
-    { source: 'taco', name: 'Ovo, galinha, inteiro, frito', kcal: 240, proteinG: 15.6, carbG: 1.2, fatG: 18.6, fiberG: null, synonyms: ['ovo frito'] },
-    { source: 'taco', name: 'Mandioca, cozida', kcal: 125, proteinG: 0.6, carbG: 30.1, fatG: 0.3, fiberG: 1.6, synonyms: ['mandioca', 'aipim', 'macaxeira'] },
-    { source: 'taco', name: 'Banana, prata, crua', kcal: 98, proteinG: 1.3, carbG: 26, fatG: 0.1, fiberG: 2, synonyms: ['banana'] },
+    { source: 'taco', name: 'Arroz, tipo 1, cozido', groupName: 'Cereais e derivados', kcal: 128, proteinG: 2.5, carbG: 28.1, fatG: 0.2, fiberG: 1.6, synonyms: ['arroz', 'arroz branco'] },
+    { source: 'taco', name: 'Feijão, carioca, cozido', groupName: 'Leguminosas e derivados', kcal: 76, proteinG: 4.8, carbG: 13.6, fatG: 0.5, fiberG: 8.5, synonyms: ['feijão', 'feijão carioca'] },
+    { source: 'taco', name: 'Frango, peito, sem pele, grelhado', groupName: 'Carnes e derivados', kcal: 159, proteinG: 32, carbG: 0, fatG: 2.5, fiberG: null, synonyms: ['frango', 'peito de frango', 'frango grelhado'] },
+    { source: 'taco', name: 'Ovo, galinha, inteiro, cozido', groupName: 'Ovos e derivados', kcal: 146, proteinG: 13.3, carbG: 0.6, fatG: 9.5, fiberG: null, synonyms: ['ovo', 'ovo cozido', 'ovos'] },
+    { source: 'taco', name: 'Ovo, galinha, inteiro, frito', groupName: 'Ovos e derivados', kcal: 240, proteinG: 15.6, carbG: 1.2, fatG: 18.6, fiberG: null, synonyms: ['ovo frito'] },
+    { source: 'taco', name: 'Mandioca, cozida', groupName: 'Verduras, hortaliças e derivados', kcal: 125, proteinG: 0.6, carbG: 30.1, fatG: 0.3, fiberG: 1.6, synonyms: ['mandioca', 'aipim', 'macaxeira'] },
+    { source: 'taco', name: 'Banana, prata, crua', groupName: 'Frutas e derivados', kcal: 98, proteinG: 1.3, carbG: 26, fatG: 0.1, fiberG: 2, synonyms: ['banana'] },
+    { source: 'taco', name: 'Pão, francês', groupName: 'Cereais e derivados', kcal: 300, proteinG: 8, carbG: 58.6, fatG: 3.1, fiberG: 2.3, synonyms: ['pao', 'pão francês', 'pãozinho'] },
   ]);
 }
 

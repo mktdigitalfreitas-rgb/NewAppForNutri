@@ -19,6 +19,8 @@ import {
   upsertWeight,
 } from '../data/logs.js';
 import { countUnread, createMessage, listMessages, markMessagesRead } from '../data/messages.js';
+import { marcarItem, montarListaDeCompras } from '../data/lista-de-compras.js';
+import { segundaDaSemana } from '../data/resumo-da-carteira.js';
 import {
   acharRecibo,
   desfazerRemocao,
@@ -963,6 +965,68 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
 
     const marcado = await marcarMarcoVisto(app.db, patient.id, code);
     return { ok: marcado };
+  });
+
+  // -------------------------------------------------------------------------
+  // Lista de compras
+
+  /**
+   * A lista da semana, montada a partir do plano e agrupada por setor do
+   * mercado.
+   *
+   * Três coisas que ela faz de propósito e que a tela precisa respeitar:
+   *
+   *  - **Quantidade só quando o plano disse.** Item sem quantidade vem com
+   *    `quantidades: []` e `semQuantidade: true`. Não inventamos grama: uma
+   *    lista que chuta manda comprar o que o nutricionista não pediu.
+   *  - **Unidades não se misturam.** "300 g" e "2 unidades" vêm lado a lado,
+   *    porque somá-las exigiria uma conversão que ninguém escreveu.
+   *  - **`foraDoPlano`**: o que a pessoa marcou e saiu do plano no meio da
+   *    semana. Some da lista, mas aparece aqui — sumir calado faria ela achar
+   *    que esqueceu de marcar, e ela já comprou.
+   *
+   * As substituições NÃO entram: são alternativas, e comprar as duas é o erro
+   * que a substituição existe para evitar.
+   */
+  app.get('/me/shopping-list', { preHandler: requirePatient }, async (request) => {
+    const query = z
+      .object({ weekStart: isoDate.optional() })
+      .parse(request.query ?? {});
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    if (settings.shopping_list_enabled !== 1) {
+      throw forbidden('A lista de compras está desativada na sua conta.');
+    }
+    // A semana começa na segunda, inclusive quando o app manda uma
+    // quarta-feira: compra é semanal, e a marcação é por semana.
+    const semana = segundaDaSemana(query.weekStart ?? todayUtc());
+    return montarListaDeCompras(app.db, patient.id, semana);
+  });
+
+  /** Marcar e desmarcar no corredor do mercado. */
+  app.post('/me/shopping-list/check', { preHandler: requirePatient }, async (request) => {
+    const body = z
+      .object({
+        itemKey: z.string().trim().min(1).max(120),
+        checked: z.boolean().default(true),
+        weekStart: isoDate.optional(),
+      })
+      .parse(request.body);
+
+    const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
+    if (settings.shopping_list_enabled !== 1) {
+      throw forbidden('A lista de compras está desativada na sua conta.');
+    }
+
+    const semana = segundaDaSemana(body.weekStart ?? todayUtc());
+    const chave = await marcarItem(app.db, {
+      patientId: patient.id,
+      weekStart: semana,
+      itemKey: body.itemKey,
+      checked: body.checked,
+    });
+    return { ok: true, weekStart: semana, itemKey: chave, checked: body.checked };
   });
 
   // -------------------------------------------------------------------------

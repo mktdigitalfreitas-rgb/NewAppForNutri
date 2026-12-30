@@ -1,0 +1,166 @@
+/**
+ * A lista de compras da semana, montada a partir do plano.
+ *
+ * ---------------------------------------------------------------------------
+ * POR QUE A LISTA NÃO É GUARDADA
+ * ---------------------------------------------------------------------------
+ *
+ * Ela é derivada do plano a CADA leitura. Se fosse uma cópia gravada, o plano
+ * que o nutricionista muda na quarta-feira deixaria a lista velha no aparelho
+ * da pessoa, e uma lista de compras errada é pior do que lista nenhuma — ela
+ * manda comprar.
+ *
+ * O que precisa de banco é o que a PESSOA marcou, porque ela marca no mercado
+ * e precisa reencontrar no mesmo estado. A marcação é por semana e presa à
+ * chave do item (nome normalizado), não a um id de linha do plano: assim
+ * renomear "Arroz integral" para "arroz integral" não desmarca nada.
+ *
+ * ---------------------------------------------------------------------------
+ * OS DOIS CASOS REAIS DE PLANO QUE MUDA NO MEIO DA SEMANA
+ * ---------------------------------------------------------------------------
+ *
+ *  1. **Refeição acrescentada na quarta.** Ela vale a partir da quarta
+ *     (`effective_from`, migração 8), então conta 5 dias na semana, não 7. A
+ *     lista é montada dia a dia, e é isso que faz a conta certa sozinha.
+ *  2. **Item que SAI do plano depois de a pessoa já ter marcado.** Ele some
+ *     da lista — mas a marcação dele fica, e volta em `foraDoPlano`: "você
+ *     marcou isto e ele não está mais no plano desta semana". Sumir em
+ *     silêncio faria a pessoa achar que esqueceu de marcar; apagar a marca
+ *     faria pior, porque ela já comprou.
+ */
+import type { Db } from '../db/index.js';
+import { addDays, datesBetween, weekdayOf } from '../lib/dates.js';
+import {
+  agruparItens,
+  chaveDoItem,
+  itensDoTextoDoPlano,
+  porSetor,
+  setorDoGrupo,
+  type CitacaoDeItem,
+  type SetorDaLista,
+} from '../lib/lista-de-compras.js';
+import { minMatchScore, searchFoods } from './foods.js';
+import { listDietMealsOn, mealsOnDate } from './plan.js';
+
+export interface ListaDeCompras {
+  weekStart: string;
+  weekEnd: string;
+  setores: Array<SetorDaLista & { itens: Array<SetorDaLista['itens'][number] & { marcado: boolean }> }>;
+  /** Itens marcados que não estão mais no plano desta semana. */
+  foraDoPlano: Array<{ chave: string; marcadoEm: string }>;
+  /** Quantas refeições do plano não citaram alimento nenhum no texto. */
+  refeicoesSemTexto: number;
+}
+
+/**
+ * Monta a lista da semana que começa em `weekStart` (segunda-feira).
+ *
+ * O setor de cada item vem do grupo do alimento na base TACO, quando o nome
+ * casa com ela acima do mesmo limiar usado pela análise de foto. Não casou:
+ * setor "Conferir". Em nenhum caso a base é usada para número de caloria aqui
+ * — lista de compras não tem caloria.
+ */
+export async function montarListaDeCompras(
+  db: Db,
+  patientId: number,
+  weekStart: string,
+): Promise<ListaDeCompras> {
+  const weekEnd = addDays(weekStart, 6);
+  const dias = datesBetween(weekStart, weekEnd);
+
+  /**
+   * Conta quantas vezes cada texto de refeição aparece na semana. Duas
+   * refeições diferentes com o mesmo texto somam, e a mesma refeição em sete
+   * dias conta sete — que é a conta que a pessoa faz no mercado.
+   */
+  const vezesPorTexto = new Map<string, number>();
+  /** Refeições do plano cujo texto não cita alimento nenhum, contadas uma vez. */
+  const semTexto = new Set<number>();
+
+  for (const dia of dias) {
+    const doDia = mealsOnDate(await listDietMealsOn(db, patientId, dia), dia, weekdayOf(dia));
+    for (const refeicao of doDia) {
+      // Arquivada deixa de ser comprada: `listDietMealsOn` traz as arquivadas
+      // que valiam naquele dia, e para a lista de compras o que importa é o
+      // que ainda vale.
+      if (refeicao.archived_at) continue;
+      const texto = (refeicao.description ?? '').trim();
+      if (texto === '' || itensDoTextoDoPlano(texto).length === 0) {
+        semTexto.add(refeicao.id);
+        continue;
+      }
+      vezesPorTexto.set(texto, (vezesPorTexto.get(texto) ?? 0) + 1);
+    }
+  }
+
+  const citacoes: CitacaoDeItem[] = [];
+  const limiar = minMatchScore();
+  for (const [texto, vezes] of vezesPorTexto) {
+    for (const item of itensDoTextoDoPlano(texto)) {
+      const [melhor] = await searchFoods(db, item.nome, { limit: 1 });
+      const setor =
+        melhor && melhor.score >= limiar ? setorDoGrupo(melhor.food.group_name) : 'outros';
+      citacoes.push({ ...item, setor, vezes });
+    }
+  }
+
+  const itens = agruparItens(citacoes);
+  const marcados = await lerMarcacoes(db, patientId, weekStart);
+  const chavesDoPlano = new Set(itens.map((item) => item.chave));
+
+  return {
+    weekStart,
+    weekEnd,
+    setores: porSetor(itens).map((grupo) => ({
+      ...grupo,
+      itens: grupo.itens.map((item) => ({ ...item, marcado: marcados.has(item.chave) })),
+    })),
+    foraDoPlano: [...marcados.entries()]
+      .filter(([chave]) => !chavesDoPlano.has(chave))
+      .map(([chave, marcadoEm]) => ({ chave, marcadoEm })),
+    refeicoesSemTexto: semTexto.size,
+  };
+}
+
+/** As marcações daquela semana: chave do item → quando foi marcado. */
+export async function lerMarcacoes(
+  db: Db,
+  patientId: number,
+  weekStart: string,
+): Promise<Map<string, string>> {
+  const linhas = await db.all<{ item_key: string; checked_at: string }>(
+    `SELECT item_key, checked_at FROM shopping_checks
+      WHERE patient_id = @patientId AND week_start = @weekStart`,
+    { patientId, weekStart },
+  );
+  return new Map(linhas.map((linha) => [linha.item_key, linha.checked_at]));
+}
+
+/**
+ * Marca ou desmarca um item.
+ *
+ * A chave é normalizada aqui também, e não só na montagem: o app manda a
+ * chave que recebeu, mas uma chamada escrita à mão não pode criar uma
+ * marcação que a lista nunca reencontra.
+ */
+export async function marcarItem(
+  db: Db,
+  entrada: { patientId: number; weekStart: string; itemKey: string; checked: boolean },
+): Promise<string> {
+  const chave = chaveDoItem(entrada.itemKey);
+  if (entrada.checked) {
+    await db.run(
+      `INSERT INTO shopping_checks (patient_id, week_start, item_key)
+       VALUES (@patientId, @weekStart, @chave)
+       ON CONFLICT (patient_id, week_start, item_key) DO NOTHING`,
+      { patientId: entrada.patientId, weekStart: entrada.weekStart, chave },
+    );
+  } else {
+    await db.run(
+      `DELETE FROM shopping_checks
+        WHERE patient_id = @patientId AND week_start = @weekStart AND item_key = @chave`,
+      { patientId: entrada.patientId, weekStart: entrada.weekStart, chave },
+    );
+  }
+  return chave;
+}

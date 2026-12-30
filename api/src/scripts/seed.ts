@@ -181,10 +181,37 @@ async function semearPaciente(db: Db, nutricionistaId: number, perfil: Perfil, h
     db,
     patient.id,
     [
-      { name: 'Café da manhã', time: '07:30', kcal: 400, description: 'Opção com proteína' },
-      { name: 'Almoço', time: '12:30', kcal: 700, substitutions: 'Trocar o arroz por quinoa ou batata-doce' },
-      { name: 'Café da tarde', time: '16:00', kcal: 200, description: 'Fruta e uma castanha' },
-      { name: 'Jantar', time: '19:30', kcal: 500 },
+      /**
+       * As descrições trazem QUANTIDADE de propósito: é delas que sai a lista
+       * de compras da semana (`GET /me/shopping-list`), que lê o texto do
+       * plano. Com "Opção com proteína", como estava antes, a lista de
+       * demonstração nasceria vazia e a tela pareceria quebrada.
+       */
+      {
+        name: 'Café da manhã',
+        time: '07:30',
+        kcal: 400,
+        description: '2 fatias de pão integral, 2 ovos cozidos e 1 banana',
+      },
+      {
+        name: 'Almoço',
+        time: '12:30',
+        kcal: 700,
+        description: '150 g de arroz integral, 100 g de feijão carioca, 120 g de frango grelhado e salada à vontade',
+        substitutions: 'Trocar o arroz por quinoa ou batata-doce',
+      },
+      {
+        name: 'Café da tarde',
+        time: '16:00',
+        kcal: 200,
+        description: '1 maçã e 30 g de castanha-de-caju',
+      },
+      {
+        name: 'Jantar',
+        time: '19:30',
+        kcal: 500,
+        description: '120 g de filé de tilápia, 200 g de abobrinha e 100 g de arroz integral',
+      },
     ],
     // O plano de demonstração acompanha o paciente desde o começo do
     // histórico: sem isto as refeições valeriam só a partir de hoje e os 30
