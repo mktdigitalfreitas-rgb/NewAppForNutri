@@ -39,7 +39,11 @@ const IMPORTS_PROIBIDOS = [
 
 module.exports = defineConfig([
   expo,
-  { ignores: ['dist/*', '.expo/*', 'node_modules/*'] },
+  // `dist*` com estrela no fim de propósito: toda exportação da web é código
+  // gerado e minificado, e conferir uma dessas (`dist-web-conferir/`, feita à
+  // mão para olhar o site) jogava 9 839 problemas no `npm run check` — ruído
+  // que esconde o erro de verdade. Só `dist/*` não bastava.
+  { ignores: ['dist*/**', '.expo/*', 'node_modules/*'] },
   {
     rules: {
       'no-restricted-imports': ['error', { paths: IMPORTS_PROIBIDOS }],

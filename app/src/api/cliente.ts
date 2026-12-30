@@ -40,6 +40,16 @@ export class ErroDeRede extends Error {
 }
 
 export interface OpcoesDaChamada {
+  /**
+   * O crachá da sessão. Os três valores possíveis NÃO querem dizer a mesma
+   * coisa, e a diferença é o que impede uma chamada autenticada de sair
+   * anônima:
+   *
+   *   string      há sessão: vai no cabeçalho `Authorization`;
+   *   `''`/`null` a chamada EXIGE sessão e não há: recusada aqui, sem rede;
+   *   ausente     a chamada é pública (`/auth/login`, `/auth/register`…):
+   *               sai mesmo sem cabeçalho, que é o que se espera dela.
+   */
   token?: string | null;
   corpo?: unknown;
   metodo?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -51,10 +61,20 @@ export async function chamarApi<T>(caminho: string, opcoes: OpcoesDaChamada = {}
   const { token, corpo, metodo = 'GET', tempoLimite = 20 } = opcoes;
 
   // Token vazio é o que `useToken` devolve numa tela protegida sem sessão —
-  // durante o instante entre sair da conta e a entrada aparecer. Recusar aqui
-  // poupa uma ida ao servidor que só poderia voltar 401, e dá à tela o erro
-  // que ela já sabe tratar (achado B2).
-  if (token === '') {
+  // durante o instante entre sair da conta e a entrada aparecer. `null` é o
+  // mesmo caso visto de outro ângulo: é o que `useSessao().token` vale antes
+  // de a sessão ser lida do aparelho. Os dois são recusados aqui, sem rede:
+  //
+  //  - poupa uma ida ao servidor que só poderia voltar 401;
+  //  - e, principalmente, impede que uma chamada que PRECISA de sessão saia
+  //    anônima. Esse 401 vindo do servidor cai em `useTrataErro`, que chama
+  //    `sessaoExpirou()` — ou seja, apagaria a sessão e o cache do aparelho
+  //    por causa de um pedido que nunca deveria ter saído.
+  //
+  // `undefined` NÃO entra aqui de propósito: é como a entrada, o cadastro e
+  // a troca de senha chamam a API, e são rotas públicas. Transformar
+  // `undefined` em erro de sessão derrubaria o login.
+  if (token === '' || token === null) {
     throw new ErroDaApi(401, 'sem_sessao', 'A sua sessão expirou. Entre novamente.');
   }
 

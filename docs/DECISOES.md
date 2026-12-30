@@ -390,3 +390,52 @@ documentação da versão instalada desaconselha `impactAsync` no Android (usa
 `performAndroidHapticsAsync`. Pedir permissão de vibração só para um botão
 responder ao toque seria um péssimo negócio na hora da instalação, então a
 fachada `app/src/ui/tato.ts` ramifica por plataforma.
+
+## O 401 depois do login na web: era o caminho de rede, não o app (30/12/2026)
+
+**O sintoma, reproduzido:** no site publicado, entrar com
+`mariana@exemplo.nutriapp.local` devolve `200 /auth/login` seguido de
+`401 /me/today` e `401 /me/reminders`. Reproduzido aqui com o Chrome dirigido
+pelo protocolo de depuração (CDP), não por impressão.
+
+**A hipótese que estava em jogo** — o app não mandar o cabeçalho porque a
+sessão ainda não hidratou, e `undefined` escapar do guarda de `chamarApi` —
+**foi derrubada pela medição**. O evento `Network.requestWillBeSentExtraInfo`,
+que mostra o que foi para o fio (e não o que o Chrome pretendia mandar),
+registra `Authorization: Bearer eyJ…` completo nas duas requisições que
+tomaram 401. O cabeçalho sai.
+
+**O que a medição mostrou, em três passos:**
+
+1. O token que o navegador recebeu do `/auth/login` e usou nas chamadas
+   recusadas vale: o mesmo token, enviado pelo `fetch` do Node, responde
+   **200** em `/me`, `/me/reminders` e `/me/today`.
+2. Reproduzindo do Node, com `node:https`, **o mesmo conjunto de cabeçalhos**
+   que o Chrome mandou (`Origin`, `Referer`, `Sec-Fetch-*`, `User-Agent`,
+   `sec-ch-ua*`, `Accept-Encoding` com `br, zstd`): **200**. Um a um, também
+   200. Não é cabeçalho, não é CORS, não é HTTP/2 — o Node sobre `node:http2`
+   também responde 200.
+3. A única variável que sobra é o caminho de saída. Nesta sessão o Chrome usa
+   o proxy de egresso do ambiente (que **re-termina o TLS**) e o `fetch` do
+   Node não o usa. O mesmo app, no mesmo Chrome, contra uma API em
+   `localhost` (sem proxy no caminho), faz `200 /auth/login`,
+   `200 /me/reminders` e `200 /me/today` e abre a tela "Hoje".
+
+**Conclusão:** o 401 é artefato do ambiente de inspeção, não defeito do app
+nem da API. Quem usa o APK (rede direta) e quem abre o site num navegador
+comum não passa por esse proxy. Fica registrado para a próxima pessoa que
+medir daqui e encontrar o mesmo 401.
+
+**O que mudou no código assim mesmo.** `chamarApi` tinha um buraco de verdade,
+ainda que não fosse a causa deste sintoma: o guarda pegava `''` mas deixava
+passar `null` — que é o valor de `useSessao().token` antes de a sessão ser
+lida do aparelho. Uma chamada autenticada com `null` saía **anônima**, e o 401
+do servidor cai em `useTrataErro`, que chama `sessaoExpirou()`: apagaria a
+sessão e o cache do aparelho por causa de um pedido que não devia ter saído.
+Agora `null` e `''` caem no mesmo guarda, sem ida à rede.
+
+**`undefined` continua passando, de propósito.** É assim que a entrada, o
+cadastro e a troca de senha chamam a API — rotas públicas. Tratar `undefined`
+como sessão ausente, que era o conserto sugerido, **derrubaria o login**.
+`src/api/cliente.test.ts` fixa as duas metades: a que recusa (`null`, `''`) e
+a que precisa continuar saindo sem cabeçalho.
