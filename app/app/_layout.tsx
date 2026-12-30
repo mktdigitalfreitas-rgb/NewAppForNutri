@@ -42,10 +42,9 @@ function Roteador() {
     if (decisao.tipo === 'ir') router.replace(decisao.para as never);
   }, [carregando, token, usuario, segmentos, router]);
 
-  // A splash sai quando há CONTEÚDO, e não antes. Ver `esconderSplash`.
-  // A medição da abertura (`src/estado/abertura.ts`): o marco só vale quando
-  // há CONTEÚDO na frente da pessoa, e não quando o provedor terminou de
-  // montar. Por isso é aqui, no quadro seguinte ao primeiro commit da pilha.
+  // A splash sai, e a abertura é marcada, quando há CONTEÚDO na frente da
+  // pessoa — não quando o provedor terminou de montar. Por isso é aqui, no
+  // quadro seguinte ao primeiro commit da pilha de telas.
   useEffect(() => {
     if (carregando) {
       // Rede de segurança: se a sessão travar (confirmação antes da tela, numa
