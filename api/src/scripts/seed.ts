@@ -17,6 +17,7 @@
 import { config } from '../config.js';
 import { upsertFoods } from '../data/foods.js';
 import { createMealComment, createMealLog, upsertMeasurement, upsertWeight } from '../data/logs.js';
+import { saveIntakeAnswers } from '../data/intake.js';
 import { createMessage, ensureQuickReplies } from '../data/messages.js';
 import { createPatient, ensureInviteCode, updateSettings } from '../data/patients.js';
 import { replaceDietPlan, replaceRoutine, setMealCheck, upsertRoutineCheck } from '../data/plan.js';
@@ -84,6 +85,13 @@ interface Perfil {
   diasSumido: number;
   dados: Record<string, unknown>;
   chaves?: Record<string, boolean>;
+  /**
+   * Respostas do primeiro acesso (spec 10). Na demonstração elas existem para
+   * o profissional ver o bloco "Respostas do primeiro acesso" com conteúdo —
+   * e, no caso da Beatriz, para a sugestão de esconder os números aparecer
+   * junto das chaves que já estão desligadas.
+   */
+  triagem?: { questionCode: string; answerCode: string }[];
 }
 
 const PERFIS: Perfil[] = [
@@ -98,6 +106,12 @@ const PERFIS: Perfil[] = [
       sex: 'female', activityLevel: 'moderate', energyFormula: 'mifflin',
       privateNotes: 'Boa adesão. Relata fome à tarde; aumentamos a proteína do almoço.',
     },
+    triagem: [
+      { questionCode: 'calorias_na_tela', answerCode: 'ajuda' },
+      { questionCode: 'peso_na_tela', answerCode: 'ver_numero' },
+      { questionCode: 'comeco_com_menos_numeros', answerCode: 'nao' },
+      { questionCode: 'como_falar', answerCode: 'com_numeros' },
+    ],
   },
   {
     name: 'Rafael Nunes',
@@ -110,6 +124,12 @@ const PERFIS: Perfil[] = [
       sex: 'male', activityLevel: 'light', energyFormula: 'mifflin',
       privateNotes: 'Registra pouco. Combinamos usar só o "Fiz ✓" nos dias de trabalho.',
     },
+    triagem: [
+      { questionCode: 'calorias_na_tela', answerCode: 'tanto_faz' },
+      { questionCode: 'peso_na_tela', answerCode: 'so_tendencia' },
+      { questionCode: 'comeco_com_menos_numeros', answerCode: 'nao' },
+      { questionCode: 'como_falar', answerCode: 'deixo_com_ela' },
+    ],
   },
   {
     name: 'Beatriz Alves',
@@ -126,6 +146,12 @@ const PERFIS: Perfil[] = [
     // O caso que a decisão 5 do PRD existe para atender: a paciente usa o app
     // inteiro, sem ver número nenhum.
     chaves: { showCalories: false, showWeight: false },
+    triagem: [
+      { questionCode: 'calorias_na_tela', answerCode: 'atrapalha' },
+      { questionCode: 'peso_na_tela', answerCode: 'nao_ver' },
+      { questionCode: 'comeco_com_menos_numeros', answerCode: 'sim' },
+      { questionCode: 'como_falar', answerCode: 'sem_numeros' },
+    ],
   },
 ];
 
@@ -149,6 +175,7 @@ async function semearPaciente(db: Db, nutricionistaId: number, perfil: Perfil, h
     ...perfil.dados,
   });
   if (perfil.chaves) await updateSettings(db, patient.id, perfil.chaves);
+  if (perfil.triagem) await saveIntakeAnswers(db, patient.id, perfil.triagem);
 
   const plano = await replaceDietPlan(
     db,
