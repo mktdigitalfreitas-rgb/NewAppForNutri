@@ -12,7 +12,9 @@ import {
 import { decidirAcessoProtegido } from './acesso';
 import { Platform } from 'react-native';
 import { chamarApi, ErroDaApi } from '@/api/cliente';
-import { limparTudoDoAparelho } from './guardado';
+import { apagarGuardado, gravarGuardado, lerGuardado, limparTudoDoAparelho } from './guardado';
+import { decidirHidratacao, sanearIdentidade } from './hidratacao';
+import { marcar } from './abertura';
 import { cancelarTudo } from '@/funcionalidades/lembretes/servico';
 import type { Chaves, FichaDoPaciente, RespostaDeEntrada, Usuario } from '@/api/tipos';
 
@@ -25,9 +27,12 @@ import type { Chaves, FichaDoPaciente, RespostaDeEntrada, Usuario } from '@/api/
  * `localStorage` — que é menos seguro, e por isso a web serve para
  * desenvolver e demonstrar, não para o paciente usar no dia a dia.
  *
- * Quem guarda o token NÃO guarda o usuário: a cada abertura o app pergunta
- * `/auth/me` à API. Assim, se o nutricionista mudou a ficha ou desligou uma
- * chave, o app descobre na abertura em vez de operar com dado velho.
+ * Quem guarda o token guarda TAMBÉM a identidade (`src/estado/hidratacao.ts`),
+ * e é isso que tira a rede do caminho da primeira tela: a abertura mostra o que
+ * está no aparelho e pergunta `/auth/me` em segundo plano, para confirmar. Se o
+ * nutricionista mudou a ficha ou desligou uma chave, a tela se corrige quando a
+ * confirmação chega — em vez de a pessoa olhar "Abrindo…" até ela chegar.
+ * Se a confirmação disser 401, a sessão cai na hora e volta para a entrada.
  *
  * Essa MESMA resposta já traz, para o paciente, a ficha com as chaves e o
  * próximo passo. Guardá-las aqui é o que permite às abas do paciente abrirem
@@ -36,6 +41,15 @@ import type { Chaves, FichaDoPaciente, RespostaDeEntrada, Usuario } from '@/api/
  */
 
 const CHAVE_DO_TOKEN = 'nutriapp.token';
+/** A identidade guardada, em `guardado` (ver `anotarIdentidade`). */
+const CHAVE_DA_IDENTIDADE = 'sessao.identidade';
+
+/** Só para a medição da abertura: diz, em uma palavra, o que o disco tinha. */
+function rotuloDa(tipo: 'semSessao' | 'mostrarEConfirmar' | 'confirmarAntesDeMostrar'): string {
+  if (tipo === 'semSessao') return 'sem token';
+  if (tipo === 'mostrarEConfirmar') return 'token + identidade: mostra sem rede';
+  return 'token sem identidade: confirma antes';
+}
 
 async function guardar(valor: string | null): Promise<void> {
   if (Platform.OS === 'web') {
@@ -108,6 +122,29 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [paciente, setPaciente] = useState<DadosDoPaciente>({ ficha: null, proximoPasso: null });
 
+  /**
+   * O que fica guardado no aparelho para a próxima abertura.
+   *
+   * Vai em `guardado` (sistema de arquivos do app), e não no cofre: o cofre é
+   * para a credencial e tem limite de poucos KB, e a ficha do paciente não
+   * cabe nele com folga. É dado de saúde em repouso — por isso `sair()` chama
+   * `limparTudoDoAparelho()`, que apaga esta chave junto com o resto.
+   */
+  const anotarIdentidade = useCallback(
+    async (novoUsuario: Usuario | null, dados: DadosDoPaciente) => {
+      if (!novoUsuario) {
+        await apagarGuardado(CHAVE_DA_IDENTIDADE);
+        return;
+      }
+      await gravarGuardado(CHAVE_DA_IDENTIDADE, {
+        user: novoUsuario,
+        patient: dados.ficha,
+        nextStep: dados.proximoPasso,
+      });
+    },
+    [],
+  );
+
   const aplicar = useCallback(
     async (
       novoToken: string | null,
@@ -115,43 +152,109 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
       dados: DadosDoPaciente = { ficha: null, proximoPasso: null },
     ) => {
       await guardar(novoToken);
+      await anotarIdentidade(novoUsuario, dados);
       setToken(novoToken);
       setUsuario(novoUsuario);
       setPaciente(dados);
     },
-    [],
+    [anotarIdentidade],
   );
 
-  // Na abertura: recupera o token e confirma com a API quem é o usuário.
+  /**
+   * Na abertura: lê o aparelho, mostra o que ele sabe, e confirma depois.
+   *
+   * A ordem importa e é o conserto desta rodada. Antes: ler o token → esperar
+   * `/auth/me` → só então deixar a árvore montar. Agora: ler o token e a
+   * identidade → deixar a árvore montar → confirmar. O caminho antigo
+   * continua existindo para quem tem token sem identidade guardada (quem
+   * atualizou o app com a sessão aberta, arquivo corrompido), porque aí o app
+   * realmente não sabe quem é a pessoa e não pode adivinhar o papel.
+   */
   useEffect(() => {
     let vivo = true;
-    (async () => {
-      const guardado = await recuperar();
-      if (!guardado) {
-        if (vivo) setCarregando(false);
-        return;
-      }
+
+    /** A confirmação. Roda com a tela já na frente da pessoa (ou antes dela). */
+    const confirmar = async (tokenGuardado: string, jaMostrando: boolean) => {
       try {
-        const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', { token: guardado });
-        if (vivo) {
-          setToken(guardado);
-          setUsuario(resposta.user);
-          setPaciente(dadosDoPaciente(resposta));
-        }
+        const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', {
+          token: tokenGuardado,
+          // Teto curto DE PROPÓSITO: numa abertura, falhar rápido e seguir com
+          // o que está guardado é melhor que acertar devagar. O teto geral de
+          // `chamarApi` serve para uma tela que a pessoa mandou carregar; aqui
+          // ninguém pediu nada, e ninguém espera por uma confirmação.
+          tempoLimite: 8,
+        });
+        if (!vivo) return;
+        setToken(tokenGuardado);
+        setUsuario(resposta.user);
+        const dados = dadosDoPaciente(resposta);
+        setPaciente(dados);
+        void anotarIdentidade(resposta.user, dados);
+        marcar('sessao-confirmada', 'confirmada');
       } catch (erro) {
         // Token expirado ou revogado: apaga e manda para a entrada. Qualquer
         // outro erro (rede, servidor fora) NÃO apaga o token — seria tirar a
         // sessão de quem só está sem internet.
-        if (erro instanceof ErroDaApi && erro.sessaoExpirou) await guardar(null);
-        else if (vivo) setToken(guardado);
+        if (erro instanceof ErroDaApi && erro.sessaoExpirou) {
+          await guardar(null);
+          await apagarGuardado(CHAVE_DA_IDENTIDADE);
+          if (vivo) {
+            setToken(null);
+            setUsuario(null);
+            setPaciente({ ficha: null, proximoPasso: null });
+          }
+          marcar('sessao-confirmada', 'recusada (401)');
+        } else {
+          if (!jaMostrando && vivo) setToken(tokenGuardado);
+          marcar('sessao-confirmada', 'sem resposta: segue com o guardado');
+        }
       } finally {
         if (vivo) setCarregando(false);
       }
+    };
+
+    (async () => {
+      const [tokenGuardado, cru] = await Promise.all([
+        recuperar(),
+        lerGuardado<unknown>(CHAVE_DA_IDENTIDADE),
+      ]);
+      const decisao = decidirHidratacao({
+        token: tokenGuardado,
+        identidade: sanearIdentidade(cru),
+      });
+      marcar('sessao-guardada', rotuloDa(decisao.tipo));
+
+      if (decisao.tipo === 'semSessao') {
+        // Token sem identidade é meia sessão; identidade sem token não é
+        // sessão nenhuma. Nos dois casos o aparelho não guarda nada de quem
+        // não está mais aqui.
+        if (cru) await apagarGuardado(CHAVE_DA_IDENTIDADE);
+        if (vivo) setCarregando(false);
+        return;
+      }
+
+      if (decisao.tipo === 'mostrarEConfirmar') {
+        if (vivo) {
+          setToken(decisao.token);
+          setUsuario(decisao.identidade.user);
+          setPaciente({
+            ficha: decisao.identidade.patient,
+            proximoPasso: decisao.identidade.nextStep,
+          });
+          // Aqui a árvore é liberada: a primeira tela aparece SEM rede.
+          setCarregando(false);
+        }
+        void confirmar(decisao.token, true);
+        return;
+      }
+
+      await confirmar(decisao.token, false);
     })();
+
     return () => {
       vivo = false;
     };
-  }, []);
+  }, [anotarIdentidade]);
 
   const aceitarResposta = useCallback(
     async (resposta: RespostaDeEntrada) => {
@@ -181,20 +284,27 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
     await aplicar(null, null);
   }, [aplicar]);
 
-  const trocarToken = useCallback(async (novoToken: string) => {
-    await guardar(novoToken);
-    setToken(novoToken);
-    const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', { token: novoToken });
-    setUsuario(resposta.user);
-    setPaciente(dadosDoPaciente(resposta));
-  }, []);
+  const trocarToken = useCallback(
+    async (novoToken: string) => {
+      await guardar(novoToken);
+      setToken(novoToken);
+      const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', { token: novoToken });
+      const dados = dadosDoPaciente(resposta);
+      setUsuario(resposta.user);
+      setPaciente(dados);
+      await anotarIdentidade(resposta.user, dados);
+    },
+    [anotarIdentidade],
+  );
 
   const recarregarUsuario = useCallback(async () => {
     if (!token) return;
     const resposta = await chamarApi<RespostaDeIdentidade>('/auth/me', { token });
+    const dados = dadosDoPaciente(resposta);
     setUsuario(resposta.user);
-    setPaciente(dadosDoPaciente(resposta));
-  }, [token]);
+    setPaciente(dados);
+    await anotarIdentidade(resposta.user, dados);
+  }, [token, anotarIdentidade]);
 
   const valor = useMemo<Sessao>(
     () => ({
