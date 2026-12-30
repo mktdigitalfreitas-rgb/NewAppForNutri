@@ -134,7 +134,15 @@ export function sombraDoTema(cores: { fundo: string }, media = false): Elevacao 
 // é o que permite testá-lo no runner de nó.
 export {
   respiroDaTela,
+  larguraDaPilula,
   ALTURA_DA_BARRA_DE_ABAS,
   FOLGA_ACIMA_DA_BARRA,
+  ALTURA_DA_PILULA,
+  ALTURA_DA_PILULA_ENCOLHIDA,
+  LARGURA_DA_PILULA_ENCOLHIDA,
+  LARGURA_MAXIMA_DA_PILULA,
+  MARGEM_LATERAL_DA_PILULA,
+  RESPIRO_DA_PILULA,
+  FOLGA_ABAIXO_DA_PILULA,
   type Respiro,
 } from './respiro';

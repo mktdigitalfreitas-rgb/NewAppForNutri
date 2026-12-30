@@ -79,7 +79,13 @@ const claro = {
   /** Superfície de vidro. 0.72 é o mínimo em que texto apagado passa AA sobre a aurora. */
   cartaoVidro: 'rgba(255,255,255,0.72)',
   /**
-   * Vidro de MOLDURA (barra de abas, cabeçalho, folha) — Rodada 5.
+   * Vidro de MOLDURA (folha) — Rodada 5.
+   *
+   * Na Rodada 7 a barra de abas SAIU daqui: ela virou pílula flutuante e
+   * opaca (`molduraOpaca`), porque sobre a lavagem de aurora o verde ativo
+   * dentro da cápsula cai para 4,14:1 e reprova no AA. Sobrou a folha, que é
+   * onde o vidro sempre fez mais sentido — ela abre POR CIMA de conteúdo de
+   * verdade.
    *
    * Mais opaco que `cartaoVidro` de propósito, e o motivo é medido: a moldura
    * flutua sobre conteúdo que a pessoa rola, então o pior caso é uma foto
@@ -102,6 +108,10 @@ const claro = {
    * `principal` de 4.65 para 5.32 (tabela em `docs/DESIGN.md`). Quem pediu
    * menos transparência não paga por isso com legibilidade.
    */
+  /*
+     E, desde a Rodada 7, é o material fixo da pílula de navegação: lá não há
+     escolha de vidro a fazer, é opaca sempre, nos dois sistemas.
+  */
   molduraOpaca: paleta.neve,
   borda: paleta.linha,
   /** Borda de CONTROLE (campo, chip): 1.4.11 exige 3:1, e `borda` dá 1.24:1. */

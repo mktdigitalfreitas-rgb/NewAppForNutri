@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
 import type { RefeicaoDoPlano, TarefaDaRotina } from '@/api/tipos';
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, Tela, Txt, Vazio } from '@/componentes/base';
+import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { useRecursoComCache } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { dataHoraCurta, inteiro, nomeDoDiaDaSemana } from '@/formato';
@@ -50,7 +51,17 @@ export default function Plano() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Txt tipo="titulo">{t('plano.titulo')}</Txt>
+        {/*
+          A Conversa saiu da barra de abas (Rodada 7) e está aqui, no
+          cabeçalho de toda tela de destino, com ponto quando há mensagem
+          nova. Ver `src/funcionalidades/conversa/botao-de-conversa.tsx`.
+        */}
+        <Linha style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {t('plano.titulo')}
+          </Txt>
+          <BotaoDeConversa />
+        </Linha>
 
         {mostrandoCache && guardadoEm ? (
           <Aviso

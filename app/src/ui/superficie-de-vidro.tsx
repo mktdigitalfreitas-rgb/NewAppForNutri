@@ -14,9 +14,11 @@ import {
 /**
  * GlassSurface — o vidro da MOLDURA.
  *
- * É aqui que o material de vidro passou a morar na Rodada 5: barra de abas,
- * cabeçalho e folha. Cartão de conteúdo é sólido (`Card`); a única exceção
- * declarada é o cartão herói de "Hoje" (`GlassCard`), que fica sobre a aurora.
+ * É aqui que o material de vidro passou a morar na Rodada 5. Hoje o usuário
+ * de verdade é a FOLHA: a barra de abas saiu do vidro na Rodada 7, quando
+ * virou pílula opaca (o contraste sobre a aurora reprovava). Cartão de
+ * conteúdo é sólido (`Card`); a única exceção declarada é o cartão herói de
+ * "Hoje" (`GlassCard`), que fica sobre a aurora.
  *
  * Três coisas que este componente garante, e por isso ninguém deve chamar
  * `<BlurView/>` direto em tela nenhuma:

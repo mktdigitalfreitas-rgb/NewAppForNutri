@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { withSpring } from 'react-native-reanimated';
 import { Txt } from '@/componentes/base';
 import {
   AdherenceStrip,
@@ -7,6 +8,7 @@ import {
   Aurora,
   Avatar,
   Badge,
+  BarraDeAbasEmPilula,
   Button,
   Card,
   Celebracao,
@@ -25,11 +27,15 @@ import {
   PlanMealRow,
   ProgressBar,
   ProgressRing,
+  ProvedorDeRecolhimento,
   Screen,
+  Segmento,
   Sheet,
   Skeleton,
   SkeletonCartao,
   Toast,
+  useRecolhimentoDaBarra,
+  type DestinoDeAba,
   type Figura,
   type ItemAnalisado,
   type ItemDeRefeicao,
@@ -41,6 +47,7 @@ import {
   coresDoTema,
   espaco,
   fonte,
+  molaDaBarra,
   raio,
   sombra,
   sombraMedia,
@@ -808,6 +815,88 @@ function ComponentesDaRodada2() {
   );
 }
 
+/**
+ * Rodada 7: a navegação em pílula e o segmento que a tornou possível.
+ *
+ * A pílula se posiciona sozinha no rodapé do seu contêiner, por isso a caixa
+ * de altura fixa abaixo: aqui ela flutua sobre um pedaço de conteúdo, como
+ * flutua sobre a tela de verdade. O botão "encolher" faz à mão o que a
+ * rolagem faz sozinha no app.
+ */
+function NavegacaoDaRodada7() {
+  return (
+    <View style={{ gap: espaco.xl }}>
+      <Bloco nome="Segmento (duas faces da mesma casa)">
+        <ExemploDeSegmento />
+      </Bloco>
+      <Bloco nome="IconButton variante=moldura, com aviso">
+        <Fila>
+          <IconButton
+            icone="chatbubbles-outline"
+            variante="moldura"
+            rotulo="Abrir a conversa"
+            onPress={() => undefined}
+          />
+          <IconButton
+            icone="chatbubbles-outline"
+            variante="moldura"
+            aviso
+            rotulo="Abrir a conversa, 2 mensagens novas"
+            onPress={() => undefined}
+          />
+        </Fila>
+      </Bloco>
+      <Bloco nome="BarraDeAbasEmPilula">
+        <ProvedorDeRecolhimento>
+          <ExemploDePilula />
+        </ProvedorDeRecolhimento>
+      </Bloco>
+    </View>
+  );
+}
+
+function ExemploDeSegmento() {
+  const [face, setFace] = useState('diario');
+  return <Segmento opcoes={FACES_DE_EXEMPLO} escolhida={face} onEscolher={setFace} />;
+}
+
+function ExemploDePilula() {
+  const cores = useCores();
+  const recolhida = useRecolhimentoDaBarra();
+  const [rota, setRota] = useState('progresso');
+
+  return (
+    <View style={{ gap: espaco.md }}>
+      <Button
+        titulo="Encolher / abrir a pílula"
+        variante="secundario"
+        onPress={() => {
+          if (!recolhida) return;
+          recolhida.value = withSpring(recolhida.value > 0.5 ? 0 : 1, molaDaBarra);
+        }}
+      />
+      <View
+        style={{
+          height: 180,
+          borderRadius: raio.lg,
+          backgroundColor: cores.neutroFraco,
+          overflow: 'hidden',
+          padding: espaco.md,
+        }}
+      >
+        <Txt tipo="legenda" cor="apagado">
+          conteúdo da tela passando por baixo
+        </Txt>
+        <BarraDeAbasEmPilula destinos={DESTINOS_DE_EXEMPLO} rotaAtiva={rota} onEscolher={setRota} />
+      </View>
+      <Txt tipo="legenda" cor="apagado">
+        Com “movimento: reduzido” acima, ou com o leitor de tela ligado, a pílula fica aberta e
+        parada — o botão não a encolhe.
+      </Txt>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 export default function Galeria() {
@@ -872,6 +961,10 @@ export default function Galeria() {
         <Secao numero={9} titulo="Rodada 6: opaco de verdade, tetos de fonte, avatar">
           <ComponentesDaRodada6 />
         </Secao>
+
+        <Secao numero={10} titulo="Rodada 7: a navegação em pílula">
+          <NavegacaoDaRodada7 />
+        </Secao>
       </View>
 
       <Pressable
@@ -894,6 +987,23 @@ export default function Galeria() {
     </Screen>
   );
 }
+
+const FACES_DE_EXEMPLO = [
+  { chave: 'diario', rotulo: 'Diário' },
+  { chave: 'evolucao', rotulo: 'Evolução' },
+];
+
+const DESTINOS_DE_EXEMPLO: DestinoDeAba[] = [
+  { rota: 'index', rotulo: 'Hoje', icone: 'today-outline', iconeAtivo: 'today' },
+  { rota: 'plano', rotulo: 'Plano', icone: 'restaurant-outline', iconeAtivo: 'restaurant' },
+  {
+    rota: 'progresso',
+    rotulo: 'Progresso',
+    icone: 'trending-up-outline',
+    iconeAtivo: 'trending-up',
+  },
+  { rota: 'perfil', rotulo: 'Perfil', icone: 'person-outline', iconeAtivo: 'person' },
+];
 
 const FAIXA_DE_EXEMPLO = [
   'full', 'full', 'partial', 'no_data', 'full', 'missed', 'partial',

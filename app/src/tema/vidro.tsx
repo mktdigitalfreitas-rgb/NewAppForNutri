@@ -177,9 +177,9 @@ export function ProvedorDeVidro({
   }, []);
 
   /**
-   * Uma superfície desfocada por vez. A folha tem precedência sobre a moldura:
-   * quando ela está aberta, a barra de abas está atrás do escurecimento e
-   * desfocá-la seria pagar GPU por um pixel que ninguém vê.
+   * Uma superfície desfocada por vez. A folha tem precedência sobre a
+   * moldura: o que ela cobre está atrás do escurecimento, e desfocar isso
+   * seria pagar GPU por um pixel que ninguém vê.
    */
   const ehODaVez = useCallback(
     (id: number, camada: CamadaDeVidro) => {
@@ -293,7 +293,7 @@ export function useVidro(camada: CamadaDeVidro): EstadoDeSuperficie {
  * Para quem é translúcido mas nunca desfoca — hoje só o `GlassCard`, o cartão
  * herói sobre a aurora. Ele precisa saber que a pessoa pediu menos
  * transparência (e aí fica sólido), mas chamar `useVidro()` o poria na fila do
- * desfoque e tomaria a vez da barra de abas.
+ * desfoque e tomaria a vez da folha.
  *
  * Sem provedor devolve `null` (segue de vidro), que é o padrão de hoje: um
  * componente de `ui/` não pode quebrar por causa de um provedor ausente.

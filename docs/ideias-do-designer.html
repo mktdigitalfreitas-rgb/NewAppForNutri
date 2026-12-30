@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>NutriApp — ideias do designer que ainda não viraram app</title>
+<style>
+  :root{
+    /* tokens reais: app/src/tema/cores.ts, medidas.ts, tipografia.ts */
+    --verde600:#1F7A4D; --verde400:#55BE86; --verde050:#E8F3EC; --verde950:#17291F;
+    --terra600:#9A5616; --terra400:#E8A165; --terra050:#FBF0E4;
+    --ambar600:#7A5D10; --ambar050:#FBF4E2;
+    --terracota600:#B4451F; --terracota050:#FBEDE7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:#E7EBE8;color:#101A14;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    padding:48px 24px 96px;
+  }
+  .pagina{max-width:900px;margin:0 auto}
+  .capa{margin-bottom:56px}
+  .capa h1{font-size:34px;font-weight:700;letter-spacing:-.8px;margin-bottom:12px}
+  .capa p{font-size:16px;line-height:1.5;color:#55635B;max-width:640px;margin-bottom:8px}
+  .bloco{margin:0 0 72px}
+  .bloco h2{font-size:24px;font-weight:700;letter-spacing:-.5px;margin-bottom:8px}
+  .bloco h2 .num{color:#7E8C85;font-weight:700;margin-right:10px}
+  .bloco .ganho{font-size:16px;line-height:1.55;color:#2C3B33;max-width:660px}
+  .bloco .custo{font-size:15px;line-height:1.55;color:#55635B;max-width:660px;margin-top:4px}
+  .bloco .dono{font-size:13px;font-weight:600;letter-spacing:.3px;color:#1F7A4D;
+    background:#E8F3EC;display:inline-block;padding:5px 12px;border-radius:999px;margin:12px 0 20px}
+  .bloco .dono.func{color:#7A5D10;background:#FBF4E2}
+
+  /* ---------- moldura de telefone ---------- */
+  .frame{
+    width:390px;height:844px;border-radius:46px;overflow:hidden;position:relative;
+    box-shadow:0 18px 50px rgba(11,36,24,.22);
+    background:var(--fundo);color:var(--texto);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .claro{
+    --fundo:#F4F7F5;--aurora:#EAF4EE;--cartao:#FFFFFF;--moldura:#FFFFFF;
+    --borda:#E3E8E4;--bordaForte:#7E8C85;--texto:#101A14;--fraco:#55635B;--apagado:#64736B;
+    --principal:#1F7A4D;--principalFraco:#E8F3EC;--principalTexto:#FFFFFF;
+    --acento:#9A5616;--acentoFraco:#FBF0E4;--aviso:#7A5D10;--avisoFraco:#FBF4E2;
+    --alerta:#B4451F;--alertaFraco:#FBEDE7;--neutroFraco:#F2F4F2;
+    --auroraA:#CFE9DC;--auroraB:#DCEBF2;--auroraC:#F3E6D6;--sombra:0 2px 10px rgba(0,0,0,.06);
+    --sombraMedia:0 6px 20px rgba(11,36,24,.10);
+  }
+  .escuro{
+    --fundo:#0C1210;--aurora:#101A16;--cartao:#151B18;--moldura:#151B18;
+    --borda:#28302C;--bordaForte:#5F6D65;--texto:#E9F0EB;--fraco:#A3B0A7;--apagado:#8A9890;
+    --principal:#55BE86;--principalFraco:#17291F;--principalTexto:#06140C;
+    --acento:#E8A165;--acentoFraco:#2B1E12;--aviso:#E3BE62;--avisoFraco:#2B2411;
+    --alerta:#F08A62;--alertaFraco:#2E1A12;--neutroFraco:#1E2420;
+    --auroraA:#15302A;--auroraB:#172A33;--auroraC:#2E2318;--sombra:0 2px 10px rgba(0,0,0,.40);
+    --sombraMedia:0 6px 20px rgba(0,0,0,.50);
+  }
+  .frame::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(620px 300px at 12% -6%, var(--auroraA) 0%, transparent 70%),
+      radial-gradient(520px 280px at 95% 2%, var(--auroraB) 0%, transparent 72%),
+      radial-gradient(460px 260px at 70% 100%, var(--auroraC) 0%, transparent 75%);
+    opacity:.85;
+  }
+  .tela{position:absolute;inset:0;display:flex;flex-direction:column}
+  .status{height:52px;display:flex;align-items:flex-end;justify-content:space-between;
+    padding:0 28px 6px;font-size:14px;font-weight:600;letter-spacing:.2px;flex:none}
+  .status .dir{display:flex;align-items:center;gap:6px}
+  .bat{width:24px;height:12px;border:1.4px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+  .bat i{position:absolute;inset:1.6px;right:6px;background:currentColor;border-radius:1px}
+  .conteudo{flex:1;padding:4px 20px 0;overflow:hidden;position:relative}
+  .rolagem{position:absolute;inset:4px 20px 0;overflow:hidden}
+
+  /* tipografia = tipografia.ts */
+  .t-heroi{font-size:56px;font-weight:700;letter-spacing:-1.6px;font-variant-numeric:tabular-nums}
+  .t-numgrande{font-size:40px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+  .t-num{font-size:30px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+  .t-titulo{font-size:28px;font-weight:700;letter-spacing:-.6px}
+  .t-secao{font-size:19px;font-weight:700;letter-spacing:-.2px}
+  .t-corpo{font-size:16px;font-weight:400;line-height:1.4}
+  .t-corpoF{font-size:16px;font-weight:600;line-height:1.35}
+  .t-legenda{font-size:13px;font-weight:400;line-height:1.35}
+  .t-micro{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase}
+  .fraco{color:var(--fraco)} .apagado{color:var(--apagado)} .verde{color:var(--principal)}
+  .acento{color:var(--acento)}
+
+  .cartao{background:var(--cartao);border-radius:22px;padding:16px;box-shadow:var(--sombra);
+    border:1px solid var(--borda)}
+  .cartao.heroi{border-radius:36px;padding:20px}
+  .vidro{background:var(--cartao);background:color-mix(in srgb, var(--cartao) 72%, transparent);
+    border:1px solid var(--borda);border-radius:28px;padding:16px;box-shadow:var(--sombraMedia);
+    backdrop-filter:blur(18px)}
+  .pilha>*+*{margin-top:12px}
+  .pilha-g>*+*{margin-top:16px}
+  .linha{display:flex;align-items:center;gap:10px}
+  .entre{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bordaForte);
+    border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--fraco);
+    background:transparent;min-height:36px}
+  .chip.on{background:var(--principalFraco);border-color:var(--principal);color:var(--principal)}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:999px;
+    background:var(--principal);color:var(--principalTexto);font-size:16px;font-weight:600;
+    box-shadow:0 0 24px rgba(31,122,77,.18)}
+  .btn.fantasma{background:transparent;color:var(--principal);border:1.5px solid var(--principal);box-shadow:none}
+  .selo{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;
+    font-size:11px;font-weight:600;background:var(--neutroFraco);color:var(--apagado)}
+  .selo.taco{background:var(--principalFraco);color:var(--principal)}
+  .cab{padding:6px 0 14px}
+
+  /* barra de abas */
+  .abas{flex:none;height:82px;padding:8px 6px 24px;display:flex;align-items:flex-start;
+    background:var(--moldura);border-top:1px solid var(--borda);position:relative;z-index:3}
+  .aba{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--fraco)}
+  .aba.on{color:var(--principal)}
+  .aba span{font-size:10.5px;font-weight:600;letter-spacing:.1px}
+  .aba svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round}
+  .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  .av{width:44px;height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:700;flex:none;background:var(--principalFraco);color:var(--principal);
+    border:1px solid var(--borda)}
+  .barra{height:8px;border-radius:999px;background:var(--neutroFraco);overflow:hidden}
+  .barra i{display:block;height:100%;border-radius:999px;background:var(--principal)}
+  .cx{width:26px;height:26px;border-radius:9px;border:1.8px solid var(--bordaForte);flex:none;
+    display:flex;align-items:center;justify-content:center}
+  .cx.on{background:var(--principal);border-color:var(--principal);color:var(--principalTexto)}
+  .sep{height:1px;background:var(--borda);margin:12px 0}
+  .folha{position:absolute;left:0;right:0;bottom:0;background:var(--cartao);
+    border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgba(11,36,24,.18);padding:10px 20px 28px;z-index:4;
+    border:1px solid var(--borda);border-bottom:none}
+  .alca{width:40px;height:5px;border-radius:999px;background:var(--borda);margin:0 auto 14px}
+  .descarte{background:#fff;border:1px solid #E3E8E4;border-radius:22px;padding:24px;max-width:760px}
+  .descarte h3{font-size:19px;margin-bottom:12px}
+  .descarte li{font-size:15px;line-height:1.55;color:#2C3B33;margin:0 0 10px 18px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="i-hoje"><rect x="3" y="5" width="19" height="17" rx="4"/><path d="M3 10h19M8 3v4M17 3v4"/></g>
+  <g id="i-plano"><path d="M6 3v8a3 3 0 0 0 6 0V3M9 11v10"/><path d="M17 3c-1.6 1.4-2.4 3.4-2.4 5.6 0 1.6.8 2.6 2.4 2.8V21"/></g>
+  <g id="i-diario"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v16H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H20v4H7.5A2.5 2.5 0 0 1 5 19.5z"/></g>
+  <g id="i-prog"><path d="M3 17l5.5-5.5 3.5 3.5L21 6"/><path d="M15 6h6v6"/></g>
+  <g id="i-conv"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.1A8 8 0 1 1 21 12z"/></g>
+  <g id="i-perfil"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></g>
+  <g id="i-check"><path d="M4 12.5l5 5L20 6.5"/></g>
+  <g id="i-undo"><path d="M4 9h10a5 5 0 0 1 0 10H9"/><path d="M4 9l4-4M4 9l4 4"/></g>
+  <g id="i-chev"><path d="M9 5l7 7-7 7"/></g>
+  <g id="i-cam"><rect x="3" y="7" width="18" height="13" rx="4"/><circle cx="12" cy="13.5" r="4"/><path d="M8.5 7l1.5-3h4l1.5 3"/></g>
+  <g id="i-texto"><path d="M4 7V5h16v2M12 5v14M8.5 19h7"/></g>
+  <g id="i-agua"><path d="M12 3c4 4.6 6 7.6 6 10.2A6 6 0 0 1 6 13.2C6 10.6 8 7.6 12 3z"/></g>
+  <g id="i-peso"><circle cx="12" cy="12" r="9"/><path d="M12 12l3.5-4"/></g>
+  <g id="i-sino"><path d="M6 10a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 14 6 10z"/><path d="M10 19a2 2 0 0 0 4 0"/></g>
+</defs></svg>
+
+<div class="pagina">
+<div class="capa">
+  <h1>Ideias do designer que ainda não estão no app</h1>
+  <p>Treze telas, desenhadas com os tokens reais do NutriApp (<code>app/src/tema/cores.ts</code>,
+     <code>tipografia.ts</code>, <code>medidas.ts</code>): mesmas cores, mesmos raios, mesma
+     tipografia, mesma barra de abas. O que você vê aqui é o que chega no app se for aprovado.</p>
+  <p>Cada ideia tem, acima da moldura, o que a pessoa ganha, o que custa e de quem depende.
+     No fim há a lista do que foi <strong>descartado</strong>, e por quê.</p>
+</div>
+
+<!-- ============ 1. MANCHETE ============ -->
+<div class="bloco">
+  <h2><span class="num">1</span>A manchete antes do gráfico</h2>
+  <p class="ganho">Uma frase diz a conclusão antes dos números: o gráfico vira a prova, não a charada.
+     A pessoa entende em um segundo e para de reagir ao peso de um dia só.</p>
+  <p class="custo">Custa pouco do meu lado (um espaço no componente). A frase é regra de negócio:
+     tem de ser escrita sem previsão de futuro e sem comparação com ninguém.</p>
+  <p class="dono func">Depende de: designer + funcional (quem escreve a frase)</p>
+  <div class="frame claro" id="manchete"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><svg class="ic" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M3 18h2M8 14h2M13 10h2M18 6h2" stroke-width="3"/></svg><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Progresso</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Últimas 3 semanas</div></div>
+      <div class="pilha-g">
+        <div class="cartao heroi">
+          <div class="t-micro apagado">Peso</div>
+          <div class="t-secao" style="margin-top:8px;line-height:1.3">Seu peso está estável<br>nas últimas três semanas.</div>
+          <div class="t-legenda fraco" style="margin-top:6px">Variação de 0,4&nbsp;kg para baixo — dentro do normal de um dia para o outro.</div>
+          <svg viewBox="0 0 330 140" style="width:100%;height:140px;margin-top:14px" aria-hidden="true">
+            <line x1="0" y1="30" x2="330" y2="30" stroke="#E3E8E4"/>
+            <line x1="0" y1="70" x2="330" y2="70" stroke="#E3E8E4"/>
+            <line x1="0" y1="110" x2="330" y2="110" stroke="#E3E8E4"/>
+            <path d="M6 74 L28 66 L50 80 L72 70 L94 84 L116 72 L138 78 L160 70 L182 82 L204 74 L226 68 L248 80 L270 72 L292 76 L314 70"
+                  fill="none" stroke="#7E8C85" stroke-width="1.6" stroke-opacity=".45" stroke-linejoin="round"/>
+            <path d="M6 76 C70 74, 140 75, 200 74 C250 73, 290 73, 314 73"
+                  fill="none" stroke="#1F7A4D" stroke-width="3.4" stroke-linecap="round"/>
+            <circle cx="314" cy="73" r="6" fill="#1F7A4D"/><circle cx="314" cy="73" r="11" fill="#1F7A4D" fill-opacity=".14"/>
+            <text x="4" y="128" font-size="11" fill="#64736B">9 dez</text>
+            <text x="150" y="128" font-size="11" fill="#64736B">20 dez</text>
+            <text x="286" y="128" font-size="11" fill="#64736B">hoje</text>
+          </svg>
+          <div class="entre" style="margin-top:10px">
+            <div><div class="t-num">67,4<span class="t-corpo fraco"> kg</span></div>
+              <div class="t-legenda apagado">medido hoje, 7:05</div></div>
+            <div style="text-align:right"><div class="t-corpoF">67,6 kg</div>
+              <div class="t-legenda apagado">média de 7 dias</div></div>
+          </div>
+        </div>
+        <div class="cartao">
+          <div class="t-micro apagado">Calorias</div>
+          <div class="t-corpoF" style="margin-top:6px;line-height:1.35">Você ficou perto da meta em 12 dos últimos 14 dias.</div>
+          <div class="t-legenda fraco" style="margin-top:6px">A linha pontilhada é a sua meta: 1&nbsp;900&nbsp;kcal.</div>
+        </div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 2. DESFAZER ============ -->
+<div class="bloco">
+  <h2><span class="num">2</span>Desfazer, com recibo na própria linha</h2>
+  <p class="ganho">Toda gravação oferece <em>Desfazer</em> por alguns segundos, e a confirmação aparece
+     na linha do item (“Salvo · 12:40”), não num balão que some. Registrar deixa de ser irreversível.</p>
+  <p class="custo">O visual é meio dia de trabalho. O que pesa é o servidor precisar aceitar remoção
+     e manter o histórico coerente para a nutricionista.</p>
+  <p class="dono func">Depende de: designer + funcional (remoção no servidor)</p>
+  <div class="frame claro" id="desfazer"><div class="tela">
+    <div class="status"><span>12:40</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Diário</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Hoje, 30 de dezembro</div></div>
+      <div class="pilha">
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Café da manhã</div><div class="t-legenda apagado">320 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Pão francês, ovo mexido, café com leite</div>
+          <div class="linha" style="margin-top:10px">
+            <svg class="ic verde" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-check"/></svg>
+            <span class="t-legenda apagado">Salvo · 07:12</span>
+            <span class="selo taco">TACO</span>
+          </div>
+        </div>
+        <div class="cartao" style="border-color:var(--principal);box-shadow:0 0 24px rgba(31,122,77,.14)">
+          <div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">≈ 640 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, frango grelhado, salada</div>
+          <div class="entre" style="margin-top:12px">
+            <div class="linha">
+              <svg class="ic verde" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-check"/></svg>
+              <span class="t-legenda verde" style="font-weight:600">Salvo · 12:40</span>
+              <span class="selo">Estimativa</span>
+            </div>
+            <div class="linha" style="gap:6px;color:var(--principal)">
+              <svg class="ic" viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#i-undo"/></svg>
+              <span class="t-legenda" style="font-weight:600">Desfazer</span>
+            </div>
+          </div>
+          <div class="barra" style="margin-top:10px;height:3px"><i style="width:62%"></i></div>
+          <div class="t-legenda apagado" style="margin-top:6px">Dá para desfazer por mais 4 segundos. Depois disso, é só editar.</div>
+        </div>
+        <div class="cartao" style="opacity:.96">
+          <div class="entre"><div class="t-corpoF">Água</div><div class="t-legenda apagado">1,2 L de 2,0 L</div></div>
+          <div class="barra" style="margin-top:10px"><i style="width:60%"></i></div>
+          <div class="linha" style="margin-top:10px">
+            <svg class="ic verde" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-check"/></svg>
+            <span class="t-legenda apagado">Salvo · 11:55 · <span style="color:var(--principal);font-weight:600">Desfazer</span></span>
+          </div>
+        </div>
+        <div class="cartao" style="background:var(--neutroFraco);box-shadow:none">
+          <div class="linha">
+            <svg class="ic apagado" viewBox="0 0 24 24"><use href="#i-undo"/></svg>
+            <div><div class="t-legenda" style="font-weight:600">Jantar desfeito</div>
+            <div class="t-legenda apagado" style="margin-top:2px">Você removeu este registro às 12:38. Nada foi enviado para a Dra. Helena.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 3. GRAFICOS ============ -->
+<div class="bloco">
+  <h2><span class="num">3</span><code>LineChart</code> e <code>BarChart</code>, no tema escuro</h2>
+  <p class="ganho">Os dois gráficos como eu os quero: manchete em cima, eixo discreto, meta em linha
+     pontilhada e nenhum vermelho de alarme. Barra alta ou baixa não é nota: é informação.</p>
+  <p class="custo">Custo médio: dois componentes novos em SVG, com rótulo para leitor de tela e
+     versão sem animação quando o aparelho pede menos movimento.</p>
+  <p class="dono">Depende de: só do designer (a manchete depende do funcional)</p>
+  <div class="frame escuro" id="graficos"><div class="tela">
+    <div class="status"><span>21:18</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Progresso</div></div>
+      <div class="pilha-g">
+        <div class="cartao">
+          <div class="t-micro apagado">Peso · 30 dias</div>
+          <div class="t-corpoF" style="margin-top:6px">Descida lenta e constante desde o começo do mês.</div>
+          <svg viewBox="0 0 330 120" style="width:100%;height:120px;margin-top:12px">
+            <line x1="0" y1="24" x2="330" y2="24" stroke="#28302C"/>
+            <line x1="0" y1="60" x2="330" y2="60" stroke="#28302C"/>
+            <line x1="0" y1="96" x2="330" y2="96" stroke="#28302C"/>
+            <path d="M6 40 C60 44, 110 52, 160 58 C215 64, 265 70, 314 74" fill="none" stroke="#55BE86" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M6 40 C60 44, 110 52, 160 58 C215 64, 265 70, 314 74 L314 112 L6 112 Z" fill="#55BE86" fill-opacity=".10"/>
+            <circle cx="314" cy="74" r="5.5" fill="#55BE86"/>
+            <text x="4" y="112" font-size="11" fill="#8A9890">1 dez</text>
+            <text x="282" y="112" font-size="11" fill="#8A9890">hoje</text>
+          </svg>
+          <div class="entre" style="margin-top:4px">
+            <span class="t-legenda apagado">68,9 kg no dia 1</span><span class="t-legenda apagado">67,4 kg hoje</span>
+          </div>
+        </div>
+        <div class="cartao">
+          <div class="t-micro apagado">Proteína · esta semana</div>
+          <div class="t-corpoF" style="margin-top:6px">Você bateu a meta de proteína em 5 dos 7 dias.</div>
+          <svg viewBox="0 0 330 130" style="width:100%;height:130px;margin-top:12px">
+            <line x1="0" y1="34" x2="330" y2="34" stroke="#55BE86" stroke-width="1.4" stroke-dasharray="5 6" stroke-opacity=".75"/>
+            <text x="266" y="28" font-size="11" fill="#55BE86">meta 110 g</text>
+            <g fill="#55BE86">
+              <rect x="10"  y="30" width="30" height="70" rx="10"/>
+              <rect x="56"  y="26" width="30" height="74" rx="10"/>
+              <rect x="102" y="46" width="30" height="54" rx="10" fill="#5F6D65"/>
+              <rect x="148" y="28" width="30" height="72" rx="10"/>
+              <rect x="194" y="52" width="30" height="48" rx="10" fill="#5F6D65"/>
+              <rect x="240" y="24" width="30" height="76" rx="10"/>
+              <rect x="286" y="32" width="30" height="68" rx="10"/>
+            </g>
+            <g font-size="11" fill="#8A9890" text-anchor="middle">
+              <text x="25" y="118">S</text><text x="71" y="118">T</text><text x="117" y="118">Q</text>
+              <text x="163" y="118">Q</text><text x="209" y="118">S</text><text x="255" y="118">S</text>
+              <text x="301" y="118">D</text>
+            </g>
+          </svg>
+          <div class="t-legenda apagado" style="margin-top:2px">Barra cheia: meta alcançada. Barra cinza: ficou abaixo — sem alarme, é só um dia.</div>
+        </div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 4. MES ============ -->
+<div class="bloco">
+  <h2><span class="num">4</span>O mês inteiro, atrás de um toque</h2>
+  <p class="ganho">A faixa de 14 dias já existe na tela. Isto é o que abre em “Ver o mês inteiro”:
+     uma folha com os 31 dias, cada estado com uma <em>forma</em> própria — quem não distingue cor lê igual.</p>
+  <p class="custo">Barato de desenhar. O cuidado é não virar mural de culpa: por isso fica atrás de um
+     toque, usa uma cor só, e o resumo embaixo conta o que foi feito, não o que faltou.</p>
+  <p class="dono">Depende de: só do designer</p>
+  <div class="frame claro" id="mes"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo" style="filter:saturate(.95)">
+      <div class="cab"><div class="t-titulo">Progresso</div></div>
+      <div class="cartao"><div class="t-micro apagado">Últimos 14 dias</div>
+        <div class="t-corpoF" style="margin-top:6px">Duas semanas com ritmo firme.</div></div>
+    </div>
+    <div style="position:absolute;inset:0;background:rgba(10,20,15,.28);z-index:3"></div>
+    <div class="folha" style="height:620px">
+      <div class="alca"></div>
+      <div class="entre"><div class="t-secao">Dezembro de 2026</div>
+        <div class="t-legenda fraco">Toque num dia para ver</div></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:16px;text-align:center">
+        <div class="t-legenda apagado">D</div><div class="t-legenda apagado">S</div><div class="t-legenda apagado">T</div>
+        <div class="t-legenda apagado">Q</div><div class="t-legenda apagado">Q</div><div class="t-legenda apagado">S</div>
+        <div class="t-legenda apagado">S</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px" id="grade-mes">
+        <div></div>
+        <div></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M7 13h12" stroke="#7E8C85" stroke-width="2" stroke-linecap="round"/></svg><span class="t-legenda apagado" style="font-size:11px">1</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">2</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M13 4a9 9 0 0 1 0 18z" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">3</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M7 13h12" stroke="#7E8C85" stroke-width="2" stroke-linecap="round"/></svg><span class="t-legenda apagado" style="font-size:11px">4</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M7 13h12" stroke="#7E8C85" stroke-width="2" stroke-linecap="round"/></svg><span class="t-legenda apagado" style="font-size:11px">5</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">6</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">7</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M13 4a9 9 0 0 1 0 18z" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">8</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">9</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">10</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">11</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">12</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M13 4a9 9 0 0 1 0 18z" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">13</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M13 4a9 9 0 0 1 0 18z" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">14</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M13 4a9 9 0 0 1 0 18z" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">15</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">16</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#7E8C85" stroke-width="2"/></svg><span class="t-legenda apagado" style="font-size:11px">17</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M7 13h12" stroke="#7E8C85" stroke-width="2" stroke-linecap="round"/></svg><span class="t-legenda apagado" style="font-size:11px">18</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">19</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">20</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#7E8C85" stroke-width="2"/></svg><span class="t-legenda apagado" style="font-size:11px">21</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">22</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">23</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">24</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">25</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">26</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">27</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M13 4a9 9 0 0 1 0 18z" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">28</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">29</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/><circle cx="13" cy="13" r="12" fill="none" stroke="#1F7A4D" stroke-width="1.6" stroke-opacity=".55"/></svg><span class="t-legenda apagado" style="font-size:11px">30</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9" fill="#1F7A4D"/></svg><span class="t-legenda apagado" style="font-size:11px">31</span></div>
+      </div>
+      <div class="sep"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 14px">
+        <div class="linha"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#1F7A4D"/></svg><span class="t-legenda">Em dia</span></div>
+        <div class="linha"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M9 2a7 7 0 0 1 0 14z" fill="#1F7A4D"/></svg><span class="t-legenda">Em parte</span></div>
+        <div class="linha"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#7E8C85" stroke-width="2"/></svg><span class="t-legenda">Fora do plano</span></div>
+        <div class="linha"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 9h10" stroke="#7E8C85" stroke-width="2" stroke-linecap="round"/></svg><span class="t-legenda">Sem registro</span></div>
+      </div>
+      <div class="cartao" style="margin-top:16px;background:var(--principalFraco);border-color:transparent;box-shadow:none">
+        <div class="t-corpoF verde">19 dias em dia e 6 em parte, em dezembro.</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Os 6 dias sem registro não contam contra nada. Nenhuma sequência é quebrada aqui.</div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 5. CONFORTO ============ -->
+<div class="bloco">
+  <h2><span class="num">5</span>A chave de conforto visual, completa</h2>
+  <p class="ganho">Em Perfil → Aparência, a pessoa conserta o app sem ir nos ajustes do celular:
+     tema, movimento, transparência e tamanho do texto, com a pré-visualização mudando ali na hora.</p>
+  <p class="custo">Custo baixo-médio. É também o seguro do vidro: com esta chave, usar desfoque deixa
+     de ser aposta em celular fraco.</p>
+  <p class="dono">Depende de: só do designer (duas chaves já existem; falta a tela completa)</p>
+  <div class="frame claro" id="conforto"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Aparência</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Vale só neste aparelho</div></div>
+      <div class="pilha">
+        <div class="cartao">
+          <div class="t-micro apagado">Tema</div>
+          <div class="linha" style="margin-top:10px;flex-wrap:wrap;gap:8px">
+            <span class="chip on">Claro</span><span class="chip">Escuro</span><span class="chip">Seguir o aparelho</span>
+          </div>
+        </div>
+        <div class="cartao">
+          <div class="t-micro apagado">Movimento</div>
+          <div class="linha" style="margin-top:10px;gap:8px">
+            <span class="chip on">Completo</span><span class="chip">Reduzido</span>
+          </div>
+          <div class="t-legenda fraco" style="margin-top:10px">Seu aparelho está pedindo movimento reduzido. Se escolher “Completo”, o app respeita você.</div>
+        </div>
+        <div class="cartao">
+          <div class="t-micro apagado">Transparência</div>
+          <div class="linha" style="margin-top:10px;gap:8px">
+            <span class="chip on">Com vidro</span><span class="chip">Sem vidro</span>
+          </div>
+          <div class="t-legenda fraco" style="margin-top:10px">“Sem vidro” deixa as superfícies sólidas. Fica mais legível e mais leve em celular antigo.</div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-micro apagado">Tamanho do texto</div>
+            <div class="t-legenda fraco">Seguindo o aparelho: 130%</div></div>
+          <div class="linha" style="margin-top:14px;gap:10px">
+            <span class="t-legenda apagado">A</span>
+            <div class="barra" style="flex:1;height:6px"><i style="width:48%"></i></div>
+            <span class="t-secao apagado">A</span>
+          </div>
+          <div class="t-legenda fraco" style="margin-top:10px">O app acompanha o tamanho escolhido no celular — aqui você só confere como fica.</div>
+          <div style="margin-top:12px;border:1px dashed var(--borda);border-radius:16px;padding:14px">
+            <div class="t-micro apagado">Pré-visualização</div>
+            <div class="entre" style="margin-top:8px">
+              <div><div class="t-numgrande verde">1 420</div><div class="t-legenda apagado">de 1 900 kcal hoje</div></div>
+              <svg width="62" height="62" viewBox="0 0 62 62">
+                <circle cx="31" cy="31" r="25" fill="none" stroke="#E3E8E4" stroke-width="8"/>
+                <circle cx="31" cy="31" r="25" fill="none" stroke="#1F7A4D" stroke-width="8"
+                        stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="40" transform="rotate(-90 31 31)"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 6. AVATARES ============ -->
+<div class="bloco">
+  <h2><span class="num">6</span>Avatar na lista de pacientes</h2>
+  <p class="ganho">A nutricionista varre a lista pela cara, não pelo texto: iniciais em disco (ou a foto,
+     quando houver) e, ao lado, a manchete do paciente em uma linha.</p>
+  <p class="custo">Custo pequeno, ganho pequeno e certo. Sem semáforo e sem ordenar por quem está pior:
+     a ordem é alfabética, e quem precisa de atenção aparece pelo texto, não por cor de alarme.</p>
+  <p class="dono func">Depende de: designer + funcional (a frase-resumo de cada paciente)</p>
+  <div class="frame claro" id="avatares"><div class="tela">
+    <div class="status"><span>8:05</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Pacientes</div>
+        <div class="t-legenda fraco" style="margin-top:4px">14 ativos · ordem alfabética</div></div>
+      <div class="cartao" style="padding:10px 14px;margin-bottom:12px;background:var(--neutroFraco);box-shadow:none;border-color:transparent">
+        <span class="t-legenda apagado">Buscar paciente</span>
+      </div>
+      <div class="pilha">
+        <div class="cartao"><div class="linha">
+          <div class="av">BF</div>
+          <div style="flex:1;min-width:0">
+            <div class="t-corpoF">Beatriz Faria</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Registrou todos os dias desta semana.</div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#1F7A4D"/></svg>
+          <svg class="ic apagado" viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#i-chev"/></svg>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <div class="av" style="background:var(--acentoFraco);color:var(--acento)">CM</div>
+          <div style="flex:1;min-width:0">
+            <div class="t-corpoF">Carlos Medeiros</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Sem registros desde quinta — pode ser bom mandar um oi.</div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 9h10" stroke="#7E8C85" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg class="ic apagado" viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#i-chev"/></svg>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <div class="av">ML</div>
+          <div style="flex:1;min-width:0">
+            <div class="t-corpoF">Mariana Lopes</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Peso estável há três semanas; proteína subiu.</div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="#1F7A4D"/></svg>
+          <svg class="ic apagado" viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#i-chev"/></svg>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <div class="av" style="background:#E3E8E4;color:#55635B">RA</div>
+          <div style="flex:1;min-width:0">
+            <div class="t-corpoF">Rafael Antunes</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Quatro dias em dia, dois em parte. Perguntou sobre o jantar.</div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#1F7A4D" stroke-width="2"/><path d="M9 2a7 7 0 0 1 0 14z" fill="#1F7A4D"/></svg>
+          <svg class="ic apagado" viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#i-chev"/></svg>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <div class="av">SV</div>
+          <div style="flex:1;min-width:0">
+            <div class="t-corpoF">Sofia Vilela</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Começou segunda. Ainda conhecendo o plano.</div>
+          </div>
+          <svg class="ic apagado" viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#i-chev"/></svg>
+        </div></div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Pacientes</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Feed</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Semana</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Ferramentas</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 7. COMPRAS ============ -->
+<div class="bloco">
+  <h2><span class="num">7</span>Lista de compras, gerada do plano</h2>
+  <p class="ganho">O plano da semana vira uma lista por setor do mercado, com quantidade, e os itens
+     marcados descem para o fim em vez de sumirem. Ataca a parte do dia que nenhum app atende: comprar e preparar.</p>
+  <p class="custo">Custo médio e quase todo do lado funcional: alguém tem de somar os alimentos do plano
+     em quantidades que façam sentido no mercado (“6 ovos”, não “342 g de ovo”).</p>
+  <p class="dono func">Depende de: funcional (gerar a lista) + designer (a tela)</p>
+  <div class="frame claro" id="compras"><div class="tela">
+    <div class="status"><span>19:02</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Lista de compras</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Do seu plano de 4 a 10 de janeiro</div></div>
+      <div class="cartao" style="margin-bottom:14px">
+        <div class="entre"><div class="t-corpoF">8 de 21 itens</div><div class="t-legenda apagado">Dá para marcar no mercado</div></div>
+        <div class="barra" style="margin-top:10px"><i style="width:38%"></i></div>
+      </div>
+      <div class="t-micro apagado" style="margin:4px 0 8px">Hortifrúti</div>
+      <div class="cartao pilha" style="padding:14px 16px">
+        <div class="linha"><div class="cx on"><svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px"><use href="#i-check"/></svg></div>
+          <div style="flex:1"><div class="t-corpo" style="text-decoration:line-through;color:var(--apagado)">Banana prata</div></div>
+          <span class="t-legenda apagado">7 un</span></div>
+        <div class="linha"><div class="cx"></div><div style="flex:1"><div class="t-corpo">Alface crespa</div>
+          <div class="t-legenda apagado" style="margin-top:1px">almoço de seg, qua e sex</div></div><span class="t-legenda fraco">2 pés</span></div>
+        <div class="linha"><div class="cx"></div><div style="flex:1"><div class="t-corpo">Tomate</div></div><span class="t-legenda fraco">1 kg</span></div>
+        <div class="linha"><div class="cx"></div><div style="flex:1"><div class="t-corpo">Mamão formosa</div></div><span class="t-legenda fraco">1 un</span></div>
+      </div>
+      <div class="t-micro apagado" style="margin:16px 0 8px">Proteínas</div>
+      <div class="cartao pilha" style="padding:14px 16px">
+        <div class="linha"><div class="cx on"><svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px"><use href="#i-check"/></svg></div>
+          <div style="flex:1"><div class="t-corpo" style="text-decoration:line-through;color:var(--apagado)">Ovos</div></div><span class="t-legenda apagado">18 un</span></div>
+        <div class="linha"><div class="cx"></div><div style="flex:1"><div class="t-corpo">Filé de frango</div>
+          <div class="t-legenda apagado" style="margin-top:1px">5 almoços de 120 g</div></div><span class="t-legenda fraco">700 g</span></div>
+        <div class="linha"><div class="cx"></div><div style="flex:1"><div class="t-corpo">Tilápia</div></div><span class="t-legenda fraco">400 g</span></div>
+      </div>
+      <div class="t-micro apagado" style="margin:16px 0 8px">Mercearia</div>
+      <div class="cartao pilha" style="padding:14px 16px">
+        <div class="linha"><div class="cx"></div><div style="flex:1"><div class="t-corpo">Arroz integral</div></div><span class="t-legenda fraco">1 kg</span></div>
+        <div class="linha"><div class="cx"></div><div style="flex:1"><div class="t-corpo">Feijão carioca</div></div><span class="t-legenda fraco">1 kg</span></div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 8. TEXTO LIVRE ============ -->
+<div class="bloco">
+  <h2><span class="num">8</span>Registrar escrevendo, sem foto</h2>
+  <p class="ganho">“2 ovos mexidos e 1 pão francês com manteiga” vira itens separados, com porção
+     editável e a origem de cada número à mostra. Cobre quem não pode ou não quer fotografar o prato.</p>
+  <p class="custo">Custo médio e quase todo funcional: é a mesma análise da foto, com a mesma incerteza
+     de porção. Por isso cada linha diz de onde veio o número e tudo é editável antes de salvar.</p>
+  <p class="dono func">Depende de: funcional (interpretar o texto) + designer (a tela)</p>
+  <div class="frame escuro" id="texto"><div class="tela">
+    <div class="status"><span>12:36</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Registrar</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Almoço · hoje, 12:36</div></div>
+      <div class="linha" style="gap:8px;margin-bottom:14px">
+        <span class="chip"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-cam"/></svg>Foto</span>
+        <span class="chip on"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-texto"/></svg>Escrever</span>
+        <span class="chip">Do plano</span>
+      </div>
+      <div class="cartao">
+        <div class="t-corpo" style="line-height:1.45">2 ovos mexidos e 1 pão francês com manteiga<span style="color:var(--principal)">|</span></div>
+        <div class="t-legenda apagado" style="margin-top:10px">Escreva do seu jeito. Quantidade ajuda: “1 concha”, “meio prato”.</div>
+      </div>
+      <div class="t-micro apagado" style="margin:18px 0 8px">O que entendemos — confira antes de salvar</div>
+      <div class="pilha">
+        <div class="cartao"><div class="entre">
+          <div><div class="t-corpoF">Ovo mexido</div><div class="t-legenda apagado" style="margin-top:2px">2 unidades · 100 g</div></div>
+          <div style="text-align:right"><div class="t-corpoF">180 kcal</div><span class="selo taco" style="margin-top:4px">TACO</span></div>
+        </div></div>
+        <div class="cartao"><div class="entre">
+          <div><div class="t-corpoF">Pão francês</div><div class="t-legenda apagado" style="margin-top:2px">1 unidade · 50 g</div></div>
+          <div style="text-align:right"><div class="t-corpoF">140 kcal</div><span class="selo taco" style="margin-top:4px">TACO</span></div>
+        </div></div>
+        <div class="cartao" style="border-color:var(--bordaForte)"><div class="entre">
+          <div><div class="t-corpoF">Manteiga</div><div class="t-legenda acento" style="margin-top:2px">Quanto? toque para ajustar</div></div>
+          <div style="text-align:right"><div class="t-corpoF">≈ 75 kcal</div><span class="selo" style="margin-top:4px">Estimativa</span></div>
+        </div></div>
+      </div>
+      <div class="entre" style="margin-top:16px">
+        <div class="t-legenda fraco">Total</div><div class="t-num">≈ 395<span class="t-corpo fraco"> kcal</span></div>
+      </div>
+      <div class="btn" style="margin-top:14px">Registrar almoço</div>
+      <div class="t-legenda apagado" style="text-align:center;margin-top:10px">Você pode desfazer depois de salvar.</div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<hr style="border:none;border-top:2px dashed #C9D3CD;margin:24px 0 48px">
+<div class="capa" style="margin-bottom:40px">
+  <h1 style="font-size:26px">Daqui para baixo: ideias que nunca viraram proposta escrita</h1>
+  <p>As cinco seguintes estavam no caderno, não no documento. Guardei por achar que não cabiam na
+     rodada; como você pediu todas, aqui estão desenhadas.</p>
+</div>
+
+<!-- ============ 9. FOTO ============ -->
+<div class="bloco">
+  <h2><span class="num">9</span>A foto que não se perde entre as telas</h2>
+  <p class="ganho">Ao fotografar o prato, a imagem <em>cresce</em> do lugar onde estava até a tela de
+     revisão, em vez de a tela trocar e a foto reaparecer do nada. Some a dúvida “será que pegou?”.</p>
+  <p class="custo">Custo médio e é o item com mais risco de engasgar em celular fraco: se travar,
+     a versão barata é a foto aparecer no lugar certo com um aparecimento suave, sem crescer.</p>
+  <p class="dono func">Depende de: designer + funcional (duas telas que ele também edita)</p>
+  <div class="frame claro" id="foto"><div class="tela">
+    <div class="status"><span>12:34</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Analisar foto</div></div>
+      <div style="position:relative;height:330px">
+        <div style="position:absolute;left:0;top:0;width:96px;height:96px;border-radius:18px;overflow:hidden;opacity:.35;border:1px solid var(--borda)">
+          <svg viewBox="0 0 100 100" width="100%" height="100%"><rect width="100" height="100" fill="#EADFCD"/>
+            <circle cx="50" cy="52" r="34" fill="#FBF7F0" stroke="#E0D6C6"/>
+            <circle cx="40" cy="45" r="13" fill="#D8B26A"/><circle cx="60" cy="58" r="12" fill="#9BAE78"/>
+            <circle cx="58" cy="40" r="9" fill="#C97B4E"/></svg>
+        </div>
+        <svg style="position:absolute;left:92px;top:58px" width="110" height="90" viewBox="0 0 110 90">
+          <path d="M4 10 C50 6, 78 26, 98 56" fill="none" stroke="#1F7A4D" stroke-width="2" stroke-dasharray="4 6" stroke-opacity=".6"/>
+          <path d="M98 56 l-10 -3 M98 56 l-1 -10" stroke="#1F7A4D" stroke-width="2" stroke-opacity=".6" stroke-linecap="round"/>
+        </svg>
+        <div style="position:absolute;left:36px;top:34px;width:210px;height:210px;border-radius:26px;border:1.5px dashed #7E8C85;opacity:.35"></div>
+        <div style="position:absolute;left:62px;top:52px;right:0;height:278px;border-radius:30px;overflow:hidden;box-shadow:var(--sombraMedia);border:1px solid var(--borda)">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+            <rect width="100" height="100" fill="#EADFCD"/>
+            <circle cx="50" cy="54" r="36" fill="#FBF7F0" stroke="#E0D6C6" stroke-width="1.5"/>
+            <circle cx="38" cy="45" r="14" fill="#D8B26A"/><circle cx="62" cy="60" r="13" fill="#9BAE78"/>
+            <circle cx="60" cy="38" r="10" fill="#C97B4E"/><circle cx="42" cy="66" r="9" fill="#B4855A"/>
+          </svg>
+        </div>
+      </div>
+      <div class="cartao" style="margin-top:16px">
+        <div class="t-corpoF">A mesma foto que você acabou de tirar</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Ela cresce da lista para cá, sem piscar. Quando o aparelho pede menos movimento,
+          ela só aparece — nada de voo.</div>
+      </div>
+      <div class="linha" style="margin-top:14px;gap:10px">
+        <div class="btn" style="flex:1">Analisar</div>
+        <div class="btn fantasma" style="flex:1">Tirar outra</div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 10. PORCAO ============ -->
+<div class="bloco">
+  <h2><span class="num">10</span>Quanto você comeu: porção pelo desenho, não pela balança</h2>
+  <p class="ganho">Em vez de digitar gramas, a pessoa arrasta um prato que enche: um quarto, metade,
+     três quartos, tudo, repeti. O número recalcula enquanto arrasta, com vibração leve em cada marca.</p>
+  <p class="custo">Custo baixo-médio, todo meu. Melhora a qualidade do dado sem pedir precisão que
+     ninguém tem no almoço — e é o maior buraco de confiança da análise por foto hoje.</p>
+  <p class="dono">Depende de: só do designer (o cálculo já existe)</p>
+  <div class="frame claro" id="porcao"><div class="tela">
+    <div class="status"><span>12:35</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Arroz integral</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Do seu almoço de hoje</div></div>
+      <div class="cartao heroi" style="text-align:center;padding:24px 20px">
+        <div class="t-micro apagado">Quanto você comeu?</div>
+        <svg viewBox="0 0 200 200" style="width:190px;height:190px;margin:14px auto 6px;display:block">
+          <circle cx="100" cy="100" r="86" fill="#FBF7F0" stroke="#E3E8E4" stroke-width="2"/>
+          <circle cx="100" cy="100" r="66" fill="none" stroke="#E3E8E4" stroke-dasharray="3 7"/>
+          <path d="M100 100 L100 34 A66 66 0 0 1 152 131 Z" fill="#1F7A4D" fill-opacity=".18"/>
+          <path d="M100 100 L100 34 A66 66 0 0 1 152 131 Z" fill="none" stroke="#1F7A4D" stroke-width="2.5" stroke-linejoin="round"/>
+          <circle cx="152" cy="131" r="13" fill="#1F7A4D"/><circle cx="152" cy="131" r="20" fill="#1F7A4D" fill-opacity=".12"/>
+          <text x="100" y="108" text-anchor="middle" font-size="34" font-weight="700" fill="#101A14">3/4</text>
+        </svg>
+        <div class="linha" style="justify-content:center;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <span class="chip" style="padding:7px 11px">1/4</span><span class="chip" style="padding:7px 11px">metade</span>
+          <span class="chip on" style="padding:7px 11px">3/4</span><span class="chip" style="padding:7px 11px">tudo</span>
+          <span class="chip" style="padding:7px 11px">repeti</span>
+        </div>
+        <div class="sep"></div>
+        <div class="entre">
+          <div style="text-align:left"><div class="t-legenda apagado">Porção do plano</div><div class="t-corpoF">4 colheres · 100 g</div></div>
+          <div style="text-align:right"><div class="t-numgrande verde">93</div><div class="t-legenda apagado">kcal · 75 g</div></div>
+        </div>
+      </div>
+      <div class="cartao" style="margin-top:14px;background:var(--neutroFraco);box-shadow:none;border-color:transparent">
+        <div class="t-legenda fraco">Chutar bem já é ótimo. Ninguém precisa de balança para acompanhar a semana.</div>
+      </div>
+      <div class="btn" style="margin-top:16px">Confirmar porção</div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 11. RETOMADA ============ -->
+<div class="bloco">
+  <h2><span class="num">11</span>A volta depois de sumir, sem cobrança</h2>
+  <p class="ganho">Quem passa dias fora abre o app e não leva fatura: nada de “você perdeu 9 dias”.
+     A tela mostra o plano de hoje e uma ação só. É o momento em que a pessoa desinstala — ou volta.</p>
+  <p class="custo">Custo baixo, quase todo meu: é um estado a mais da tela Hoje. O funcional só precisa
+     dizer quantos dias passaram desde o último registro.</p>
+  <p class="dono func">Depende de: designer + funcional (saber que a pessoa voltou)</p>
+  <div class="frame claro" id="retomada"><div class="tela">
+    <div class="status"><span>8:12</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab" style="padding-top:10px">
+        <div class="t-titulo">Que bom te ver, Mariana.</div>
+        <div class="t-corpo fraco" style="margin-top:8px;line-height:1.45">Vamos começar por hoje. O que passou fica onde está — não tem nada para repor.</div>
+      </div>
+      <div class="vidro" style="margin-top:8px">
+        <div class="t-micro apagado">Agora de manhã</div>
+        <div class="entre" style="margin-top:10px">
+          <div><div class="t-secao">Café da manhã</div>
+            <div class="t-legenda fraco" style="margin-top:4px">Pão integral, ovo, mamão · 330 kcal</div></div>
+          <svg width="54" height="54" viewBox="0 0 54 54">
+            <circle cx="27" cy="27" r="22" fill="none" stroke="#E3E8E4" stroke-width="6"/>
+            <circle cx="27" cy="27" r="22" fill="none" stroke="#1F7A4D" stroke-width="6" stroke-linecap="round"
+                    stroke-dasharray="138" stroke-dashoffset="138" transform="rotate(-90 27 27)"/>
+          </svg>
+        </div>
+        <div class="btn" style="margin-top:14px">Marcar como feito</div>
+        <div class="t-legenda apagado" style="text-align:center;margin-top:10px">Só isso já conta. Registrar as calorias é opcional.</div>
+      </div>
+      <div class="cartao" style="margin-top:16px">
+        <div class="linha">
+          <div class="av" style="width:38px;height:38px;font-size:13px">HD</div>
+          <div style="flex:1">
+            <div class="t-corpoF">Dra. Helena Duarte</div>
+            <div class="t-legenda fraco" style="margin-top:3px">“Oi, Mariana. Seu plano continua valendo. Se quiser, a gente ajusta o jantar.”</div>
+            <div class="t-legenda apagado" style="margin-top:4px">quinta, 18:40</div>
+          </div>
+        </div>
+      </div>
+      <div class="cartao" style="margin-top:14px;background:var(--neutroFraco);box-shadow:none;border-color:transparent">
+        <div class="t-legenda fraco">Seu histórico está guardado. Quando quiser ver, está em Progresso — sem ranking, sem sequência quebrada.</div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 12. SEM NUMEROS ============ -->
+<div class="bloco">
+  <h2><span class="num">12</span>O mesmo dia, sem número nenhum</h2>
+  <p class="ganho">Quando a nutricionista desliga “mostrar calorias” para um paciente (a chave já existe
+     no PRD), a tela Hoje não fica capenga: vira um dia em refeições feitas. A IA segue calculando para ela.</p>
+  <p class="custo">Custo baixo e todo meu, mas é trabalho real: hoje a tela é construída em volta do
+     número grande. Serve a quem tem histórico de transtorno alimentar — é o público que mais precisa.</p>
+  <p class="dono func">Depende de: designer (a tela) + funcional (a chave por paciente)</p>
+  <div class="frame claro" id="sem-numeros"><div class="tela">
+    <div class="status"><span>14:20</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Hoje</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Quarta, 30 de dezembro</div></div>
+      <div class="vidro">
+        <div class="t-micro apagado">Seu dia</div>
+        <div class="t-secao" style="margin-top:8px">3 de 5 refeições do plano, feitas.</div>
+        <div class="linha" style="margin-top:14px;gap:8px">
+          <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="#1F7A4D"/><path d="M11 17.5l4 4 8-8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="#1F7A4D"/><path d="M11 17.5l4 4 8-8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="#1F7A4D"/><path d="M11 17.5l4 4 8-8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#7E8C85" stroke-width="2"/></svg>
+          <svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#7E8C85" stroke-width="2"/></svg>
+        </div>
+        <div class="t-legenda fraco" style="margin-top:12px">Faltam o lanche da tarde e o jantar. Nenhum número aparece para você — a Dra. Helena pediu assim, e vocês combinaram.</div>
+      </div>
+      <div class="pilha" style="margin-top:16px">
+        <div class="cartao"><div class="linha">
+          <svg width="26" height="26" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="#1F7A4D"/><path d="M11 17.5l4 4 8-8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Café da manhã</div><div class="t-legenda apagado" style="margin-top:2px">feito às 07:10</div></div>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <svg width="26" height="26" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="#1F7A4D"/><path d="M11 17.5l4 4 8-8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Lanche da manhã</div><div class="t-legenda apagado" style="margin-top:2px">feito às 10:05</div></div>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <svg width="26" height="26" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="#1F7A4D"/><path d="M11 17.5l4 4 8-8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado" style="margin-top:2px">feito às 12:40</div></div>
+        </div></div>
+        <div class="cartao" style="border-color:var(--principal)"><div class="linha">
+          <svg width="26" height="26" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#1F7A4D" stroke-width="2"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Lanche da tarde</div><div class="t-legenda fraco" style="margin-top:2px">Iogurte natural com aveia · 16:00</div></div>
+          <span class="chip on" style="min-height:34px;padding:6px 12px">Fiz</span>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <svg width="26" height="26" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#7E8C85" stroke-width="2"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Jantar</div><div class="t-legenda fraco" style="margin-top:2px">Sopa de legumes com frango · 20:00</div></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- ============ 13. SELO ============ -->
+<div class="bloco">
+  <h2><span class="num">13</span>Acessibilidade declarada, não prometida</h2>
+  <p class="ganho">Uma página no app (e o mesmo texto na loja) dizendo o que foi <em>medido</em>:
+     contraste, texto a 200%, alvos de toque, leitor de tela, movimento reduzido. Quem precisa descobre antes de instalar.</p>
+  <p class="custo">Custo quase zero de código — é varredura e honestidade: só entra na lista o que foi
+     medido, e o que falta aparece como “em andamento”, não some.</p>
+  <p class="dono">Depende de: designer + você (o texto que vai para a loja)</p>
+  <div class="frame claro" id="selo"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Acessibilidade</div>
+        <div class="t-legenda fraco" style="margin-top:4px">O que foi medido neste app, versão 1.2</div></div>
+      <div class="pilha">
+        <div class="cartao"><div class="linha">
+          <svg class="ic verde" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Contraste de texto</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Todos os pares medidos passam em AA. O mais apertado dá 4,65:1.</div></div>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <svg class="ic verde" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Texto ampliado</div>
+            <div class="t-legenda fraco" style="margin-top:2px">O conteúdo cresce até 200% sem cortar nem embolar.</div></div>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <svg class="ic verde" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Cor nunca sozinha</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Cada estado tem uma forma própria, além da cor.</div></div>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <svg class="ic verde" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Alvos de toque</div>
+            <div class="t-legenda fraco" style="margin-top:2px">Nenhum botão abaixo de 44 px.</div></div>
+        </div></div>
+        <div class="cartao"><div class="linha">
+          <svg class="ic verde" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Movimento reduzido</div>
+            <div class="t-legenda fraco" style="margin-top:2px">O app obedece ao ajuste do aparelho, e tem chave própria.</div></div>
+        </div></div>
+        <div class="cartao" style="background:var(--avisoFraco);border-color:transparent;box-shadow:none"><div class="linha">
+          <svg class="ic" style="color:var(--aviso)" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.01"/></svg>
+          <div style="flex:1"><div class="t-corpoF">Leitor de tela — em andamento</div>
+            <div class="t-legenda fraco" style="margin-top:2px">8 de 35 telas revisadas. Preferimos dizer isto a prometer o que não medimos.</div></div>
+        </div></div>
+      </div>
+      <div class="t-legenda apagado" style="margin-top:16px;line-height:1.5">Encontrou uma barreira? Escreva para a sua nutricionista pela Conversa: a gente corrige e atualiza esta página.</div>
+    </div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+</div>
+
+<div class="bloco">
+  <h2>O que eu descartei, e por quê</h2>
+  <div class="descarte">
+    <h3>Quatro ideias que desenhei na cabeça e joguei fora</h3>
+    <ul>
+      <li><strong>Sequência / chama de dias seguidos.</strong> Bonita de animar e campeã de retenção
+        a curto prazo. Descartada: no dia em que a pessoa quebra a sequência, o app vira cobrança —
+        e justamente quem mais precisa voltar é quem mais se afasta. A tela 11 é o oposto disso.</li>
+      <li><strong>Comparação com outros pacientes (“você está acima da média do consultório”).</strong>
+        Descartada: comparação entre pessoas em saúde é combustível de vergonha, e o mesmo gráfico que
+        anima um paciente afunda outro. Dados de terceiros nem deveriam entrar nessa tela.</li>
+      <li><strong>Ranking de aderência no painel da nutricionista.</strong> Descartada: ordenar
+        pacientes do “melhor” para o “pior” muda o jeito de ela olhar para a lista, e isso vaza para o
+        atendimento. A lista da tela 6 é alfabética de propósito.</li>
+      <li><strong>Vermelho e vibração forte quando passa da meta de calorias.</strong> Descartada:
+        passar da meta num dia não é emergência. No app inteiro, vermelho é erro de sistema; para
+        orientação existem o âmbar e a palavra escrita.</li>
+    </ul>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

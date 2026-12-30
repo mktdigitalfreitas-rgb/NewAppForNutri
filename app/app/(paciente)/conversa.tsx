@@ -4,8 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { Mensagem } from '@/api/tipos';
 import { Aviso, Botao, Campo, Carregando, Linha, Tela, Txt, Vazio } from '@/componentes/base';
+import { useExigeChave } from '@/funcionalidades/conta/chave-obrigatoria';
 import { useRecurso } from '@/estado/recurso';
-import { useToken } from '@/estado/sessao';
+import { useSessao, useToken } from '@/estado/sessao';
 import { horaDe, quandoFoi } from '@/formato';
 import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
@@ -21,6 +22,9 @@ import { espaco, raio, useCores } from '@/tema';
 export default function Conversa() {
   const cores = useCores();
   const token = useToken();
+  // Sem a chave de mensagens, a conversa não existe para este paciente —
+  // nem pelo endereço direto. Antes quem a fechava era o `href: null` da aba.
+  useExigeChave(useSessao().chaves?.messagesEnabled, '/(paciente)');
 
   const buscar = useCallback(
     () => chamarApi<{ messages: Mensagem[] }>('/me/messages', { token }),

@@ -68,14 +68,24 @@ export const ptBR = {
   abas: {
     hoje: 'Hoje',
     /*
-     * "Plano" e não "Meu plano": o rótulo da aba divide ~50 px com outras
-     * cinco abas, e com a fonte do sistema ampliada "Meu plano" virava "Me…".
-     * O título da tela continua sendo "Meu plano" (chave `plano.titulo`).
+     * "Plano" e não "Meu plano". O aperto de largura que criou este apelido
+     * acabou na Rodada 7 — só o destino ativo mostra rótulo, e a cápsula dele
+     * tem a largura do próprio texto —, mas o apelido fica: na barra, uma
+     * palavra é mais calma do que duas, e o título da tela continua sendo
+     * "Meu plano" (chave `plano.titulo`), que é onde o "meu" importa.
      */
     meuPlano: 'Plano',
+    /*
+     * `diario` não é mais destino da barra desde o corte da Rodada 7: ele
+     * nomeia a face do segmento, no topo da casa que ele divide com
+     * Progresso. A chave fica porque o texto continua na tela, em outro lugar.
+     *
+     * `abas.conversa` saiu de vez: a Conversa virou botão de cabeçalho, com
+     * rótulo acessível próprio (`conversa.abrir`), e uma chave sem nenhuma
+     * tela que a use é um texto que ninguém traduz e ninguém corrige.
+     */
     diario: 'Diário',
     progresso: 'Progresso',
-    conversa: 'Conversa',
     perfil: 'Perfil',
     pacientes: 'Pacientes',
     atividade: 'Atividade',
@@ -399,6 +409,17 @@ export const ptBR = {
 
   conversa: {
     titulo: 'Conversa',
+    /*
+     * O botão redondo que leva à conversa, no cabeçalho das telas de destino.
+     * A Conversa saiu da barra de abas no corte da Rodada 7 — o rótulo
+     * acessível diz a AÇÃO, e quando há mensagem nova diz também quantas, que
+     * é a informação que o ponto colorido dá a quem o enxerga.
+     */
+    abrir: 'Abrir a conversa',
+    abrirComNovas: {
+      um: 'Abrir a conversa, 1 mensagem nova',
+      outros: 'Abrir a conversa, {n} mensagens novas',
+    },
     semMensagem: 'Nenhuma mensagem',
     textoSemMensagem:
       'Escreva abaixo para falar com o seu nutricionista. Ele responde quando puder — não é uma conversa ao vivo.',
@@ -509,6 +530,12 @@ export const ptBR = {
 
   progresso: {
     titulo: 'Progresso',
+    /*
+     * As duas faces da mesma casa, no segmento do topo. "Evolução" e não
+     * "Progresso" dentro do segmento: o nome da casa já está no título, e
+     * repeti-lo na face não diria o que ela tem de diferente do Diário.
+     */
+    evolucao: 'Evolução',
     ultimas2Semanas: 'Últimas duas semanas',
     diasComRegistro14: 'Você registrou algo em {dias} dos últimos 14.',
     verOMes: 'Ver o mês inteiro',

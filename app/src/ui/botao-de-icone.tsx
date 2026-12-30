@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { espaco, molaPressao, raio, toque, useCores, useMovimento } from '@/tema';
+import { espaco, molaPressao, raio, sombraDoTema, toque, useCores, useMovimento } from '@/tema';
 import { tato } from './tato';
 
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
 
-export type VarianteDeIconButton = 'simples' | 'suave' | 'contorno' | 'principal';
+export type VarianteDeIconButton = 'simples' | 'suave' | 'contorno' | 'principal' | 'moldura';
 export type TamanhoDeIconButton = 'medio' | 'grande';
 
 /**
@@ -25,6 +25,12 @@ export type TamanhoDeIconButton = 'medio' | 'grande';
  * Movimento: encolhe 4% com mola de pressão, como `Card` e `Button`. Com
  * "reduzir movimento" a mola vira salto instantâneo (vem pronto de
  * `useMovimento()`), e nada aqui anima leiaute.
+ *
+ * A variante `moldura` e o `aviso` nasceram juntos, no corte da Rodada 7: a
+ * Conversa saiu da barra de abas e virou um botão no cabeçalho. Botão de
+ * cabeçalho flutua sobre o conteúdo da tela, então precisa de superfície
+ * própria (daí `moldura`), e tirar a Conversa da barra só é justo se o aviso
+ * de mensagem nova vier junto (daí `aviso`).
  */
 export function IconButton({
   icone,
@@ -33,6 +39,7 @@ export function IconButton({
   variante = 'simples',
   tamanho = 'medio',
   tom,
+  aviso = false,
   desabilitado = false,
   comTato = true,
   style,
@@ -45,6 +52,13 @@ export function IconButton({
   tamanho?: TamanhoDeIconButton;
   /** Cor do ícone, quando o papel pede (ex.: o tom do `Toast`). */
   tom?: string;
+  /**
+   * Ponto de "há algo novo aqui".
+   *
+   * NUNCA sozinho: quem o usa tem de dizer o mesmo no `rotulo`, senão a
+   * informação existe só para quem enxerga a cor.
+   */
+  aviso?: boolean;
   desabilitado?: boolean;
   /** Desligue em botão que repete muito (ex.: passo a passo de quantidade). */
   comTato?: boolean;
@@ -73,7 +87,11 @@ export function IconButton({
       ? cores.principal
       : variante === 'suave'
         ? cores.principalFraco
-        : 'transparent';
+        : variante === 'moldura'
+          ? cores.cartao
+          : 'transparent';
+
+  const comContorno = variante === 'contorno' || variante === 'moldura';
 
   return (
     <Pressionavel
@@ -99,16 +117,34 @@ export function IconButton({
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: fundo,
-          borderWidth: variante === 'contorno' ? StyleSheet.hairlineWidth * 2 : 0,
+          borderWidth: comContorno ? StyleSheet.hairlineWidth * 2 : 0,
           // 1.4.11 pede 3:1 para contorno de controle: `bordaForte`, medida.
-          borderColor: variante === 'contorno' ? cores.bordaForte : 'transparent',
+          borderColor: comContorno ? cores.bordaForte : 'transparent',
           opacity: desabilitado ? 0.55 : 1,
         },
+        variante === 'moldura' ? sombraDoTema(cores) : null,
         animado,
         style,
       ]}
     >
       <Ionicons name={icone} size={tamanhoDoIcone} color={corDoIcone} />
+      {aviso ? (
+        <View
+          // O anel da cor do próprio botão separa o ponto do ícone: sem ele,
+          // ponto e desenho se encostam e viram uma mancha só.
+          style={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            width: 10,
+            height: 10,
+            borderRadius: raio.cheio,
+            backgroundColor: cores.alerta,
+            borderWidth: 2,
+            borderColor: variante === 'moldura' ? cores.cartao : cores.fundo,
+          }}
+        />
+      ) : null}
     </Pressionavel>
   );
 }

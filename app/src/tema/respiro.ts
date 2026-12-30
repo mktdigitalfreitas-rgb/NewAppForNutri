@@ -1,6 +1,7 @@
 /**
- * O respiro de `Screen` — a conta que decide onde o conteúdo de toda tela
- * termina. Sem React e sem React Native, para ter teste (`respiro.test.ts`).
+ * A geometria da barra de abas e o respiro de `Screen` — a conta que decide
+ * onde o conteúdo de toda tela termina. Sem React e sem React Native, para ter
+ * teste (`respiro.test.ts`).
  *
  * **Por que isto virou função.** O valor estava escrito como
  * `espaco.xxl * 2 + insets.bottom` dentro de `src/ui/tela.tsx`. Funciona, mas
@@ -10,26 +11,79 @@
  * número não referenciava a altura da barra, bastava alguém mexer na barra —
  * um rótulo a mais, um ícone maior — para o conteúdo sumir por baixo dela sem
  * que nada acusasse. Agora a relação está escrita, e o teste a trava.
+ *
+ * **Rodada 7: a barra virou pílula flutuante.** A faixa de vidro de borda a
+ * borda deu lugar a uma pílula opaca, com margem dos dois lados e do chão. O
+ * espaço que ela ocupa mudou de 70 para 86 px (mais a área segura), e TUDO que
+ * depende dele mudou junto, a partir daqui — nenhuma das 31 telas foi editada
+ * para isso.
  */
 
+/** Altura da pílula aberta. 62 = 50 do item + 6 de respiro em cima e embaixo. */
+export const ALTURA_DA_PILULA = 62;
+
 /**
- * Altura da barra de abas, sem a área segura.
+ * Altura da pílula encolhida (rolando para baixo). 54 = 42 do item + 12.
  *
- * 28 do ícone + 13 do rótulo + 10 de respiro, com folga para fonte ampliada
- * (o rótulo tem teto de 1.3 — ver `tetoDeMoldura.aba`). `src/ui/barra-de-abas`
- * reexporta este valor como `ALTURA_DA_BARRA`: a altura da barra e o respiro
- * que a tela reserva para ela têm de ser o mesmo número, ou não adianta.
+ * O item encolhido fica em 42 px de altura por 45 de largura na pílula de 194:
+ * é o piso declarado, de propósito, e nunca abaixo dele.
  */
-export const ALTURA_DA_BARRA_DE_ABAS = 58;
+export const ALTURA_DA_PILULA_ENCOLHIDA = 54;
+
+/** Largura da pílula encolhida: só os quatro ícones, centralizados. */
+export const LARGURA_DA_PILULA_ENCOLHIDA = 194;
+
+/**
+ * Teto de largura da pílula aberta.
+ *
+ * Em tela ampla (o build web é o site publicado) uma pílula de 680 px vira
+ * uma régua: os quatro destinos ficariam a meio palmo um do outro.
+ */
+export const LARGURA_MAXIMA_DA_PILULA = 420;
+
+/** Margem da pílula até cada lado da tela. */
+export const MARGEM_LATERAL_DA_PILULA = 20;
+
+/** Respiro interno da pílula, entre a borda dela e os itens. */
+export const RESPIRO_DA_PILULA = 6;
+
+/** Distância entre o chão da pílula e o fim da área segura. */
+export const FOLGA_ABAIXO_DA_PILULA = 12;
+
+/**
+ * O espaço vertical que a barra ocupa acima da área segura.
+ *
+ * É a pílula MAIS o chão que ela precisa. Deliberadamente medido com a pílula
+ * ABERTA: ela encolhe ao rolar, mas o respiro do conteúdo não pode encolher
+ * junto — se encolhesse, o fim de toda lista daria um salto a cada rolagem.
+ *
+ * `src/ui/barra-de-abas.tsx` posiciona a pílula a partir dos mesmos valores: a
+ * altura da barra e o respiro que a tela reserva para ela têm de ser o mesmo
+ * número, ou não adianta.
+ */
+export const ALTURA_DA_BARRA_DE_ABAS = ALTURA_DA_PILULA + FOLGA_ABAIXO_DA_PILULA;
 
 /**
  * Folga entre o fim do conteúdo e o topo da barra.
  *
- * Não é estética: a barra é de vidro e o conteúdo passa por baixo dela. Sem
- * folga, o último elemento encosta na borda luminosa e parece cortado em vez de
+ * Não é estética: a barra flutua e o conteúdo passa por baixo dela. Sem folga,
+ * o último elemento encosta na sombra da pílula e parece cortado em vez de
  * parecer "há mais coisa aí".
  */
 export const FOLGA_ACIMA_DA_BARRA = 12;
+
+/**
+ * A largura da pílula aberta, dada a largura da janela.
+ *
+ * Nunca menor do que a encolhida (um aparelho estreito não pode fazer a pílula
+ * aberta ficar menor do que a fechada: o encolher iria para o lado errado), e
+ * nunca maior do que o teto.
+ */
+export function larguraDaPilula(larguraDaJanela: number): number {
+  const disponivel = larguraDaJanela - MARGEM_LATERAL_DA_PILULA * 2;
+  const limitada = Math.min(disponivel, LARGURA_MAXIMA_DA_PILULA);
+  return Math.max(LARGURA_DA_PILULA_ENCOLHIDA, limitada);
+}
 
 export type Respiro = {
   /** Espaçamento interno nas quatro bordas, antes do ajuste de baixo. */

@@ -5,9 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
 import type { Refeicao } from '@/api/tipos';
 import { Aviso, Botao, Carregando, Linha, Tela, Txt, Vazio } from '@/componentes/base';
+import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
+import { SegmentoDaCasa } from '@/funcionalidades/diario/segmento-da-casa';
+import { useExigeChave } from '@/funcionalidades/conta/chave-obrigatoria';
 import { useRecurso } from '@/estado/recurso';
-import { useToken } from '@/estado/sessao';
+import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, somarDias, hoje } from '@/formato';
 import { t } from '@/i18n';
 import { espaco, raio, useCores } from '@/tema';
@@ -31,6 +34,9 @@ export default function Diario() {
   const cores = useCores();
   const router = useRouter();
   const token = useToken();
+  // Com o diário desligado não há esta tela: antes quem a fechava era o
+  // `href: null` da aba, que sumiu junto com a barra antiga.
+  useExigeChave(useSessao().chaves?.diaryEnabled, '/(paciente)/progresso');
 
   const ate = hoje();
   const de = somarDias(ate, -29);
@@ -61,14 +67,26 @@ export default function Diario() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Linha style={{ justifyContent: 'space-between' }}>
-          <Txt tipo="titulo">{t('diario.titulo')}</Txt>
-          <Botao
-            titulo={t('diario.registrar')}
-            icone="add"
-            onPress={() => router.push('/(paciente)/registrar')}
-          />
+        {/*
+          O cabeçalho da casa (Rodada 7): o Diário é uma das duas faces de
+          "Progresso" na barra de navegação, e o segmento abaixo é a porta
+          entre elas. O botão de Conversa está aqui pelo mesmo motivo que está
+          nas outras telas de destino: ela saiu da barra de abas.
+        */}
+        <Linha style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {t('diario.titulo')}
+          </Txt>
+          <Linha gap={espaco.sm}>
+            <Botao
+              titulo={t('diario.registrar')}
+              icone="add"
+              onPress={() => router.push('/(paciente)/registrar')}
+            />
+            <BotaoDeConversa />
+          </Linha>
         </Linha>
+        <SegmentoDaCasa face="diario" />
 
         {erro ? <Aviso texto={erro} /> : null}
 

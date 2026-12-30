@@ -1,27 +1,43 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { chamarApi } from '@/api/cliente';
 import type { Chaves } from '@/api/tipos';
 import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
-import { corDeIcone, useCores } from '@/tema';
-import { FundoDeAbasDeVidro, abaOculta, estiloDaBarraDeAbas, rotuloDeAba } from '@/ui';
+import { useCores } from '@/tema';
+import {
+  BarraDeAbasEmPilula,
+  ProvedorDeRecolhimento,
+  destinoAtivo,
+  type DestinoDeAba,
+} from '@/ui';
 
 /**
- * As abas do paciente.
+ * As abas do paciente — QUATRO, desde o corte da Rodada 7.
  *
- * Quais abas existem depende das CHAVES daquele paciente, lidas da API. Com o
- * diário desligado não há aba de diário; sem mensagens, não há conversa.
- * Esconder a aba em vez de mostrá-la e recusar ao toque é o que faz a decisão
- * do profissional parecer uma configuração do app, e não uma porta fechada na
- * cara de quem tocou.
+ * Eram seis (Hoje, Plano, Diário, Progresso, Conversa, Perfil) numa faixa de
+ * vidro, e o dono disse o que estava na cara: "está muito poluída". O corte
+ * veio antes do desenho:
+ *
+ *  - **Diário entrou dentro de Progresso.** São a mesma casa — "o que eu
+ *    comi" e "no que deu". A rota continua existindo, com o mesmo endereço;
+ *    quem troca entre as duas é o segmento no topo das duas telas, e a barra
+ *    acende "Progresso" nas duas (`tambem`).
+ *  - **Conversa saiu da barra** e virou botão no cabeçalho de toda tela de
+ *    destino, com ponto quando há mensagem nova
+ *    (`src/funcionalidades/conversa/botao-de-conversa.tsx`).
+ *
+ * Quais destinos existem continua dependendo das CHAVES daquele paciente: com
+ * o diário desligado não há para onde o segmento levar, e sem mensagens não há
+ * botão de conversa. Esconder em vez de recusar ao toque é o que faz a decisão
+ * do profissional parecer configuração do app, e não porta fechada na cara.
+ *
+ * Quem desenha a barra é `BarraDeAbasEmPilula`, em `src/ui`: aqui ficam só os
+ * destinos e a tradução de "tocou neste item" para "navegue para esta rota".
  */
 export default function LayoutDoPaciente() {
   const cores = useCores();
   const router = useRouter();
-  const areaSegura = useSafeAreaInsets();
   const { token, chaves: chavesDaSessao, proximoPasso } = useSessao();
   /**
    * As chaves já vieram na entrada (`/auth/login`) ou na abertura
@@ -66,126 +82,86 @@ export default function LayoutDoPaciente() {
     router.replace('/(paciente)/triagem');
   }, [proximoPasso, router]);
 
-  // Enquanto as chaves não chegam, mostramos só o que vale para todo mundo.
-  // É melhor uma aba aparecer do que uma aba desaparecer na frente da pessoa.
+  // Enquanto as chaves não chegam, vale só o que vale para todo mundo. A
+  // chave de mensagens não é lida aqui porque a Conversa saiu da barra: quem
+  // a lê é o botão do cabeçalho, que some quando ela está desligada.
   const diario = chaves?.diaryEnabled ?? false;
-  const mensagens = chaves?.messagesEnabled ?? false;
+
+  /**
+   * Os quatro destinos, na ordem em que aparecem.
+   *
+   * `tambem: ['diario']` é o que mantém a barra honesta: dentro do Diário, o
+   * item aceso é o de Progresso, porque é de dentro dele que se chega lá. Com
+   * o diário desligado, o Diário não é destino de ninguém.
+   */
+  const destinos: DestinoDeAba[] = useMemo(
+    () => [
+      { rota: 'index', rotulo: t('abas.hoje'), icone: 'today-outline', iconeAtivo: 'today' },
+      {
+        rota: 'plano',
+        rotulo: t('abas.meuPlano'),
+        icone: 'restaurant-outline',
+        iconeAtivo: 'restaurant',
+      },
+      {
+        rota: 'progresso',
+        rotulo: t('abas.progresso'),
+        icone: 'trending-up-outline',
+        iconeAtivo: 'trending-up',
+        tambem: diario ? ['diario'] : undefined,
+      },
+      { rota: 'perfil', rotulo: t('abas.perfil'), icone: 'person-outline', iconeAtivo: 'person' },
+    ],
+    [diario],
+  );
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: cores.principal,
-        /*
-          `textoFraco`, e não `textoApagado`, desde que a barra virou vidro: o
-          rótulo inativo passou a ser lido sobre o CONTEÚDO que passa por
-          baixo. Medido sobre o pior caso (uma foto preta deslizando sob a
-          barra, com a superfície a 94%): `textoFraco` dá 5.53:1 e passa;
-          `textoApagado` daria 4.37:1 e reprovaria no AA. Tabela em DESIGN.md.
-        */
-        tabBarInactiveTintColor: cores.textoFraco,
-        /*
-          A BARRA DE ABAS VIROU VIDRO (Rodada 5, design).
+    <ProvedorDeRecolhimento>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: cores.fundo },
+        }}
+        tabBar={({ state, navigateToTab }) => {
+          const rotaEmFoco = state.routes[state.index]?.name ?? '';
+          return (
+            <BarraDeAbasEmPilula
+              destinos={destinos}
+              rotaAtiva={destinoAtivo(destinos, rotaEmFoco)?.rota ?? null}
+              onEscolher={(rota) => {
+                const alvo = state.routes.find((r) => r.name === rota);
+                if (alvo) navigateToTab(alvo.key);
+              }}
+            />
+          );
+        }}
+      >
+        {/*
+          Toda rota do grupo continua declarada: é o que as mantém vivas e
+          endereçáveis. O que decide o que aparece NA BARRA é a lista de
+          destinos acima — nenhuma rota precisa mais se esconder com
+          `tabBarButton: () => null`, porque a barra não desenha rota, desenha
+          destino.
 
-          Ela agora flutua (`position: absolute`) e o conteúdo da tela desliza
-          por baixo, em vez de parar numa faixa opaca. É de onde vem quase toda
-          a sensação de "app novo" desta rodada — e é o que substitui o botão
-          "+" central com menu em leque, descartado com o aval do dono.
-
-          A altura continua nossa, e não a do pacote (49 px): 58 = 28 do ícone
-          + 13 do rótulo + os 10 de respiro do item, com folga para a fonte
-          ampliada. O `inset` entra na conta porque, quando a altura é
-          informada, o pacote NÃO soma a área segura — ele a desconta por
-          dentro.
-
-          `Tela` e `Screen` já reservam `64 + área segura` embaixo, o que cobre
-          os `58 + área segura` da barra com 6 px de folga: nada de conteúdo
-          fica preso atrás dela.
-        */
-        tabBarStyle: estiloDaBarraDeAbas(cores, areaSegura.bottom),
-        tabBarBackground: () => <FundoDeAbasDeVidro />,
-        sceneStyle: { backgroundColor: cores.fundo },
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t('abas.hoje'),
-          tabBarLabel: rotuloDeAba(t('abas.hoje')),
-          tabBarIcon: ({ color, size }) => <Ionicons name="today" size={size} color={corDeIcone(color, cores.textoFraco)} />,
-        }}
-      />
-      <Tabs.Screen
-        name="plano"
-        options={{
-          title: t('abas.meuPlano'),
-          tabBarLabel: rotuloDeAba(t('abas.meuPlano')),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="restaurant" size={size} color={corDeIcone(color, cores.textoFraco)} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="diario"
-        options={{
-          title: t('abas.diario'),
-          tabBarLabel: rotuloDeAba(t('abas.diario')),
-          href: diario ? undefined : null,
-          tabBarIcon: ({ color, size }) => <Ionicons name="book" size={size} color={corDeIcone(color, cores.textoFraco)} />,
-        }}
-      />
-      <Tabs.Screen
-        name="progresso"
-        options={{
-          title: t('abas.progresso'),
-          tabBarLabel: rotuloDeAba(t('abas.progresso')),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trending-up" size={size} color={corDeIcone(color, cores.textoFraco)} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="conversa"
-        options={{
-          title: t('abas.conversa'),
-          tabBarLabel: rotuloDeAba(t('abas.conversa')),
-          href: mensagens ? undefined : null,
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles" size={size} color={corDeIcone(color, cores.textoFraco)} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="perfil"
-        options={{
-          title: t('abas.perfil'),
-          tabBarLabel: rotuloDeAba(t('abas.perfil')),
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={corDeIcone(color, cores.textoFraco)} />,
-        }}
-      />
-      {/* Telas de dentro, alcançadas pelos botões e não pela barra de abas. */}
-      {/*
-        Telas que existem mas não têm aba própria: abertas por botão.
-
-        NÃO use `href: null` aqui. No expo-router 58 ele virou `hidden: true`,
-        e o tipo do navegador diz o que isso faz: "Hides the tab item. If the
-        screen is focused, the navigator redirects to its initial visible
-        screen." Ou seja, o `router.push` até acontece e a tela é descartada
-        no mesmo instante — o botão parece morto, sem erro nenhum no console.
-        Foi assim que "Cadastrar paciente" e mais cinco telas ficaram
-        inalcançáveis.
-
-        `abaOculta` (em `src/ui/rotulo-de-aba.tsx`) faz as duas coisas que
-        isto exige: não desenha o botão E tira o item do leiaute. Sem a
-        segunda, estas cinco telas continuavam ocupando um sexto da largura
-        da barra cada uma, e era isso que cortava os rótulos das abas de
-        verdade em "Me…", "Diá…", "Pro…".
-      */}
-      <Tabs.Screen name="registrar" options={abaOculta} />
-      <Tabs.Screen name="analisar-foto" options={abaOculta} />
-      <Tabs.Screen name="medidas" options={abaOculta} />
-      <Tabs.Screen name="lembretes" options={abaOculta} />
-      <Tabs.Screen name="triagem" options={abaOculta} />
-    </Tabs>
+          As telas sem destino (Diário, Conversa, Registrar, Analisar foto,
+          Medidas, Lembretes, Triagem) abrem por botão ou pelo segmento, e com
+          elas em foco nenhum item da pílula acende — dizer "você está em
+          Perfil" quando a pessoa está registrando o almoço seria pior do que
+          não dizer nada. O que mantém fechada a porta de uma função desligada
+          é `useExigeChave`, dentro das duas telas que dependem de chave.
+        */}
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="plano" />
+        <Tabs.Screen name="progresso" />
+        <Tabs.Screen name="perfil" />
+        <Tabs.Screen name="diario" />
+        <Tabs.Screen name="conversa" />
+        <Tabs.Screen name="registrar" />
+        <Tabs.Screen name="analisar-foto" />
+        <Tabs.Screen name="medidas" />
+        <Tabs.Screen name="lembretes" />
+        <Tabs.Screen name="triagem" />
+      </Tabs>
+    </ProvedorDeRecolhimento>
   );
 }

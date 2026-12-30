@@ -1,9 +1,10 @@
 /**
  * A decisão do vidro, sem React e sem React Native.
  *
- * Este arquivo existe por um motivo só: o vidro da moldura toca TODAS as telas
- * (barra de abas, cabeçalho, folha), e na Rodada 5 a única rede sob essa
- * decisão era leitura humana. Agora a decisão é função pura, e tem teste
+ * Este arquivo existe por um motivo só: o vidro da moldura (a folha, que abre
+ * em quase toda tela; a barra de abas era a outra, até virar pílula opaca na
+ * Rodada 7) toca muita tela, e na Rodada 5 a única rede sob essa decisão era
+ * leitura humana. Agora a decisão é função pura, e tem teste
  * (`decisao-do-vidro.test.ts`).
  *
  * Quem liga isto à árvore de componentes é `vidro.tsx`; quem desenha é
@@ -86,9 +87,10 @@ export function motivoGlobalDoVidro(c: Condicoes): MotivoGlobal | null {
 /**
  * Uma superfície desfocada por vez.
  *
- * A folha tem precedência sobre a moldura: com ela aberta, a barra de abas está
- * atrás do escurecimento, e desfocá-la seria pagar GPU por pixel que ninguém
- * vê. Entre iguais, quem registrou primeiro ganha.
+ * A folha tem precedência sobre a moldura: o que estiver atrás do
+ * escurecimento dela não precisa de desfoque, porque ninguém o vê, e pagar GPU
+ * por pixel invisível é o jeito mais fácil de perder quadros. Entre iguais,
+ * quem registrou primeiro ganha.
  */
 export function ehASuperficieDaVez(
   registros: readonly Registro[],

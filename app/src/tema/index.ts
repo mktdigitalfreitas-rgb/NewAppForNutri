@@ -68,6 +68,13 @@ export {
   useTextoAmpliado,
   ALTURA_DA_BARRA_DE_ABAS,
   FOLGA_ACIMA_DA_BARRA,
+  ALTURA_DA_PILULA,
+  ALTURA_DA_PILULA_ENCOLHIDA,
+  LARGURA_DA_PILULA_ENCOLHIDA,
+  MARGEM_LATERAL_DA_PILULA,
+  RESPIRO_DA_PILULA,
+  FOLGA_ABAIXO_DA_PILULA,
+  larguraDaPilula,
   type Respiro,
   type TextoAmpliado,
 } from './medidas';
@@ -91,9 +98,14 @@ export {
   molaSuave,
   molaViva,
   molaPressao,
+  molaDaBarra,
   useMovimento,
   type Movimento,
 } from './movimento';
 
+// Leitor de tela: a preferência que, como o movimento reduzido, desliga o
+// que se mexe sozinho.
+export { useLeitorDeTela } from './leitor-de-tela';
+
 // Aderência
-export { aparenciaDaAderencia, corDeIcone } from './aderencia';
+export { aparenciaDaAderencia } from './aderencia';

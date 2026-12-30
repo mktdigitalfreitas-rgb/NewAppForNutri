@@ -54,11 +54,12 @@ export function aparenciaDaAderencia(
   }
 }
 
-/**
- * A cor que o `Tabs` entrega ao ícone é um `ColorValue`, que nos tipos do
- * React Native inclui número (cor já processada) e nulo. Os ícones só aceitam
- * texto, então normalizamos aqui em vez de espalhar conversões pelas telas.
- */
-export function corDeIcone(valor: unknown, padrao: string): string {
-  return typeof valor === 'string' ? valor : padrao;
-}
+/*
+  `corDeIcone` morava aqui e saiu na Rodada 7.
+
+  Ela normalizava o `ColorValue` que o navegador de abas entregava ao ícone de
+  cada aba. A pílula desenha os próprios ícones e escolhe a própria cor
+  (`principal` no ativo, `textoFraco` nos outros), então o navegador não
+  entrega cor nenhuma a ninguém, e a função ficou sem um único chamador.
+  Função sem chamador é peso morto que a próxima pessoa lê achando que vale.
+*/

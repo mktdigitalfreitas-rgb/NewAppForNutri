@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>NutriApp — a barra de abas, quatro caminhos</title>
+<style>
+  :root{ --verde600:#1F7A4D; --verde400:#55BE86; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#E7EBE8;color:#101A14;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    padding:48px 24px 96px;-webkit-font-smoothing:antialiased}
+  .pagina{max-width:920px;margin:0 auto}
+  .capa{margin-bottom:56px}
+  .capa h1{font-size:34px;font-weight:700;letter-spacing:-.8px;margin-bottom:12px}
+  .capa p{font-size:16px;line-height:1.55;color:#55635B;max-width:660px;margin-bottom:10px}
+  .bloco{margin:0 0 72px}
+  .bloco h2{font-size:24px;font-weight:700;letter-spacing:-.5px;margin-bottom:10px}
+  .bloco h2 .num{color:#7E8C85;font-weight:700;margin-right:10px}
+  .bloco p.l{font-size:16px;line-height:1.55;color:#2C3B33;max-width:680px;margin-bottom:6px}
+  .bloco p.l b{font-weight:700}
+  .bloco p.c{font-size:15px;line-height:1.55;color:#55635B;max-width:680px;margin-bottom:6px}
+  .etq{font-size:13px;font-weight:600;letter-spacing:.3px;color:#1F7A4D;background:#E8F3EC;
+    display:inline-block;padding:5px 12px;border-radius:999px;margin:12px 14px 20px 0}
+  .etq.alerta{color:#B4451F;background:#FBEDE7}
+  .etq.aviso{color:#7A5D10;background:#FBF4E2}
+  .molduras{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+  .leg{font-size:13px;color:#55635B;margin-top:10px;max-width:390px;line-height:1.45}
+  table{border-collapse:collapse;margin:14px 0 0;font-size:14px;background:#fff;border-radius:14px;overflow:hidden}
+  th,td{padding:9px 14px;text-align:left;border-bottom:1px solid #E3E8E4}
+  th{background:#F2F4F2;font-weight:700;font-size:13px}
+  td.n{font-variant-numeric:tabular-nums;font-weight:700}
+  .ok{color:#1F7A4D} .nao{color:#B4451F}
+  .caixa{background:#fff;border:1px solid #E3E8E4;border-radius:22px;padding:24px;max-width:800px}
+  .caixa h3{font-size:19px;margin-bottom:12px}
+  .caixa li{font-size:15px;line-height:1.6;color:#2C3B33;margin:0 0 10px 18px}
+
+  /* ---------- moldura de telefone ---------- */
+  .frame{width:390px;height:844px;border-radius:46px;overflow:hidden;position:relative;
+    box-shadow:0 18px 50px rgba(11,36,24,.22);background:var(--fundo);color:var(--texto);
+    font-family:inherit}
+  .claro{--fundo:#F4F7F5;--cartao:#FFFFFF;--moldura:#FFFFFF;--borda:#E3E8E4;--bordaForte:#7E8C85;
+    --texto:#101A14;--fraco:#55635B;--apagado:#64736B;--principal:#1F7A4D;--principalFraco:#E8F3EC;
+    --principalTexto:#FFFFFF;--acento:#9A5616;--acentoFraco:#FBF0E4;--aviso:#7A5D10;--avisoFraco:#FBF4E2;
+    --alerta:#B4451F;--alertaFraco:#FBEDE7;--neutroFraco:#F2F4F2;
+    --auroraA:#CFE9DC;--auroraB:#DCEBF2;--auroraC:#F3E6D6;
+    --sombra:0 2px 10px rgba(0,0,0,.06);--sombraMedia:0 6px 20px rgba(11,36,24,.10);
+    --sombraAlta:0 10px 30px rgba(11,36,24,.16)}
+  .escuro{--fundo:#0C1210;--cartao:#151B18;--moldura:#151B18;--borda:#28302C;--bordaForte:#5F6D65;
+    --texto:#E9F0EB;--fraco:#A3B0A7;--apagado:#8A9890;--principal:#55BE86;--principalFraco:#17291F;
+    --principalTexto:#06140C;--acento:#E8A165;--acentoFraco:#2B1E12;--aviso:#E3BE62;--avisoFraco:#2B2411;
+    --alerta:#F08A62;--alertaFraco:#2E1A12;--neutroFraco:#1E2420;
+    --auroraA:#15302A;--auroraB:#172A33;--auroraC:#2E2318;
+    --sombra:0 2px 10px rgba(0,0,0,.40);--sombraMedia:0 6px 20px rgba(0,0,0,.50);
+    --sombraAlta:0 10px 30px rgba(0,0,0,.55)}
+  .frame::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(620px 300px at 12% -6%, var(--auroraA) 0%, transparent 70%),
+      radial-gradient(520px 280px at 95% 2%, var(--auroraB) 0%, transparent 72%),
+      radial-gradient(460px 260px at 70% 100%, var(--auroraC) 0%, transparent 75%);
+    opacity:.85}
+  .tela{position:absolute;inset:0;display:flex;flex-direction:column}
+  .status{height:52px;display:flex;align-items:flex-end;justify-content:space-between;
+    padding:0 28px 6px;font-size:14px;font-weight:600;flex:none;position:relative;z-index:2}
+  .status .dir{display:flex;align-items:center;gap:6px}
+  .bat{width:24px;height:12px;border:1.4px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+  .bat i{position:absolute;inset:1.6px;right:6px;background:currentColor;border-radius:1px}
+  .conteudo{flex:1;padding:4px 20px 0;overflow:hidden;position:relative;z-index:1}
+
+  .t-titulo{font-size:28px;font-weight:700;letter-spacing:-.6px}
+  .t-heroi{font-size:52px;font-weight:700;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+  .t-num{font-size:30px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+  .t-secao{font-size:19px;font-weight:700;letter-spacing:-.2px}
+  .t-corpo{font-size:16px;line-height:1.4}
+  .t-corpoF{font-size:16px;font-weight:600;line-height:1.35}
+  .t-legenda{font-size:13px;line-height:1.35}
+  .t-micro{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase}
+  .fraco{color:var(--fraco)} .apagado{color:var(--apagado)} .verde{color:var(--principal)}
+  .cartao{background:var(--cartao);border-radius:22px;padding:16px;box-shadow:var(--sombra);
+    border:1px solid var(--borda)}
+  .cartao.heroi{border-radius:36px;padding:20px}
+  .pilha>*+*{margin-top:12px}
+  .pilha-g>*+*{margin-top:16px}
+  .linha{display:flex;align-items:center;gap:10px}
+  .entre{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .cab{padding:6px 0 14px}
+  .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .barra{height:8px;border-radius:999px;background:var(--neutroFraco);overflow:hidden}
+  .barra i{display:block;height:100%;border-radius:999px;background:var(--principal)}
+  .selo{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;
+    font-size:11px;font-weight:600;background:var(--neutroFraco);color:var(--apagado)}
+
+  /* botão redondo do cabeçalho (destinos que saíram da barra) */
+  .cabBtn{width:44px;height:44px;border-radius:999px;background:var(--cartao);border:1px solid var(--borda);
+    display:flex;align-items:center;justify-content:center;color:var(--fraco);position:relative;
+    box-shadow:var(--sombra);flex:none}
+  .cabBtn .pt{position:absolute;top:8px;right:9px;width:10px;height:10px;border-radius:999px;
+    background:var(--alerta);border:2px solid var(--cartao)}
+
+  /* segmento (Diário | Progresso dentro da mesma casa) */
+  .seg{display:flex;background:var(--neutroFraco);border-radius:999px;padding:4px;gap:4px}
+  .seg div{flex:1;height:40px;display:flex;align-items:center;justify-content:center;border-radius:999px;
+    font-size:15px;font-weight:600;color:var(--fraco)}
+  .seg div.on{background:var(--cartao);color:var(--texto);box-shadow:var(--sombra)}
+
+  /* ======= BARRAS ======= */
+  /* 0 / A: barra fixa, opaca, com rótulo */
+  .abas{flex:none;padding:8px 6px 24px;display:flex;align-items:flex-start;background:var(--moldura);
+    border-top:1px solid var(--borda);position:relative;z-index:3}
+  .aba{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--fraco);
+    min-height:48px;justify-content:center;position:relative}
+  .aba.on{color:var(--principal)}
+  .aba span{font-size:11px;font-weight:600}
+  .aba svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round}
+  .aba .pt{position:absolute;top:2px;right:28%;width:9px;height:9px;border-radius:999px;
+    background:var(--alerta);border:2px solid var(--moldura)}
+  /* B: só ícone */
+  .abas.soIcone .aba span{display:none}
+  .abas.soIcone .aba{min-height:52px}
+  .abas.soIcone .aba.on::after{content:"";position:absolute;bottom:-2px;width:22px;height:3px;
+    border-radius:999px;background:var(--principal)}
+  /* D: pílula flutuante opaca */
+  .pilula{position:absolute;left:20px;right:20px;bottom:26px;height:62px;border-radius:999px;
+    background:var(--moldura);box-shadow:var(--sombraAlta);border:1px solid var(--borda);
+    display:flex;align-items:center;padding:6px;gap:4px;z-index:5}
+  .pilula .it{flex:1;height:50px;border-radius:999px;display:flex;align-items:center;
+    justify-content:center;gap:7px;color:var(--fraco);position:relative}
+  .pilula .it svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;
+    stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .pilula .it span{font-size:14px;font-weight:600;white-space:nowrap}
+  .pilula .it.on{background:var(--principalFraco);color:var(--principal);flex:1.75}
+  .pilula .it .pt{position:absolute;top:8px;right:22%;width:9px;height:9px;border-radius:999px;
+    background:var(--alerta);border:2px solid var(--moldura)}
+  .pilula.curta{left:98px;right:98px;height:54px}
+  .pilula.curta .it{height:42px}
+  .pilula.curta .it.on{flex:1}
+  /* C: estados de recolher */
+  .fantasmaBarra{position:absolute;left:0;right:0;bottom:0;height:82px;border-top:1px dashed var(--bordaForte);
+    display:flex;align-items:center;justify-content:center;color:var(--apagado);font-size:12px;
+    background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(126,140,133,.10) 8px 16px);z-index:3}
+  .seta{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;display:flex;
+    align-items:center;gap:6px;color:var(--apagado);font-size:11px;font-weight:600;z-index:6;
+    background:var(--neutroFraco);border:1px solid var(--borda);border-radius:999px;padding:6px 12px}
+  .puxador{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;width:132px;height:28px;
+    border-radius:999px;background:var(--moldura);border:1px solid var(--bordaForte);box-shadow:var(--sombraMedia);
+    display:flex;align-items:center;justify-content:center;gap:6px;color:var(--fraco);font-size:12px;
+    font-weight:600;z-index:5}
+  .nota{position:absolute;left:20px;right:20px;bottom:120px;background:var(--avisoFraco);color:var(--aviso);
+    border-radius:18px;padding:12px 14px;font-size:12.5px;line-height:1.45;font-weight:600;z-index:6}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="i-hoje"><rect x="3" y="5" width="19" height="17" rx="4"/><path d="M3 10h19M8 3v4M17 3v4"/></g>
+  <g id="i-plano"><path d="M6 3v8a3 3 0 0 0 6 0V3M9 11v10"/><path d="M17 3c-1.6 1.4-2.4 3.4-2.4 5.6 0 1.6.8 2.6 2.4 2.8V21"/></g>
+  <g id="i-diario"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v16H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H20v4H7.5A2.5 2.5 0 0 1 5 19.5z"/></g>
+  <g id="i-prog"><path d="M3 17l5.5-5.5 3.5 3.5L21 6"/><path d="M15 6h6v6"/></g>
+  <g id="i-conv"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.1A8 8 0 1 1 21 12z"/></g>
+  <g id="i-perfil"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></g>
+  <g id="i-check"><path d="M4 12.5l5 5L20 6.5"/></g>
+  <g id="i-chev"><path d="M9 5l7 7-7 7"/></g>
+  <g id="i-cima"><path d="M6 15l6-6 6 6"/></g>
+  <g id="i-baixo"><path d="M6 9l6 6 6-6"/></g>
+  <g id="i-cam"><rect x="3" y="7" width="18" height="13" rx="4"/><circle cx="12" cy="13.5" r="4"/><path d="M8.5 7l1.5-3h4l1.5 3"/></g>
+  <g id="i-agua"><path d="M12 3c4 4.6 6 7.6 6 10.2A6 6 0 0 1 6 13.2C6 10.6 8 7.6 12 3z"/></g>
+  <g id="i-mais"><path d="M12 5v14M5 12h14"/></g>
+</defs></svg>
+
+<div class="pagina">
+<div class="capa">
+  <h1>A barra de baixo: quatro caminhos</h1>
+  <p>Você tem razão sobre a barra. Hoje são <b>seis abas</b> — Hoje, Meu plano, Diário, Progresso,
+     Conversa, Perfil — em 390&nbsp;px de largura. Dá 65&nbsp;px por aba, e é por isso que os rótulos
+     ficam espremidos e o olho não sabe onde pousar. As diretrizes da Apple e do Android falam a mesma
+     coisa: de três a cinco destinos, cinco só se forem mesmo cinco.</p>
+  <p>Abaixo estão quatro caminhos <b>diferentes entre si</b>, não quatro cores da mesma ideia. Cada um
+     diz o que fica mais limpo, o que se perde e <b>quem paga esse preço</b>. No fim está a minha
+     recomendação, com motivo.</p>
+  <p>Tudo com os tokens reais do app (<code>src/tema/cores.ts</code>, <code>medidas.ts</code>,
+     <code>tipografia.ts</code>). Nenhuma opção depende de vidro borrado: <b>no Android a barra é
+     opaca</b>, e nenhuma destas propostas perde a graça por causa disso.</p>
+</div>
+
+<!-- ======================= HOJE, COMO É HOJE ======================= -->
+<div class="bloco">
+  <h2><span class="num">0</span>O ponto de partida: seis abas</h2>
+  <p class="l">Para comparar. Seis itens, 65&nbsp;px cada, rótulo de 11&nbsp;px no limite de caber.
+     Nenhuma aba está errada sozinha — o problema é o conjunto.</p>
+  <div class="molduras">
+  <div>
+  <div class="frame claro" id="zero"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab"><div class="t-titulo">Hoje</div>
+        <div class="t-legenda fraco" style="margin-top:4px">Terça, 30 de dezembro</div></div>
+      <div class="pilha-g">
+        <div class="cartao heroi">
+          <div class="t-micro apagado">Calorias de hoje</div>
+          <div class="linha" style="align-items:flex-end;gap:6px;margin-top:6px">
+            <div class="t-heroi">1&nbsp;240</div><div class="t-corpo fraco" style="padding-bottom:10px">/ 1&nbsp;900 kcal</div>
+          </div>
+          <div class="barra" style="margin-top:14px"><i style="width:65%"></i></div>
+          <div class="t-legenda fraco" style="margin-top:10px">Faltam 660&nbsp;kcal para a meta do dia.</div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">640 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, frango grelhado, salada</div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Lanche da tarde</div>
+            <div class="selo">a registrar</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-diario"/></svg><span>Diário</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-conv"/></svg><span>Conversa</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+  <p class="leg">Seis abas. Repare que “Meu plano” e “Progresso” já encostam na borda do seu espaço;
+     com a fonte ampliada do sistema eles cortam.</p>
+  </div>
+  </div>
+</div>
+
+<!-- ======================= OPÇÃO A ======================= -->
+<div class="bloco">
+  <h2><span class="num">A</span>Quatro abas de verdade (o corte)</h2>
+  <p class="l"><b>O que fica mais limpo:</b> de seis para quatro — Hoje, Meu plano, Progresso, Perfil —
+     com 97&nbsp;px por aba e rótulo folgado mesmo com fonte ampliada. <b>Diário entra dentro de
+     Progresso</b> (são a mesma casa: “o que eu comi” e “no que deu”), num segmento no topo.
+     <b>Conversa sai da barra</b> e vira um botão redondo no cabeçalho, com um ponto quando há
+     mensagem nova.</p>
+  <p class="c"><b>O que se perde:</b> Conversa deixa de estar sempre visível, e o Diário fica um toque
+     mais longe quando a pessoa chega direto nele.</p>
+  <p class="c"><b>Quem paga:</b> quem usa o app principalmente para conversar com a nutricionista — por
+     isso o ponto de aviso no cabeçalho não é enfeite, é a compensação. E o botão fica no cabeçalho de
+     <em>todas</em> as quatro abas, não só em Hoje, para nunca ter que procurar.</p>
+  <span class="etq">Só mexe no layout de abas e nos cabeçalhos</span>
+  <div class="molduras">
+  <div>
+  <div class="frame claro" id="a-quatro"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab entre" style="align-items:flex-start">
+        <div><div class="t-titulo">Hoje</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Terça, 30 de dezembro</div></div>
+        <div class="cabBtn"><svg class="ic" viewBox="0 0 24 24"><use href="#i-conv"/></svg><span class="pt"></span></div>
+      </div>
+      <div class="pilha-g">
+        <div class="cartao heroi">
+          <div class="t-micro apagado">Calorias de hoje</div>
+          <div class="linha" style="align-items:flex-end;gap:6px;margin-top:6px">
+            <div class="t-heroi">1&nbsp;240</div><div class="t-corpo fraco" style="padding-bottom:10px">/ 1&nbsp;900 kcal</div>
+          </div>
+          <div class="barra" style="margin-top:14px"><i style="width:65%"></i></div>
+          <div class="t-legenda fraco" style="margin-top:10px">Faltam 660&nbsp;kcal para a meta do dia.</div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">640 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, frango grelhado, salada</div>
+          <div class="linha" style="margin-top:10px"><svg class="ic verde" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-check"/></svg>
+            <span class="t-legenda apagado">Salvo · 12:40</span></div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Lanche da tarde</div><div class="selo">a registrar</div></div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Água</div><div class="t-legenda apagado">1,2 / 2,0 L</div></div>
+          <div class="barra" style="margin-top:10px"><i style="width:60%"></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+  <p class="leg">Quatro abas, rótulo inteiro, 97&nbsp;px cada. O balão com ponto no cabeçalho é a
+     Conversa: alvo de 44&nbsp;×&nbsp;44&nbsp;px, sempre no mesmo lugar.</p>
+  </div>
+  <div>
+  <div class="frame claro" id="a-casa"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab entre" style="align-items:flex-start">
+        <div><div class="t-titulo">Progresso</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Últimas 3 semanas</div></div>
+        <div class="cabBtn"><svg class="ic" viewBox="0 0 24 24"><use href="#i-conv"/></svg></div>
+      </div>
+      <div class="seg" style="margin-bottom:16px"><div>Diário</div><div class="on">Evolução</div></div>
+      <div class="pilha-g">
+        <div class="cartao heroi">
+          <div class="t-micro apagado">Peso</div>
+          <div class="t-secao" style="margin-top:8px;line-height:1.3">Seu peso está estável<br>nas últimas três semanas.</div>
+          <svg viewBox="0 0 330 130" style="width:100%;height:130px;margin-top:12px" aria-hidden="true">
+            <line x1="0" y1="30" x2="330" y2="30" stroke="#E3E8E4"/>
+            <line x1="0" y1="70" x2="330" y2="70" stroke="#E3E8E4"/>
+            <line x1="0" y1="110" x2="330" y2="110" stroke="#E3E8E4"/>
+            <path d="M6 74 L34 66 L62 80 L90 70 L118 84 L146 72 L174 78 L202 70 L230 82 L258 74 L286 68 L314 76"
+                  fill="none" stroke="#7E8C85" stroke-width="1.6" stroke-opacity=".45" stroke-linejoin="round"/>
+            <path d="M6 76 C80 74, 160 75, 230 74 C270 73, 300 73, 314 73"
+                  fill="none" stroke="#1F7A4D" stroke-width="3.4" stroke-linecap="round"/>
+            <circle cx="314" cy="73" r="6" fill="#1F7A4D"/><circle cx="314" cy="73" r="11" fill="#1F7A4D" fill-opacity=".14"/>
+          </svg>
+          <div class="entre" style="margin-top:8px">
+            <div><div class="t-num">67,4<span class="t-corpo fraco"> kg</span></div>
+              <div class="t-legenda apagado">medido hoje, 7:05</div></div>
+            <div style="text-align:right"><div class="t-corpoF">67,6 kg</div>
+              <div class="t-legenda apagado">média de 7 dias</div></div>
+          </div>
+        </div>
+        <div class="cartao">
+          <div class="t-micro apagado">Aderência</div>
+          <div class="t-corpoF" style="margin-top:6px">12 dos últimos 14 dias perto da meta.</div>
+        </div>
+      </div>
+    </div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+  <p class="leg">Diário e Evolução na mesma casa, num segmento de 40&nbsp;px de altura. Quem procurava
+     “Diário” na barra acha aqui, e de quebra vê os dois lados da mesma história.</p>
+  </div>
+  </div>
+</div>
+
+<!-- ======================= OPÇÃO B ======================= -->
+<div class="bloco">
+  <h2><span class="num">B</span>Só ícone, sem rótulo</h2>
+  <p class="l"><b>O que fica mais limpo:</b> some uma linha de texto inteira. A barra cai de 82 para
+     68&nbsp;px, o desenho fica calmo e o ícone ativo ganha um traço embaixo para não depender só de cor.</p>
+  <p class="c"><b>O que se perde — e isto eu não vou vender bonito:</b> reconhecimento. “Meu plano” e
+     “Diário” não têm ícone universal; prato e caderno se confundem. Estudo após estudo mostra que
+     ícone sem rótulo aumenta o tempo até o primeiro toque certo em quem é novo no app. Em saúde, a
+     pessoa já está insegura; não é onde eu quero cobrar um pedágio de aprendizado.</p>
+  <p class="c"><b>Quem paga:</b> o paciente de primeira semana, o paciente mais velho, e quem usa
+     fonte ampliada (que não ganha nada aqui, porque não há texto para ampliar). Com leitor de tela o
+     rótulo continua existindo em voz, então o VoiceOver/TalkBack não perde — perde quem enxerga.</p>
+  <span class="etq alerta">Minha avaliação: limpa de menos pelo que custa</span>
+  <div class="molduras">
+  <div>
+  <div class="frame claro" id="b-icone"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab entre" style="align-items:flex-start">
+        <div><div class="t-titulo">Hoje</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Terça, 30 de dezembro</div></div>
+        <div class="cabBtn"><svg class="ic" viewBox="0 0 24 24"><use href="#i-conv"/></svg><span class="pt"></span></div>
+      </div>
+      <div class="pilha-g">
+        <div class="cartao heroi">
+          <div class="t-micro apagado">Calorias de hoje</div>
+          <div class="linha" style="align-items:flex-end;gap:6px;margin-top:6px">
+            <div class="t-heroi">1&nbsp;240</div><div class="t-corpo fraco" style="padding-bottom:10px">/ 1&nbsp;900 kcal</div>
+          </div>
+          <div class="barra" style="margin-top:14px"><i style="width:65%"></i></div>
+          <div class="t-legenda fraco" style="margin-top:10px">Faltam 660&nbsp;kcal para a meta do dia.</div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">640 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, frango grelhado, salada</div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Lanche da tarde</div><div class="selo">a registrar</div></div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Água</div><div class="t-legenda apagado">1,2 / 2,0 L</div></div>
+          <div class="barra" style="margin-top:10px"><i style="width:60%"></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="abas soIcone" style="padding:10px 6px 26px">
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+  <p class="leg">O traço embaixo do ícone ativo existe para a seleção não depender de cor (daltonismo).
+     Ainda assim: olhe para o segundo e o terceiro ícone e tente adivinhar, sem ler nada, qual é o plano
+     e qual é o progresso. É esse o custo.</p>
+  </div>
+  </div>
+</div>
+
+<!-- ======================= OPÇÃO C ======================= -->
+<div class="bloco">
+  <h2><span class="num">C</span>A barra recolhe ao rolar e volta ao subir</h2>
+  <p class="l"><b>O que fica mais limpo:</b> exatamente o que você pediu. Rolando para baixo a barra
+     desliza para fora e a tela fica inteira para o conteúdo — 82&nbsp;px a mais de leitura. Rolando
+     um pouco para cima ela volta na hora, antes mesmo de chegar ao topo.</p>
+  <p class="c"><b>O que se perde:</b> previsibilidade. Barra que some é barra que alguém não acha —
+     e a pessoa aprende a <em>sacudir</em> a tela para trazer de volta. É um gesto que ninguém ensinou.</p>
+  <p class="c"><b>Quem paga:</b> três grupos concretos. Leitor de tela (TalkBack/VoiceOver): a barra
+     <b>nunca</b> recolhe, porque o foco navega por elementos e não por rolagem — some do dedo e some
+     do caminho. “Reduzir movimento” ligado: também não recolhe; não trocamos a animação por um corte
+     seco, simplesmente deixamos a barra fixa. E motricidade reduzida: pagam no gesto extra.</p>
+  <span class="etq aviso">É o seu pedido literal — mas veja a opção D antes</span>
+  <div class="molduras">
+  <div>
+  <div class="frame claro" id="c-aberta"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab entre" style="align-items:flex-start">
+        <div><div class="t-titulo">Meu plano</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Semana de 29/12 a 04/01</div></div>
+        <div class="cabBtn"><svg class="ic" viewBox="0 0 24 24"><use href="#i-conv"/></svg></div>
+      </div>
+      <div class="pilha">
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Café da manhã</div><div class="t-legenda apagado">07:00</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Pão integral, ovo, fruta</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Lanche da manhã</div><div class="t-legenda apagado">10:00</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Iogurte natural, castanhas</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">12:30</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, proteína, salada à vontade</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Lanche da tarde</div><div class="t-legenda apagado">16:00</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Fruta + 1 colher de pasta de amendoim</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Jantar</div><div class="t-legenda apagado">19:30</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Sopa de legumes com frango desfiado</div></div>
+      </div>
+    </div>
+    <div class="seta" style="bottom:96px"><span>rolando para baixo</span>
+      <svg class="ic" viewBox="0 0 24 24"><use href="#i-baixo"/></svg></div>
+    <div class="abas">
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="aba on"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg><span>Meu plano</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="aba"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg><span>Perfil</span></div>
+    </div>
+  </div></div>
+  <p class="leg">Estado 1: parada ou subindo. Barra inteira, como na opção A.</p>
+  </div>
+  <div>
+  <div class="frame claro" id="c-recolhida"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo" style="padding-bottom:0">
+      <div class="cab" style="padding-bottom:10px"><div class="t-secao fraco">Meu plano · semana</div></div>
+      <div class="pilha">
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">12:30</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, proteína, salada à vontade</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Lanche da tarde</div><div class="t-legenda apagado">16:00</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Fruta + 1 colher de pasta de amendoim</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Jantar</div><div class="t-legenda apagado">19:30</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Sopa de legumes com frango desfiado</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Ceia</div><div class="t-legenda apagado">21:30</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Chá sem açúcar, se houver fome</div></div>
+        <div class="cartao"><div class="t-corpoF">Observações da nutricionista</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Beber 2&nbsp;L de água ao longo do dia. Se der fome fora de hora, prefira fruta.</div></div>
+        <div class="cartao"><div class="t-corpoF">Lista de substituições</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Toque para ver trocas equivalentes de cada refeição.</div></div>
+        <div class="cartao"><div class="t-corpoF">Plano anterior</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Semana de 22/12 a 28/12</div></div>
+      </div>
+    </div>
+    <div class="nota">A barra recolheu. Com leitor de tela ou “reduzir movimento”, ela
+      <b>não</b> recolhe — fica fixa como no quadro ao lado.</div>
+    <div class="seta" style="bottom:44px"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cima"/></svg>
+      <span>role para cima e ela volta</span></div>
+  </div></div>
+  <p class="leg">Estado 2: rolando para baixo. Ganha-se a faixa inteira para o conteúdo; perde-se a
+     referência de onde você está no app. O aviso amarelo é minha anotação, não entra no app.</p>
+  </div>
+  </div>
+</div>
+
+<!-- ======================= OPÇÃO D ======================= -->
+<div class="bloco">
+  <h2><span class="num">D</span>Pílula flutuante que encolhe — não some <span style="font-size:15px;color:#1F7A4D">· minha recomendação</span></h2>
+  <p class="l"><b>O que fica mais limpo:</b> a barra deixa de ser uma faixa que corta a tela e vira uma
+     <b>pílula branca flutuante</b> com quatro itens. O rótulo aparece <b>só na aba ativa</b>, dentro de
+     uma cápsula verde — menos texto na tela, e ainda assim a pergunta “onde eu estou?” respondida por
+     palavra, não só por cor. Ao rolar para baixo ela <b>encolhe</b> para o meio da tela, só com os
+     ícones; ao subir, se abre de novo. Atende ao seu pedido de recolher sem o preço de desaparecer.</p>
+  <p class="c"><b>O que se perde:</b> os rótulos das abas inativas. É o mesmo custo da opção B, mas
+     pela metade: o item em que você está sempre diz seu nome, e o nome volta assim que você toca.</p>
+  <p class="c"><b>Quem paga:</b> o paciente novo, de novo — mas bem menos, porque navegar é tocar e
+     ler o rótulo que acende. Com “reduzir movimento”, a pílula troca o encolher animado por
+     permanecer sempre aberta (não pisca, não salta). Com leitor de tela, idem: sempre aberta, e cada
+     item anuncia nome e estado.</p>
+  <span class="etq">Funciona igual no Android: a pílula é opaca, não é vidro</span>
+  <div class="molduras">
+  <div>
+  <div class="frame claro" id="d-pilula"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab entre" style="align-items:flex-start">
+        <div><div class="t-titulo">Hoje</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Terça, 30 de dezembro</div></div>
+        <div class="cabBtn"><svg class="ic" viewBox="0 0 24 24"><use href="#i-conv"/></svg><span class="pt"></span></div>
+      </div>
+      <div class="pilha-g">
+        <div class="cartao heroi">
+          <div class="t-micro apagado">Calorias de hoje</div>
+          <div class="linha" style="align-items:flex-end;gap:6px;margin-top:6px">
+            <div class="t-heroi">1&nbsp;240</div><div class="t-corpo fraco" style="padding-bottom:10px">/ 1&nbsp;900 kcal</div>
+          </div>
+          <div class="barra" style="margin-top:14px"><i style="width:65%"></i></div>
+          <div class="t-legenda fraco" style="margin-top:10px">Faltam 660&nbsp;kcal para a meta do dia.</div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">640 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, frango grelhado, salada</div>
+          <div class="linha" style="margin-top:10px"><svg class="ic verde" viewBox="0 0 24 24" style="width:15px;height:15px"><use href="#i-check"/></svg>
+            <span class="t-legenda apagado">Salvo · 12:40</span></div>
+        </div>
+        <div class="cartao">
+          <div class="entre"><div class="t-corpoF">Lanche da tarde</div><div class="selo">a registrar</div></div>
+        </div>
+        <div class="cartao" style="margin-bottom:96px">
+          <div class="entre"><div class="t-corpoF">Água</div><div class="t-legenda apagado">1,2 / 2,0 L</div></div>
+          <div class="barra" style="margin-top:10px"><i style="width:60%"></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="pilula">
+      <div class="it on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg><span>Hoje</span></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg></div>
+    </div>
+  </div></div>
+  <p class="leg">Aberta. Cada item tem 50&nbsp;px de altura e no mínimo 60&nbsp;px de largura — acima
+     dos 44 exigidos. A cápsula verde é a aba ativa, com o nome escrito.</p>
+  </div>
+  <div>
+  <div class="frame claro" id="d-encolhida"><div class="tela">
+    <div class="status"><span>9:41</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab" style="padding-bottom:10px"><div class="t-secao fraco">Hoje · 30 de dezembro</div></div>
+      <div class="pilha">
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Café da manhã</div><div class="t-legenda apagado">320 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Pão francês, ovo mexido, café com leite</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Lanche da manhã</div><div class="t-legenda apagado">150 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Iogurte natural</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Almoço</div><div class="t-legenda apagado">640 kcal</div></div>
+          <div class="t-legenda fraco" style="margin-top:4px">Arroz, feijão, frango grelhado, salada</div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Lanche da tarde</div><div class="selo">a registrar</div></div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Jantar</div><div class="selo">a registrar</div></div></div>
+        <div class="cartao"><div class="entre"><div class="t-corpoF">Água</div><div class="t-legenda apagado">1,2 / 2,0 L</div></div>
+          <div class="barra" style="margin-top:10px"><i style="width:60%"></i></div></div>
+        <div class="cartao" style="margin-bottom:84px"><div class="t-corpoF">Resumo do dia</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Toque para fechar o dia e enviar para a nutricionista.</div></div>
+      </div>
+    </div>
+    <div class="pilula curta">
+      <div class="it on"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg></div>
+    </div>
+  </div></div>
+  <p class="leg">Encolhida, rolando para baixo: a pílula recua para 194&nbsp;px de largura e perde o
+     rótulo, mas <b>continua ali</b>. Ninguém precisa descobrir um gesto para trazê-la de volta.</p>
+  </div>
+  <div>
+  <div class="frame escuro" id="d-escuro"><div class="tela">
+    <div class="status"><span>21:12</span><div class="dir"><div class="bat"><i></i></div></div></div>
+    <div class="conteudo">
+      <div class="cab entre" style="align-items:flex-start">
+        <div><div class="t-titulo">Progresso</div>
+          <div class="t-legenda fraco" style="margin-top:4px">Últimas 3 semanas</div></div>
+        <div class="cabBtn"><svg class="ic" viewBox="0 0 24 24"><use href="#i-conv"/></svg></div>
+      </div>
+      <div class="seg" style="margin-bottom:16px"><div>Diário</div><div class="on">Evolução</div></div>
+      <div class="pilha-g">
+        <div class="cartao heroi">
+          <div class="t-micro apagado">Peso</div>
+          <div class="t-secao" style="margin-top:8px;line-height:1.3">Seu peso está estável<br>nas últimas três semanas.</div>
+          <svg viewBox="0 0 330 130" style="width:100%;height:130px;margin-top:12px" aria-hidden="true">
+            <line x1="0" y1="30" x2="330" y2="30" stroke="#28302C"/>
+            <line x1="0" y1="70" x2="330" y2="70" stroke="#28302C"/>
+            <line x1="0" y1="110" x2="330" y2="110" stroke="#28302C"/>
+            <path d="M6 74 L34 66 L62 80 L90 70 L118 84 L146 72 L174 78 L202 70 L230 82 L258 74 L286 68 L314 76"
+                  fill="none" stroke="#5F6D65" stroke-width="1.6" stroke-opacity=".6" stroke-linejoin="round"/>
+            <path d="M6 76 C80 74, 160 75, 230 74 C270 73, 300 73, 314 73"
+                  fill="none" stroke="#55BE86" stroke-width="3.4" stroke-linecap="round"/>
+            <circle cx="314" cy="73" r="6" fill="#55BE86"/><circle cx="314" cy="73" r="11" fill="#55BE86" fill-opacity=".18"/>
+          </svg>
+          <div class="entre" style="margin-top:8px">
+            <div><div class="t-num">67,4<span class="t-corpo fraco"> kg</span></div>
+              <div class="t-legenda apagado">medido hoje, 7:05</div></div>
+            <div style="text-align:right"><div class="t-corpoF">67,6 kg</div>
+              <div class="t-legenda apagado">média de 7 dias</div></div>
+          </div>
+        </div>
+        <div class="cartao" style="margin-bottom:96px">
+          <div class="t-micro apagado">Aderência</div>
+          <div class="t-corpoF" style="margin-top:6px">12 dos últimos 14 dias perto da meta.</div>
+        </div>
+      </div>
+    </div>
+    <div class="pilula">
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-hoje"/></svg></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-plano"/></svg></div>
+      <div class="it on"><svg viewBox="0 0 24 24"><use href="#i-prog"/></svg><span>Progresso</span></div>
+      <div class="it"><svg viewBox="0 0 24 24"><use href="#i-perfil"/></svg></div>
+    </div>
+  </div></div>
+  <p class="leg">Aurora noturna. A pílula é superfície opaca (<code>#151B18</code>) com sombra —
+     no escuro a sombra some, então a separação vem da própria cor da superfície contra o fundo.</p>
+  </div>
+  </div>
+</div>
+
+<!-- ======================= CONTRASTE E ALVOS ======================= -->
+<div class="bloco">
+  <h2>Contraste medido, não estimado</h2>
+  <p class="l">Todos os pares abaixo foram calculados pela fórmula WCAG 2.1 sobre os valores reais de
+     <code>cores.ts</code>. Texto pequeno exige 4,5:1; elemento de interface exige 3:1.</p>
+  <table>
+    <tr><th>Par</th><th>Onde</th><th>Medido</th><th>AA</th></tr>
+    <tr><td>#55635B sobre #FFFFFF</td><td>rótulo inativo, claro</td><td class="n">6,32:1</td><td class="ok">passa</td></tr>
+    <tr><td>#1F7A4D sobre #FFFFFF</td><td>rótulo/ícone ativo, claro</td><td class="n">5,32:1</td><td class="ok">passa</td></tr>
+    <tr><td>#1F7A4D sobre #E8F3EC</td><td>cápsula ativa da pílula (D)</td><td class="n">4,67:1</td><td class="ok">passa</td></tr>
+    <tr><td>#A3B0A7 sobre #151B18</td><td>rótulo inativo, escuro</td><td class="n">7,76:1</td><td class="ok">passa</td></tr>
+    <tr><td>#55BE86 sobre #151B18</td><td>ativo, escuro</td><td class="n">7,57:1</td><td class="ok">passa</td></tr>
+    <tr><td>#B4451F sobre #FFFFFF</td><td>ponto de mensagem nova</td><td class="n">5,51:1</td><td class="ok">passa</td></tr>
+    <tr><td>#7E8C85 sobre #FFFFFF</td><td>borda da pílula (elemento)</td><td class="n">3,51:1</td><td class="ok">passa</td></tr>
+    <tr><td>#1F7A4D sobre #CFE9DC</td><td><b>pílula translúcida sobre a aurora</b></td><td class="n">4,14:1</td><td class="nao">reprova</td></tr>
+  </table>
+  <p class="c" style="margin-top:12px">A última linha é o motivo de a pílula ser <b>opaca</b> e não de
+     vidro: sobre a lavagem de aurora o verde cai para 4,14:1 e não passa. Isso também resolve o
+     Android, onde não há desfoque — a mesma superfície sólida nos dois sistemas.</p>
+  <p class="c"><b>Alvos de toque:</b> opção A, 97&nbsp;×&nbsp;48&nbsp;px por aba. Opção B,
+     97&nbsp;×&nbsp;52. Opção D, mínimo 60&nbsp;×&nbsp;50 aberta e 44&nbsp;×&nbsp;42 encolhida (no
+     piso, de propósito: nunca abaixo). Botão de Conversa no cabeçalho, 44&nbsp;×&nbsp;44.</p>
+  <p class="c"><b>Movimento:</b> onde há recolher (C e D), a animação é mola suave de ~260&nbsp;ms. Com
+     “reduzir movimento” do sistema ligado, nada recolhe — a barra fica aberta e parada. É a regra que
+     já vale no resto do app.</p>
+</div>
+
+<!-- ======================= RECOMENDAÇÃO ======================= -->
+<div class="bloco">
+  <h2>O que eu recomendo</h2>
+  <div class="caixa">
+    <h3>D, apoiado no corte da A. E eu desaconselho a C pura.</h3>
+    <ul>
+      <li><b>O corte vem primeiro.</b> Nenhum truque visual conserta seis abas. Diário e Progresso são a
+        mesma casa, e Conversa é destino ocasional com aviso — isso leva a barra a quatro. Sem esse
+        passo, qualquer opção aqui é maquiagem.</li>
+      <li><b>Depois, a pílula (D).</b> Ela entrega a limpeza que você quer, entrega o recolher que você
+        pediu, e paga menos: encolhe em vez de sumir, então ninguém precisa descobrir um gesto para
+        achar a navegação de volta.</li>
+      <li><b>Contra a C pura, com respeito:</b> barra que desaparece por inteiro é a única das quatro em
+        que a pessoa pode ficar sem saída visível. Num app de saúde, onde parte dos pacientes é mais
+        velha ou está usando o celular com uma mão só, isso me preocupa mais do que ganhar 82&nbsp;px.
+        D te dá o mesmo efeito de “a tela respirou” sem esse risco.</li>
+      <li><b>Contra a B:</b> ícone sem rótulo é limpo e caro. Em D você já ganha quase toda a limpeza
+        dela, mas mantém o nome onde ele mais importa, na aba em que você está.</li>
+      <li><b>Se você quiser o mais seguro de todos,</b> fique só na A: quatro abas, rótulo sempre, barra
+        parada. É a opção que nunca surpreende ninguém. É também a menos memorável — e esta é a segunda
+        vez que a barra te incomoda, então acho que vale ir até a D.</li>
+    </ul>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

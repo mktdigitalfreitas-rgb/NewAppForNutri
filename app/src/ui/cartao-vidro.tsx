@@ -18,8 +18,9 @@ const Pressionavel = Animated.createAnimatedComponent(Pressable);
 /**
  * GlassCard — a EXCEÇÃO declarada: o cartão herói sobre a aurora.
  *
- * Desde a Rodada 5 o vidro é material de MOLDURA (`GlassSurface`: barra de
- * abas, cabeçalho, folha) e o conteúdo é sólido (`Card`). Este componente
+ * Desde a Rodada 5 o vidro é material de MOLDURA (`GlassSurface`: hoje a
+ * folha — a barra de abas virou pílula opaca na Rodada 7) e o conteúdo é
+ * sólido (`Card`). Este componente
  * sobrevive para um caso só, e é um por tela: o cartão herói de uma tela que
  * tenha `<Aurora/>` atrás.
  *
@@ -29,14 +30,14 @@ const Pressionavel = Animated.createAnimatedComponent(Pressable);
  * (medida: `textoApagado` sobre ela dá 4.67:1 e passa, contra 3.88:1 sobre a
  * aurora crua) e da borda luminosa. Gastar uma superfície desfocada aqui
  * tomaria a única que o cinto de segurança permite — e ela vale muito mais na
- * barra de abas, onde há conteúdo de verdade passando por baixo.
+ * folha, que abre por cima de conteúdo de verdade.
  *
  * Use SÓ sobre `<Aurora/>`: sobre fundo liso isto vira um cartão desbotado.
  *
  * **A chave de conforto visual também vale aqui** (Rodada 6). Quem escolhe
  * "Sem vidro", ou liga "Reduzir transparência" no aparelho, recebe este cartão
- * **sólido** — mesma forma, mesma sombra, cor de cartão. Seria estranho a barra
- * de abas obedecer à chave e o cartão herói da primeira tela ignorá-la. Ele não
+ * **sólido** — mesma forma, mesma sombra, cor de cartão. Seria estranho a
+ * folha obedecer à chave e o cartão herói da primeira tela ignorá-la. Ele não
  * entra na fila do desfoque para descobrir isso (`useMotivoDoVidro`): o desfoque
  * é um só no app e vale mais na barra, onde há conteúdo passando por baixo.
  */

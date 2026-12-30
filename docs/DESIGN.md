@@ -430,11 +430,16 @@ deslizando sob a barra no tema claro; uma foto branca no escuro), porque é esse
 o par que muda conforme a pessoa rola. Calculado com composição alfa antes da
 fórmula de contraste:
 
+> **Rodada 7:** as duas linhas de "rótulo da aba" abaixo são **história**. A
+> barra de abas deixou de ser moldura de vidro e virou pílula **opaca** — o
+> par que vale hoje está em "A pílula de navegação", mais abaixo. Quem ainda
+> usa moldura de vidro é a `Sheet`.
+
 | par (fundo = moldura sobre o pior conteúdo) | claro | escuro |
 | --- | --- | --- |
 | `texto` / moldura de vidro | 15.58 | 12.84 |
-| `textoFraco` / moldura — **rótulo inativo da aba** | 5.53 | 6.60 |
-| `principal` / moldura — **rótulo ativo da aba** | 4.65 | 6.44 |
+| `textoFraco` / moldura — rótulo inativo da aba (até a Rodada 7) | 5.53 | 6.60 |
+| `principal` / moldura — rótulo ativo da aba (até a Rodada 7) | 4.65 | 6.44 |
 | `textoApagado` / moldura — **reprovado, não usar na moldura** | 4.37 | 4.94 |
 | `principal` / `cartao` — disco "em dia" da faixa (1.4.11) | 5.32 | 7.57 |
 | `bordaForte` / `cartao` — contorno "fora do plano" e traço "sem registro" (1.4.11) | 3.51 | 3.21 |
@@ -463,8 +468,8 @@ quem pediu menos transparência.
 | par (fundo = `molduraOpaca`) | claro | escuro |
 | --- | --- | --- |
 | `texto` / moldura opaca | 17.80 | 15.08 |
-| `textoFraco` / moldura opaca — rótulo inativo da aba | 6.32 | 7.76 |
-| `principal` / moldura opaca — rótulo ativo da aba | 5.32 | 7.57 |
+| `textoFraco` / moldura opaca — ícone de destino em repouso | 6.32 | 7.76 |
+| `principal` / moldura opaca — ícone e rótulo do destino ativo | 5.32 | 7.57 |
 | `textoApagado` / moldura opaca | 4.99 | 5.80 |
 
 Nenhum par piora: quem escolhe "Sem vidro" ganha contraste, não perde. É a
@@ -1127,7 +1132,15 @@ leitor de tela porque repetem a lista logo abaixo. O aviso de que o valor é
 **estimativa** continua ACIMA da lista, e o total continua com `≈` — exigência
 do PRD §2.4, que nenhum arranjo visual tem permissão de remover.
 
-#### O rótulo de aba cortado ("Me…", "Diá…", "Pro…", "Co…")
+#### O rótulo de aba cortado ("Me…", "Diá…", "Pro…", "Co…") — história
+
+> **Superado na Rodada 7.** `src/ui/rotulo-de-aba.tsx` não existe mais:
+> `rotuloDeAba` e `abaOculta` saíram junto com a barra antiga, porque a pílula
+> desenha os próprios itens e só conhece DESTINOS — rota sem destino
+> simplesmente não aparece, sem precisar se esconder. O registro abaixo fica
+> porque explica por que o problema existiu, e porque a lição ("a largura
+> sumia em itens invisíveis") é o motivo de a lista de destinos ser hoje
+> explícita, e não deduzida das rotas.
 
 **A causa não era a fonte: era a largura, e a largura sumia em abas
 invisíveis.** Medido no DOM do build web (Chrome headless, CDP, barra do
@@ -1172,7 +1185,7 @@ muda mais percepção por menos trabalho para a mais cara.
 | `Toast` que não expira | `app/src/ui/toast.tsx` | regra `The Nothing Important Expires Rule`, acima |
 | `IconButton` | `app/src/ui/botao-de-icone.tsx` | alvo de 48/56, quatro variantes, **`rotulo` obrigatório no tipo** — botão sem nome acessível não compila. `FileiraDeIcones` dá o respiro de 12 px entre vizinhos |
 | `GlassSurface` | `app/src/ui/superficie-de-vidro.tsx` | o vidro da moldura, com o cinto inteiro por dentro. Nenhuma tela chama `<BlurView/>` direto |
-| Barra de abas de vidro | `app/src/ui/barra-de-abas.tsx` + os dois `_layout.tsx` | a barra flutua (`position: absolute`) e o conteúdo desliza por baixo. É a maior mudança de percepção da rodada |
+| Barra de abas de vidro | `app/src/ui/barra-de-abas.tsx` + os dois `_layout.tsx` | a barra flutua (`position: absolute`) e o conteúdo desliza por baixo. É a maior mudança de percepção da rodada. **O vidro dela caiu na Rodada 7** (virou pílula opaca); o flutuar ficou |
 | `Sheet` + `ItemDeFolha` | `app/src/ui/folha.tsx` | folha com arrasto (`react-native-gesture-handler`, já instalado), alça, botão de fechar visível, toque fora e confirmação opcional quando há alteração não salva |
 | `AdherenceStrip` | `app/src/ui/faixa-de-aderencia.tsx` | catorze dias, quatro estados por **forma** antes de cor, sem contagem de sequência |
 | Chave de conforto visual | `app/src/tema/vidro.tsx` + Perfil → Aparência | terceira chave, ao lado de tema e movimento. Nasceu com três opções; virou duas na Rodada 6, porque duas delas faziam o mesmo |
@@ -1208,7 +1221,160 @@ acionamento. O que ficou no lugar:
 | `Avatar` | `app/src/ui/avatar.tsx` + `iniciais.ts` + `.test.ts` | iniciais, nunca foto; cor determinística **entre quatro pares medidos** |
 | seção 9 da galeria | `app/app/dev/gallery.tsx` | os quatro itens acima, lado a lado, nos dois temas |
 
-### Ainda não entregues (Rodada 7 em diante)
+### Entregues na Rodada 7 — o corte, e a pílula de navegação
+
+A queixa do dono foi uma frase: a barra de baixo **"está muito poluída"**. Ele
+viu nove telas de proposta (`docs/barra-de-abas-opcoes.html`) e escolheu a
+**opção D, a pílula flutuante**. A recomendação era "D apoiada no corte da A",
+e é isso que está construído: **nenhum truque visual conserta seis destinos**,
+então o corte veio primeiro.
+
+#### O corte: de seis destinos para quatro
+
+| antes | depois | por quê |
+| --- | --- | --- |
+| Hoje, Plano, Diário, Progresso, Conversa, Perfil | **Hoje, Plano, Progresso, Perfil** | HIG e Material falam a mesma coisa: de três a cinco destinos. Em 390 px, seis davam 65 px por aba |
+| Diário era aba | **face de Progresso**, num segmento de 48 px no topo das duas telas | são a mesma casa: "o que eu comi" e "no que deu". A rota continua existindo e endereçável; a barra acende "Progresso" nas duas (`tambem: ['diario']`) |
+| Conversa era aba | **botão redondo no cabeçalho** de todas as quatro telas de destino, com ponto quando há mensagem nova | quem paga o corte é quem usa o app para conversar, e o ponto é a compensação. O botão lê `GET /me/unread` e some quando a chave de mensagens está desligada |
+
+O que se perde, dito sem maquiagem: **os rótulos dos destinos inativos** (só o
+ativo mostra o nome) e **um toque a mais** para quem chegava direto no Diário.
+Quem paga é o paciente novo — menos do que pagaria na opção "só ícone", porque
+o item em que ele está sempre diz o próprio nome.
+
+A porta de uma função desligada continua fechada: `useExigeChave`
+(`app/src/funcionalidades/conta/chave-obrigatoria.ts`) devolve quem abrir
+`/diario` ou `/conversa` sem a chave. Era o `href: null` da aba que fazia isso
+antes, e ele saiu com a barra antiga.
+
+#### A geometria, num lugar só
+
+Tudo em `app/src/tema/respiro.ts`, que é também de onde sai o respiro que as
+31 telas reservam no fim do conteúdo. **Um número só, duas pontas** — foi por
+isso que a altura da barra pôde mudar sem editar tela nenhuma.
+
+| medida | valor | constante |
+| --- | --- | --- |
+| altura da pílula aberta | 62 px (50 do item + 6 + 6) | `ALTURA_DA_PILULA` |
+| altura encolhida | 54 px (42 do item + 12) | `ALTURA_DA_PILULA_ENCOLHIDA` |
+| largura encolhida | 194 px | `LARGURA_DA_PILULA_ENCOLHIDA` |
+| largura aberta | janela − 2 × 20, com teto de 420 px | `larguraDaPilula()` |
+| margem lateral | 20 px | `MARGEM_LATERAL_DA_PILULA` |
+| respiro interno | 6 px | `RESPIRO_DA_PILULA` |
+| chão (acima da área segura) | 12 px | `FOLGA_ABAIXO_DA_PILULA` |
+| **espaço que a barra ocupa** | **74 px** (62 + 12) | `ALTURA_DA_BARRA_DE_ABAS` |
+| folga entre conteúdo e barra | 12 px | `FOLGA_ACIMA_DA_BARRA` |
+| **respiro de baixo de `Screen`/`Tela`** | **86 px + área segura** (era 70 + área segura) | `respiroDaTela()` |
+
+**O respiro segue a pílula ABERTA, de propósito.** Ela encolhe ao rolar, mas se
+o respiro encolhesse junto o fim de toda lista daria um salto a cada rolagem.
+Há teste para isso (`respiro.test.ts`), e também para o piso de toque e para o
+teto de largura.
+
+As **13 telas que passam `comBarraDeAbas={false}`** (as cinco da entrada, as
+sete da ficha de um paciente, e a de relatório) não reservam nada disso: a
+conta só soma a barra no ramo `true`, e o teste cobre os dois ramos. Nenhuma
+delas ganhou vão de uma barra que ali não existe.
+
+#### Contraste da pílula — medido, não estimado
+
+| par | onde | medido | AA |
+| --- | --- | --- | --- |
+| `#1F7A4D` sobre `#E8F3EC` | cápsula do destino ativo, claro | **4,67:1** | passa |
+| `#55BE86` sobre `#17291F` | cápsula do destino ativo, escuro | **6,62:1** | passa |
+| `#55635B` sobre `#FFFFFF` | ícone em repouso, claro | **6,32:1** | passa |
+| `#A3B0A7` sobre `#151B18` | ícone em repouso, escuro | **7,76:1** | passa |
+| `#1F7A4D` sobre `#FFFFFF` | rótulo do ativo, claro | **5,32:1** | passa |
+| `#7E8C85` sobre `#FFFFFF` | borda da pílula (1.4.11, elemento) | **3,51:1** | passa |
+| `#B4451F` sobre `#FFFFFF` | ponto de mensagem nova | **5,51:1** | passa |
+| `#1F7A4D` sobre `#CFE9DC` | **pílula translúcida sobre a aurora** | **4,14:1** | **reprova** |
+
+A última linha é o motivo de a pílula ser **opaca** e não de vidro. Isso
+resolve o Android de quebra, onde não há desfoque: a mesma superfície sólida
+nos dois sistemas, e nenhum número que dependa do que está rolando por baixo.
+
+#### Alvos de toque
+
+| estado | alvo por item |
+| --- | --- |
+| aberta, destino ativo | a largura do próprio conteúdo (ícone + rótulo), com teto para não espremer os outros × 50 px |
+| aberta, destinos em repouso | ≥ 44 px × 50 px (`minWidth: toque.minimo`) |
+| encolhida | 45,5 px × 42 px — o piso declarado, de propósito, e nunca abaixo dele |
+| botão de Conversa no cabeçalho | 48 × 48 px (`toque.confortavel`; a proposta dizia 44, e subir foi de graça) |
+
+#### Movimento: encolhe, não some
+
+| o quê | valor |
+| --- | --- |
+| mola | `molaDaBarra` — `damping: 30, stiffness: 300, mass: 1`, **≈ 260 ms** até o repouso visual, menos de 1% de ultrapassagem |
+| histerese | 6 px na mesma direção para mudar de estado (`PASSO_DE_ROLAGEM`) |
+| sempre aberta perto do topo | até 24 px de rolagem (`LIMIAR_DE_TOPO`), o que inclui o repique de "puxar para atualizar" |
+| rótulo | só no destino ativo; some animando a **largura medida** até zero, em vez de virar reticências |
+
+**Na web, quem responde é `prefers-reduced-motion`, e isso foi medido.** O
+React Native Web devolve **`true`** para `isScreenReaderEnabled()` — ele não
+tem como saber, e erra para o lado cauteloso. Descobri isso vendo a pílula se
+recusar a encolher no build web: do jeito ingênuo, o site publicado ficaria
+sem o recolher para todo mundo, sem ninguém ter pedido. Por isso
+`useLeitorDeTela` só pergunta no nativo; no navegador a decisão fica com
+`prefers-reduced-motion`, que é a preferência que o navegador sabe responder
+de verdade.
+
+**Nada recolhe com "reduzir movimento" ou com leitor de tela ligado**
+(`useBarraParada`): nos dois casos a pílula fica **aberta e parada**. O motivo
+do segundo caso é concreto — um elemento que muda de tamanho enquanto o leitor
+percorre os itens faz o foco escapar da mão de quem navega.
+
+**A pílula encolhe, mas nunca some.** Foi a diferença entre a opção D e a
+opção C (barra que desaparece): num app de saúde, com gente mais velha e gente
+usando o celular com uma mão só, ficar sem navegação visível e ter de
+descobrir um gesto para trazê-la de volta não vale os 82 px ganhos.
+
+#### A barra da nutricionista também mudou
+
+**Sim, ela recebe a mesma pílula** — e a decisão é deliberada. O corte de seis
+para quatro era do lado do paciente; a barra dela já tinha quatro destinos
+(Pacientes, Atividade, Ferramentas, Perfil), então **nenhum destino dela foi
+cortado**: mudou só a forma. Duas navegações diferentes no mesmo binário
+seriam duas explicações para o dono, dois caminhos de acessibilidade para
+manter e dois lugares para um erro se esconder — e a profissional e o paciente
+precisam conseguir falar do mesmo app ao telefone.
+
+#### Arquivos
+
+| peça | arquivo | papel |
+| --- | --- | --- |
+| geometria + respiro | `app/src/tema/respiro.ts` (+ `.test.ts`) | a altura da barra e o vão das telas saem do MESMO número |
+| a pílula | `app/src/ui/barra-de-abas.tsx` | puro: recebe destinos, qual está ativo e um aviso de toque |
+| tipo de destino e qual item acende | `app/src/ui/destinos.ts` (+ `.test.ts`) | `tambem: ['diario']`; tela de dentro não acende item nenhum |
+| regra de encolher | `app/src/ui/recolher.ts` (+ `.test.ts`) | função pura e *worklet*: encolhe descendo, abre subindo, não pisca |
+| fio rolagem → barra | `app/src/ui/recolhimento.tsx` | contexto com valor compartilhado; manipulador de rolagem na thread de UI |
+| "a barra fica parada" | `app/src/tema/leitor-de-tela.ts` + `useBarraParada` | movimento reduzido **ou** leitor de tela |
+| mola | `app/src/tema/movimento.ts` (`molaDaBarra`) | ≈ 260 ms |
+| segmento | `app/src/ui/segmento.tsx` + `app/src/funcionalidades/diario/segmento-da-casa.tsx` | o puro e o que sabe navegar |
+| botão de Conversa | `app/src/ui/botao-de-icone.tsx` (variante `moldura` + `aviso`) + `app/src/funcionalidades/conversa/botao-de-conversa.tsx` | o desenho e o que lê `/me/unread` |
+| porta de função desligada | `app/src/funcionalidades/conta/chave-obrigatoria.ts` | o que o `href: null` fazia |
+| os dois leiautes | `app/app/(paciente)/_layout.tsx`, `app/app/(nutricionista)/_layout.tsx` | declaram destinos; a barra não conhece rota, conhece destino |
+| telas tocadas | `plano`, `perfil`, `progresso`, `diario`, `conversa` do paciente | cabeçalho com o botão, segmento no topo da casa, porta de chave |
+| galeria | `app/app/dev/gallery.tsx`, seção 10 | pílula aberta e encolhida, segmento e botão com ponto, nos dois temas |
+
+**O que saiu:** `app/src/ui/rotulo-de-aba.tsx` inteiro (`rotuloDeAba`,
+`abaOculta`), `FundoDeAbasDeVidro`, `estiloDaBarraDeAbas`, `ALTURA_DA_BARRA`,
+`corDeIcone` e a chave `abas.conversa`. Todos ficaram sem um único chamador
+quando a barra passou a desenhar destinos em vez de rotas, e código sem
+chamador é peso que a próxima pessoa lê achando que vale.
+
+#### Desempenho desta rodada
+
+| o que | como ficou |
+| --- | --- |
+| cálculo do recolher | **thread de UI**, `useAnimatedScrollHandler` + worklet puro: rolar não custa travessia de ponte por quadro |
+| travessias de ponte | **uma por recolhimento** (`useAnimatedReaction` → `setState`), para trocar a regra de leiaute dos itens; nenhuma por quadro |
+| propriedades animadas | `width`, `height` e `opacity`. Largura e altura não são as mais baratas, mas são o efeito pedido, e são duas views por barra — não uma lista |
+| o que foi verificado aqui | `expo export --platform web` constrói; a pílula foi renderizada em Chrome sem janela a 420 px, nos dois temas, aberta e encolhida (prints no relatório da rodada); `tsc`, `eslint` e 172 testes verdes |
+| o que **não** foi medido | fps num Android intermediário com o dedo na tela. Este ambiente não tem aparelho; o orçamento de 60 fps continua sendo a régua, e a medição fica para quem rodar o APK. Se travar, o plano B já está escrito: animar só a largura e deixar a altura fixa em 62 |
+
+### Ainda não entregues (Rodada 8 em diante)
 
 `LineChart`/`BarChart` com a manchete em texto (depende da frase, que é regra
 de negócio do agente funcional), Desfazer de verdade (depende de remoção no

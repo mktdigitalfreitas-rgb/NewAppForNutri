@@ -1392,3 +1392,56 @@ existe `primeiro-conteudo`, cravada pela tela que tem o que mostrar. O
 Para o **designer**: medindo a abertura, rodei `git checkout` na pasta `app/`
 por alguns minutos (13h28–13h32 UTC) sem saber que você estava trabalhando
 nela. Se alguma edição sua desse intervalo sumiu, foi isso. Não farei de novo.
+
+---
+
+## 17. Fechamento da Rodada 7 — designer (30/12/2026)
+
+**A pílula (opção D) com o corte da A, construída.** De seis destinos para
+quatro no lado do paciente: Hoje, Plano, Progresso, Perfil. Diário virou face
+de Progresso (segmento no topo das duas telas) e Conversa virou botão de
+cabeçalho com ponto de mensagem nova. Spec, contrastes e geometria em
+`docs/DESIGN.md`, seção "Entregues na Rodada 7".
+
+**O que mudou de altura.** `ALTURA_DA_BARRA_DE_ABAS` foi de 58 para 74
+(pílula de 62 + 12 de chão), e o respiro de baixo de `Screen`/`Tela` foi de
+**70 + área segura para 86 + área segura**. Ninguém escreveu esse 86 em lugar
+nenhum: a conta continua em `tema/respiro.ts` e as 31 telas a herdaram sem
+edição. As 13 telas com `comBarraDeAbas={false}` não ganharam vão nenhum —
+o ramo `false` não soma barra, e o teste cobre os dois ramos.
+
+**A barra da nutricionista recebeu a mesma pílula**, sem corte de destino
+(ela já tinha quatro). Motivo em DESIGN.md: duas navegações no mesmo binário
+seriam duas explicações e dois caminhos de acessibilidade.
+
+### Edições fora da minha área (arquivo e motivo)
+
+| arquivo | por quê |
+| --- | --- |
+| `app/app/(paciente)/_layout.tsx`, `app/app/(nutricionista)/_layout.tsx` | a barra é o trabalho desta rodada |
+| `app/app/(paciente)/{plano,perfil,progresso,diario}.tsx` | botão de Conversa no cabeçalho e segmento no topo da casa |
+| `app/app/(paciente)/conversa.tsx` | `useExigeChave`: a porta que o `href: null` fechava antes |
+| `app/src/componentes/base.tsx` (`Tela`) | a rolagem precisa ser `Animated.ScrollView` para a barra encolher na thread de UI |
+| `app/src/i18n/pt-BR.ts` | `conversa.abrir`, `conversa.abrirComNovas`, `progresso.evolucao`; saiu `abas.conversa` (sem chamador) |
+| `app/src/funcionalidades/{conversa,diario,conta}/…` | os três invólucros que falam com API/rota; o desenho ficou em `src/ui` |
+
+### Para o engenheiro funcional
+
+1. **`app/app/(paciente)/index.tsx` (Hoje) está na cerca e é a única tela de
+   destino SEM o botão de Conversa.** Falta exatamente isto, no cabeçalho, ao
+   lado do `Badge` de papel:
+   `import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';`
+   e `<BotaoDeConversa />` como último filho da `Linha` do título. Enquanto
+   não entrar, de Hoje não se chega à Conversa.
+2. **`/dev/gallery` está inalcançável** e não foi esta rodada que fez isso:
+   `decidirRota` (`src/estado/rota-inicial.ts`, na sua área) manda para
+   `/entrada/entrar` quem não tem sessão e para a área do papel quem tem —
+   o grupo `dev` não tem exceção. A galeria é onde o fiscal e o dono veem os
+   componentes; uma linha em `decidirRota` (`grupo === 'dev'` → `FICAR`,
+   só com `__DEV__`) resolve.
+3. O botão de Conversa chama `GET /me/unread` ao focar a tela. Se preferir que
+   isso entre numa resposta que você já busca, diga e eu troco a fonte.
+
+### Pedido de dependência
+
+Nenhum. Tudo foi feito com o que já está instalado.

@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALTURA_DA_BARRA_DE_ABAS,
+  ALTURA_DA_PILULA,
+  ALTURA_DA_PILULA_ENCOLHIDA,
+  FOLGA_ABAIXO_DA_PILULA,
   FOLGA_ACIMA_DA_BARRA,
+  LARGURA_DA_PILULA_ENCOLHIDA,
+  LARGURA_MAXIMA_DA_PILULA,
+  MARGEM_LATERAL_DA_PILULA,
+  RESPIRO_DA_PILULA,
+  larguraDaPilula,
   respiroDaTela,
 } from './respiro';
 
 /**
  * O respiro de `Screen`. Uma conta de uma linha que vale para as 31 telas: se
- * ela encolher, o último cartão de toda lista termina debaixo da barra de abas
- * de vidro, que flutua por cima do conteúdo.
+ * ela encolher, o último cartão de toda lista termina debaixo da barra de
+ * abas, que flutua por cima do conteúdo.
  */
 
 const base = 16; // espaco.lg
@@ -48,5 +56,42 @@ describe('respiroDaTela', () => {
     const r = respiroDaTela({ areaSeguraEmbaixo: 0, base });
     expect(r.padding).toBe(base);
     expect(r.gap).toBe(base);
+  });
+});
+
+describe('a geometria da pílula', () => {
+  it('o espaço reservado é a pílula ABERTA mais o chão dela', () => {
+    expect(ALTURA_DA_BARRA_DE_ABAS).toBe(ALTURA_DA_PILULA + FOLGA_ABAIXO_DA_PILULA);
+  });
+
+  it('o respiro da tela segue a pílula aberta, não a encolhida', () => {
+    // Se seguisse a encolhida, o fim de toda lista daria um salto a cada vez
+    // que a barra mudasse de tamanho.
+    const r = respiroDaTela({ areaSeguraEmbaixo: 0, base });
+    expect(r.paddingBottom).toBeGreaterThan(ALTURA_DA_PILULA_ENCOLHIDA + FOLGA_ABAIXO_DA_PILULA);
+  });
+
+  it('a encolhida é menor que a aberta nas duas dimensões', () => {
+    expect(ALTURA_DA_PILULA_ENCOLHIDA).toBeLessThan(ALTURA_DA_PILULA);
+    expect(LARGURA_DA_PILULA_ENCOLHIDA).toBeLessThan(LARGURA_MAXIMA_DA_PILULA);
+  });
+
+  it('num celular comum, a pílula aberta é a tela menos as duas margens', () => {
+    expect(larguraDaPilula(390)).toBe(390 - MARGEM_LATERAL_DA_PILULA * 2);
+  });
+
+  it('em tela ampla ela para de crescer: pílula não vira régua', () => {
+    expect(larguraDaPilula(1440)).toBe(LARGURA_MAXIMA_DA_PILULA);
+  });
+
+  it('em aparelho estreito a aberta nunca fica menor que a encolhida', () => {
+    for (const largura of [200, 240, 320]) {
+      expect(larguraDaPilula(largura)).toBeGreaterThanOrEqual(LARGURA_DA_PILULA_ENCOLHIDA);
+    }
+  });
+
+  it('os quatro itens encolhidos ficam no piso de 44 px de alvo, nunca abaixo', () => {
+    const porItem = (LARGURA_DA_PILULA_ENCOLHIDA - RESPIRO_DA_PILULA * 2) / 4;
+    expect(porItem).toBeGreaterThanOrEqual(44);
   });
 });

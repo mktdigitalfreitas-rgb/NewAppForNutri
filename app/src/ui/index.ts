@@ -21,7 +21,10 @@ export {
   type TamanhoDeIconButton,
 } from './botao-de-icone';
 export { GlassSurface } from './superficie-de-vidro';
-export { FundoDeAbasDeVidro, estiloDaBarraDeAbas, ALTURA_DA_BARRA } from './barra-de-abas';
+export { BarraDeAbasEmPilula } from './barra-de-abas';
+export { destinoAtivo, type DestinoDeAba } from './destinos';
+export { ProvedorDeRecolhimento, useRecolhimentoDaBarra } from './recolhimento';
+export { Segmento, type OpcaoDeSegmento } from './segmento';
 export { Sheet, ItemDeFolha } from './folha';
 export { AdherenceStrip, type DiaDaFaixa } from './faixa-de-aderencia';
 export { Chip } from './chip';
@@ -30,7 +33,6 @@ export { MacroBars, type Macro } from './barras-macro';
 export { ProgressBar } from './barra-progresso';
 export { MacroChips, type ChipDeMacro } from './chips-de-macro';
 export { PlanMealRow } from './linha-de-refeicao';
-export { rotuloDeAba, abaOculta } from './rotulo-de-aba';
 export { AnimatedNumber } from './numero-animado';
 export { Skeleton, SkeletonCartao } from './esqueleto';
 export { EmptyState, type Figura } from './vazio';

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { Chaves, FichaDoPaciente, Usuario } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Etiqueta, Linha, Separador, Tela, Txt } from '@/componentes/base';
+import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { useRecurso } from '@/estado/recurso';
 import { AjusteDeAparencia } from '@/funcionalidades/aparencia/seletor';
 import { RodapeDeVersao } from '@/funcionalidades/conta/rodape-de-versao';
@@ -127,7 +128,13 @@ export default function Perfil() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Txt tipo="titulo">{t('perfil.titulo')}</Txt>
+        {/* A Conversa saiu da barra de abas (Rodada 7) e está no cabeçalho. */}
+        <Linha style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {t('perfil.titulo')}
+          </Txt>
+          <BotaoDeConversa />
+        </Linha>
         {erro ? <Aviso texto={erro} /> : null}
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
         {recado ? <Aviso texto={recado} tipo="ok" /> : null}

@@ -44,6 +44,15 @@ export const mola: WithSpringConfig = { damping: 18, stiffness: 180, mass: 1 };
 export const molaSuave: WithSpringConfig = { damping: 26, stiffness: 120, mass: 1 };
 export const molaViva: WithSpringConfig = { damping: 13, stiffness: 260, mass: 0.9 };
 export const molaPressao: WithSpringConfig = { damping: 20, stiffness: 400, mass: 0.7 };
+/**
+ * A mola da barra de abas que encolhe e volta a abrir.
+ *
+ * ~260 ms até o repouso visual: com `mass: 1`, a frequência natural é
+ * √300 ≈ 17,3 rad/s e o amortecimento 30 / (2·√300) ≈ 0,87, o que dá
+ * 4 / (0,87 · 17,3) ≈ 0,26 s. Menos de 1% de ultrapassagem — a barra chega e
+ * para, não quica. O teto do app é 6%.
+ */
+export const molaDaBarra: WithSpringConfig = { damping: 30, stiffness: 300, mass: 1 };
 
 export type Movimento = {
   /** `true` quando o sistema pede menos movimento. */

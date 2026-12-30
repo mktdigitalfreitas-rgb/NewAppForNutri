@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,7 +12,11 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// Importado do arquivo, e não do índice de `@/ui`: metade dos componentes de
+// `ui/` importa o `Txt` daqui, e passar pelo índice fecharia um ciclo.
+import { useRolagemQueRecolheABarra } from '@/ui/recolhimento';
 import {
   aparenciaDaAderencia,
   espaco,
@@ -288,7 +291,13 @@ export function EtiquetaDeAderencia({ estado }: { estado: EstadoDeAderencia }) {
  *
  * A conta mora em `tema/respiro.ts`, que tem teste e amarra o respiro à altura
  * real da barra: aqui estava `espaco.xxl * 2 + inset`, um 64 que não dizia de
- * onde vinha e que deixaria de cobrir a barra no dia em que ela crescesse.
+ * onde vinha e que deixaria de cobrir a barra no dia em que ela crescesse. Foi
+ * esse amarrado que fez a barra virar pílula sem nenhuma destas telas mudar
+ * uma linha.
+ *
+ * A rolagem é `Animated.ScrollView` porque é ela que encolhe a pílula de
+ * navegação ao descer e a abre ao subir — na thread de UI, sem custo por
+ * quadro. Ver `src/ui/recolhimento.tsx`.
  */
 export function Tela({
   children,
@@ -306,16 +315,19 @@ export function Tela({
 }) {
   const cores = useCores();
   const areaSegura = useSafeAreaInsets();
+  const aoRolar = useRolagemQueRecolheABarra();
   const respiro = respiroDaTela({
     areaSeguraEmbaixo: areaSegura.bottom,
     base: espaco.lg,
     comBarraDeAbas,
   });
   return (
-    <ScrollView
+    <Animated.ScrollView
       style={{ flex: 1, backgroundColor: cores.fundo }}
       contentContainerStyle={[respiro, style]}
       keyboardShouldPersistTaps="handled"
+      onScroll={aoRolar}
+      scrollEventThrottle={16}
       refreshControl={
         onAtualizar ? (
           <RefreshControl
@@ -327,7 +339,7 @@ export function Tela({
       }
     >
       {children}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 

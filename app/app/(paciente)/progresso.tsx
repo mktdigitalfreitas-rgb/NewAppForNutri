@@ -17,6 +17,8 @@ import {
   Vazio,
 } from '@/componentes/base';
 import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
+import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
+import { SegmentoDaCasa } from '@/funcionalidades/diario/segmento-da-casa';
 import { FaixaDeMarcos } from '@/funcionalidades/marcos/cartao-marco';
 import { leituraDePeso, variacaoDaTendencia } from '@/funcionalidades/peso/tendencia';
 import { useRecurso } from '@/estado/recurso';
@@ -126,7 +128,18 @@ export default function Progresso() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Txt tipo="titulo">{t('progresso.titulo')}</Txt>
+        {/*
+          O cabeçalho da casa (Rodada 7): o título, o botão de Conversa — que
+          saiu da barra de abas — e, logo abaixo, o segmento que troca entre as
+          duas faces da mesma casa, Diário e Evolução.
+        */}
+        <Linha style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {t('progresso.titulo')}
+          </Txt>
+          <BotaoDeConversa />
+        </Linha>
+        <SegmentoDaCasa face="evolucao" />
         {erro ? <Aviso texto={erro} /> : null}
 
         {/* Aderência: a faixa de 14 dias, e o mês atrás de um toque */}
