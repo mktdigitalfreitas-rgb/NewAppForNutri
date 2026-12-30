@@ -34,6 +34,20 @@
     },
     "scheme": "nutriapp",
     "newArchEnabled": true,
+    "updates": {
+      "enabled": true,
+      "url": "https://hnehlfnthprertlyqrek.supabase.co/functions/v1/atualizacoes",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "codeSigningCertificate": "./assinatura-de-atualizacoes/certificate.pem",
+      "codeSigningMetadata": {
+        "keyid": "root",
+        "alg": "rsa-v1_5-sha256"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
