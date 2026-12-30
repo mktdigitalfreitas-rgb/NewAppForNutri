@@ -9,6 +9,7 @@ import { CartaoDeAutomacoes } from '@/funcionalidades/automacoes/cartao-automaco
 import { useRecurso } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { t } from '@/i18n';
+import { BotaoDeAjustes } from '@/ui';
 import { espaco, raio, useCores } from '@/tema';
 
 interface Codigo {
@@ -107,7 +108,15 @@ export default function Ferramentas() {
           void respostas.recarregar();
         }}
       >
-        <Txt tipo="titulo">{t('ferramentas.titulo')}</Txt>
+        <Linha style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {t('ferramentas.titulo')}
+          </Txt>
+          <BotaoDeAjustes
+            rotulo={t('ajustes.abrir')}
+            onPress={() => router.push('/(nutricionista)/ajustes')}
+          />
+        </Linha>
         {codigo.erro ? <Aviso texto={codigo.erro} /> : null}
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
         {recado ? <Aviso texto={recado} tipo="ok" /> : null}

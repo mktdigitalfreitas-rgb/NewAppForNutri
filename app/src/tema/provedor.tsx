@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { useColorScheme } from 'react-native';
 import { ProvedorDeVidro, type PreferenciaDeTransparencia } from './vidro';
+import { ProvedorDeVisao } from './visao';
+import type { Visao } from './computador';
 import {
   ContextoDeMovimento,
   ContextoDeTema,
@@ -197,18 +199,23 @@ export function ProvedorDeAparencia({
   tema,
   movimento,
   transparencia,
+  visao,
   aoMudarTema,
   aoMudarMovimento,
   aoMudarTransparencia,
+  aoMudarVisao,
 }: {
   children: ReactNode;
   tema?: PreferenciaDeTema;
   movimento?: PreferenciaDeMovimento;
   /** Terceira chave de conforto visual: desliga o vidro e volta ao opaco. */
   transparencia?: PreferenciaDeTransparencia;
+  /** O leiaute do computador ou a largura de um telefone (Rodada 8). */
+  visao?: Visao;
   aoMudarTema?: (valor: PreferenciaDeTema) => void;
   aoMudarMovimento?: (valor: PreferenciaDeMovimento) => void;
   aoMudarTransparencia?: (valor: PreferenciaDeTransparencia) => void;
+  aoMudarVisao?: (valor: Visao) => void;
 }) {
   return (
     <ProvedorDeTema preferenciaInicial={tema ?? 'sistema'} aoMudar={aoMudarTema}>
@@ -217,7 +224,9 @@ export function ProvedorDeAparencia({
           preferenciaInicial={transparencia ?? 'sistema'}
           aoMudar={aoMudarTransparencia}
         >
-          {children}
+          <ProvedorDeVisao preferenciaInicial={visao ?? 'computador'} aoMudar={aoMudarVisao}>
+            {children}
+          </ProvedorDeVisao>
         </ProvedorDeVidro>
       </ProvedorDeMovimento>
     </ProvedorDeTema>

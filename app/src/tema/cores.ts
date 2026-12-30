@@ -29,6 +29,8 @@ const paleta = {
 
   // Neutros claros
   neve: '#FFFFFF',
+  /** Bisel do aparelho desenhado no modo telefone. Decorativo, de propósito fraco. */
+  biselClaro: '#CBD5CE',
   bruma: '#F4F7F5',
   brumaVerde: '#EAF4EE',
   nevoa: '#F2F4F2',
@@ -40,6 +42,7 @@ const paleta = {
 
   // Neutros escuros
   breu: '#0C1210',
+  biselEscuro: '#232A26',
   breuVerde: '#101A16',
   grafite: '#151B18',
   grafiteClaro: '#1E2420',
@@ -82,10 +85,14 @@ const claro = {
    * Vidro de MOLDURA (folha) — Rodada 5.
    *
    * Na Rodada 7 a barra de abas SAIU daqui: ela virou pílula flutuante e
-   * opaca (`molduraOpaca`), porque sobre a lavagem de aurora o verde ativo
-   * dentro da cápsula cai para 4,14:1 e reprova no AA. Sobrou a folha, que é
-   * onde o vidro sempre fez mais sentido — ela abre POR CIMA de conteúdo de
-   * verdade.
+   * opaca (`molduraOpaca`). O MOTIVO escrito aqui estava errado e o fiscal
+   * achou na Rodada 8: os 4,14:1 são o verde ativo sobre a aurora CRUA, sem
+   * material nenhum por cima — com este vidro de verdade a medição dá 4,72:1 a
+   * 4,83:1, que passa no AA. A pílula continua opaca por motivos que não
+   * dependem daquele número (4,67:1 garantido sobre qualquer fundo, inclusive
+   * foto rolando por baixo; e idêntica no Android, onde não há desfoque).
+   * Sobrou a folha, que é onde o vidro sempre fez mais sentido — ela abre POR
+   * CIMA de conteúdo de verdade.
    *
    * Mais opaco que `cartaoVidro` de propósito, e o motivo é medido: a moldura
    * flutua sobre conteúdo que a pessoa rola, então o pior caso é uma foto
@@ -133,6 +140,14 @@ const claro = {
   sucesso: paleta.verde600,
   sucessoFraco: paleta.verde050,
   neutroFraco: paleta.nevoa,
+  /**
+   * O bisel da moldura de aparelho (modo telefone no computador).
+   *
+   * Não é superfície de conteúdo e não recebe texto nem controle: é enfeite de
+   * baixíssimo contraste (≈1,3:1 sobre `fundo`), para o olho ler "isto é a
+   * borda" sem disputar atenção com o app lá dentro.
+   */
+  aparelho: paleta.biselClaro,
   /** Anel de foco de teclado (2.4.7). Importa sobretudo na web, que é o build publicado. */
   foco: paleta.verde600,
   auroraA: paleta.auroraMenta,
@@ -178,6 +193,7 @@ const escuro: typeof claro = {
   sucesso: paleta.verde400,
   sucessoFraco: '#16291D',
   neutroFraco: paleta.grafiteClaro,
+  aparelho: paleta.biselEscuro,
   foco: paleta.verde400,
   auroraA: paleta.auroraMentaNoite,
   auroraB: paleta.auroraAguaNoite,

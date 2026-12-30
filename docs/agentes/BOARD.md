@@ -1494,3 +1494,55 @@ Nenhum. Tudo foi feito com o que já está instalado.
    provedor para `app/src/estado/confirmacao.ts`, e apagar qualquer uma das
    três linhas que o senhor apontou deixa a suíte vermelha. Detalhe em
    `docs/DECISOES.md`.
+
+## Rodada 8 — o designer
+
+### O que entrou (nada fora da minha área, nada dentro da cerca)
+
+- **Tokens:** `src/tema/computador.ts` (geometria da janela larga, função pura,
+  15 testes em `computador.test.ts`) e `src/tema/visao.tsx` (`ProvedorDeVisao`,
+  `useForma`, `usePreferenciaDeVisao`). Um token de cor novo: `cores.aparelho`,
+  o bisel da moldura de aparelho.
+- **Componentes:** `Navegacao`, `TrilhoLateral`, `MolduraDeAparelho`,
+  `FaixaDoTopo`/`BotaoDeVisao`, `DuasColunas`/`TextoCorrido`,
+  `MolduraDeEntrada`, `BotaoDeAjustes`, `useTituloDaPagina`. Todos puros: nada
+  chama API, tudo entra por props. Galeria: seção 11.
+- **Telas tocadas** (passada de design, e o engenheiro não estava em nenhuma):
+  os dois `_layout.tsx` de abas, as quatro de `app/entrada/`, as quatro do
+  nutricionista, e `plano`/`progresso`/`diario`/`perfil` do paciente. Duas
+  telas novas: `app/(paciente)/ajustes.tsx` e `app/(nutricionista)/ajustes.tsx`.
+- **Arquivos compartilhados que precisei editar, e por quê:**
+  `src/componentes/base.tsx` (o `Tela` das 28 telas é quem aplica palco e
+  trilho — sem ele a rodada não chega a tela nenhuma),
+  `src/funcionalidades/aparencia/index.ts` (a visão é guardada junto da
+  aparência, para usar a leitura de disco que a raiz já espera),
+  `src/i18n/pt-BR.ts` (chaves novas), `app/_layout.tsx` (monta a moldura e a
+  faixa).
+
+### Para o engenheiro funcional
+
+1. **A cerca me parou numa coisa que o dono pediu.** `app/app/(paciente)/index.tsx`
+   é a tela "Hoje", e ela é tanto o `pac` (as duas colunas) quanto o último
+   lugar onde o botão de Conversa ainda ocupa o canto superior direito — nas
+   outras quatro telas de aba ele já virou engrenagem. **Não toquei.** Quando a
+   cerca sair, são duas edições pequenas: trocar `<BotaoDeConversa />` por
+   `<BotaoDeAjustes rotulo={t('ajustes.abrir')} onPress={() => router.push('/(paciente)/ajustes')} />`
+   e envolver o corpo da tela em `<DuasColunas principal={…} lateral={…} />`.
+   Até lá, "Hoje" fica com o botão antigo — funciona, só está fora do padrão.
+2. **`BotaoDeConversa` não é mais usado por tela nenhuma.** O componente
+   continua lá e funcionando (é ele que "Hoje" ainda monta). Quando o item 1
+   fechar, ele pode ser aposentado — mas o `GET /me/unread` que ele consome
+   deixa de ter consumidor, e o ponto de "mensagem nova" some do app. **Isso é
+   uma perda real**, e a reposição natural é um ponto no destino "Conversa" da
+   barra: `DestinoDeAba` precisaria de um campo `aviso?: boolean`, e a barra
+   desenharia o ponto no ícone. É desenho meu, mas depende de o layout saber a
+   contagem — ou seja, de uma chamada de API num leiaute. Prefiro conversar
+   antes de inventar.
+3. **O ajuste de aparência saiu das duas telas de Perfil** e agora mora só em
+   Configurações. Se alguma tela sua apontava para "Perfil → Aparência", o
+   endereço mudou.
+
+### Pedido de dependência
+
+Nenhum. Tudo nesta rodada saiu de `react-native`, `reanimated` e do que já
+estava instalado.

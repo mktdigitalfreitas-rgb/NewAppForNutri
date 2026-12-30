@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>NutriApp no computador — proposta visual</title>
+<style>
+:root{
+  --fundo:#F4F7F5; --auroraA:#CFE9DC; --auroraB:#DCEBF2; --auroraC:#F3E6D6;
+  --cartao:#FFFFFF; --borda:#E3E8E4; --bordaForte:#7E8C85;
+  --texto:#101A14; --fraco:#55635B; --principal:#1F7A4D; --principalFraco:#E8F3EC;
+  --principalEscuro:#17603C; --acento:#9A5616; --acentoFraco:#FBF0E4;
+  --neutro:#F2F4F2; --hover:#E8F0EA;
+  --r-sm:10px; --r-md:16px; --r-lg:22px; --r-xl:28px; --r-xxl:36px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px;
+  --sombra:0 2px 10px rgba(0,0,0,.06);
+  --sombraMedia:0 6px 20px rgba(16,58,38,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#E9EDEA;color:var(--texto);
+  font-family:-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.pagina{max-width:1560px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:34px;letter-spacing:-.8px;margin:0 0 6px}
+h2{font-size:21px;letter-spacing:-.3px;margin:0}
+.sub{color:var(--fraco);font-size:15px;line-height:1.55;max-width:70ch}
+.capa{background:var(--cartao);border:1px solid var(--borda);border-radius:var(--r-xl);
+  padding:28px 32px;margin-bottom:28px;box-shadow:var(--sombra)}
+.capa ul{margin:14px 0 0;padding-left:18px;color:var(--fraco);font-size:14px;line-height:1.7;max-width:80ch}
+.indice{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.indice a{font-size:12.5px;font-weight:600;text-decoration:none;color:var(--principalEscuro);
+  background:var(--principalFraco);border:1px solid #CFE3D7;padding:6px 11px;border-radius:999px}
+.bloco{margin:34px 0}
+.cab{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.id{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.6px;
+  color:#2B3A32;background:#DDE6E0;border:1px solid #CBD6CF;padding:5px 8px;border-radius:7px}
+.nota{color:var(--fraco);font-size:13.5px;line-height:1.6;max-width:92ch;margin:8px 0 14px}
+.moldura{background:var(--cartao);border:1px solid var(--borda);border-radius:14px;
+  box-shadow:var(--sombraMedia);overflow:hidden;position:relative}
+.moldura.w1440{width:1440px;height:900px}
+.moldura.w1024{width:1024px;height:740px}
+.rolagem{overflow-x:auto;padding-bottom:10px}
+.cromo{height:34px;background:#EDF1EE;border-bottom:1px solid var(--borda);display:flex;
+  align-items:center;gap:7px;padding:0 12px;font-size:11px;color:var(--fraco)}
+.pt{width:10px;height:10px;border-radius:999px;background:#D7DEDA}
+.url{margin-left:10px;background:#fff;border:1px solid var(--borda);border-radius:999px;
+  padding:3px 12px;font-size:11px;color:var(--fraco)}
+.tela{position:absolute;top:34px;left:0;right:0;bottom:0;background:var(--fundo);overflow:hidden}
+.aurora:before{content:"";position:absolute;inset:-20% -10% auto -10%;height:70%;
+  background:radial-gradient(60% 70% at 15% 20%,var(--auroraA) 0%,transparent 70%),
+  radial-gradient(50% 60% at 80% 0%,var(--auroraB) 0%,transparent 70%),
+  radial-gradient(40% 50% at 55% 40%,var(--auroraC) 0%,transparent 75%);
+  filter:blur(6px);opacity:.75;pointer-events:none}
+/* --- trilho lateral --- */
+.trilho{position:absolute;left:0;top:0;bottom:0;width:240px;background:rgba(255,255,255,.72);
+  border-right:1px solid var(--borda);backdrop-filter:blur(18px);display:flex;flex-direction:column;
+  padding:20px 14px;gap:4px;z-index:3}
+.trilho.estreito{width:76px;align-items:center;padding:20px 8px}
+.marca{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.logo{width:34px;height:34px;border-radius:12px;flex:none;
+  background:linear-gradient(145deg,#2E9A64,#1F7A4D);box-shadow:0 2px 8px rgba(31,122,77,.28)}
+.marca b{font-size:16px;letter-spacing:-.3px}
+.dest{display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border-radius:14px;
+  color:var(--fraco);font-size:14.5px;font-weight:600;position:relative}
+.dest .ic{width:20px;height:20px;border-radius:6px;background:#CBD6CF;flex:none}
+.dest.on{background:var(--principalFraco);color:var(--principalEscuro)}
+.dest.on .ic{background:var(--principal)}
+.dest.on:before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:4px;
+  border-radius:0 4px 4px 0;background:var(--principal)}
+.dest.hov{background:var(--hover);color:var(--texto);border:1px solid var(--bordaForte);height:46px}
+.dest.foc{outline:3px solid var(--principal);outline-offset:2px;background:#fff}
+.trilho.estreito .dest{width:52px;justify-content:center;padding:0}
+.trilho.estreito .dest span{display:none}
+.trilho.estreito .dest.on:before{left:-8px}
+.botaoPrim{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:999px;
+  background:var(--principal);color:#fff;font-weight:700;font-size:15px;
+  box-shadow:0 4px 14px rgba(31,122,77,.26);margin:6px 2px 16px}
+.rodapeTrilho{margin-top:auto;border-top:1px solid var(--borda);padding-top:12px}
+.quem{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px}
+.av{width:32px;height:32px;border-radius:999px;background:#D7E7DD;color:var(--principalEscuro);
+  display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.quem small{display:block;color:var(--fraco);font-size:11.5px}
+.quem b{font-size:13px}
+/* --- conteudo --- */
+.conteudo{position:absolute;left:240px;right:0;top:0;bottom:0;overflow:hidden}
+.conteudo.estreito{left:76px}
+.faixa{height:68px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--s8);border-bottom:1px solid var(--borda);background:rgba(244,247,245,.8)}
+.faixa h3{margin:0;font-size:22px;letter-spacing:-.4px}
+.faixa .dia{color:var(--fraco);font-size:13px}
+.palco{max-width:1120px;margin:0 auto;padding:24px var(--s8);display:grid;gap:24px}
+.duas{grid-template-columns:360px 1fr}
+.duasP{grid-template-columns:1fr 420px}
+.cartao{background:var(--cartao);border:1px solid var(--borda);border-radius:var(--r-lg);
+  padding:18px;box-shadow:var(--sombra)}
+.cartao h4{margin:0 0 10px;font-size:15px;letter-spacing:-.1px}
+.linhaP{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:var(--r-md)}
+.linhaP+.linhaP{margin-top:2px}
+.linhaP.on{background:var(--principalFraco);box-shadow:inset 3px 0 0 var(--principal)}
+.linhaP.hov{background:var(--hover);border:1px solid var(--bordaForte);padding:10px 11px}
+.linhaP.foc{outline:3px solid var(--principal);outline-offset:2px;background:#fff}
+.linhaP b{font-size:14px;display:block}
+.linhaP small{color:var(--fraco);font-size:11.5px}
+.barra{height:6px;border-radius:999px;background:var(--neutro);overflow:hidden;margin-top:6px}
+.barra i{display:block;height:100%;border-radius:999px;background:var(--principal)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;
+  background:#fff;border:1px solid var(--borda);font-size:12.5px;font-weight:600;color:var(--fraco)}
+.chip.on{background:var(--principalFraco);border-color:#BFDCCB;color:var(--principalEscuro)}
+.busca{height:40px;border:1px solid var(--borda);border-radius:999px;background:#fff;
+  display:flex;align-items:center;padding:0 14px;color:#8A968F;font-size:13px;margin-bottom:12px}
+.aviso{background:var(--acentoFraco);border:1px solid #EBD7BC;border-radius:var(--r-md);
+  padding:12px 14px;font-size:13px;color:#6B3D0F;line-height:1.5}
+.anel{width:148px;height:148px;border-radius:999px;display:grid;place-items:center;
+  background:conic-gradient(var(--principal) 0 72%,#E6EDE9 72% 100%);position:relative;margin:0 auto}
+.anel:after{content:"";position:absolute;inset:14px;border-radius:999px;background:#fff}
+.anel div{position:relative;text-align:center;z-index:1}
+.anel b{font-size:32px;letter-spacing:-1px;display:block}
+.anel small{color:var(--fraco);font-size:11.5px}
+.graf{height:150px;border-radius:var(--r-md);background:linear-gradient(180deg,#F7FAF8,#FFF);
+  border:1px solid var(--borda);position:relative;overflow:hidden}
+.graf svg{position:absolute;inset:0;width:100%;height:100%}
+.refe{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--borda);
+  border-radius:var(--r-md);background:#fff}
+.refe+.refe{margin-top:8px}
+.refe .mk{width:26px;height:26px;border-radius:999px;border:2px solid var(--principal);flex:none}
+.refe .mk.feito{background:var(--principal)}
+.refe b{font-size:14px;display:block}
+.refe small{color:var(--fraco);font-size:12px}
+.prox{box-shadow:0 0 0 2px var(--principal) inset}
+.seg{display:inline-flex;background:var(--neutro);border-radius:999px;padding:3px;gap:3px}
+.seg span{font-size:12.5px;font-weight:600;color:var(--fraco);padding:6px 14px;border-radius:999px}
+.seg span.on{background:#fff;color:var(--texto);box-shadow:var(--sombra)}
+.legenda{position:absolute;background:#101A14;color:#fff;font-size:11px;font-weight:600;
+  padding:5px 9px;border-radius:7px;z-index:9;line-height:1.35;max-width:220px}
+.legenda:after{content:"";position:absolute;width:8px;height:8px;background:#101A14;transform:rotate(45deg)}
+.legenda.e:after{left:-3px;top:11px}
+.legenda.d:after{right:-3px;top:11px}
+.legenda.c:after{left:50%;margin-left:-4px;top:-3px}
+/* --- fichas de decisao --- */
+.cartas{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0 0;max-width:1440px}
+.carta{background:var(--cartao);border:1px solid var(--borda);border-radius:var(--r-md);padding:14px 16px}
+.carta h5{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--fraco)}
+.carta p{margin:0;font-size:13.5px;line-height:1.6}
+.carta.trab{background:#F7FAF8}
+.sel{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;border-radius:999px;
+  padding:4px 10px;background:var(--principalFraco);color:var(--principalEscuro);border:1px solid #CFE3D7}
+.sel.med{background:#FBF4E2;color:#6B5110;border-color:#EADFBE}
+.sel.alto{background:var(--acentoFraco);color:#6B3D0F;border-color:#EBD7BC}
+table.med{border-collapse:collapse;font-size:13px;margin-top:10px;background:#fff;
+  border:1px solid var(--borda);border-radius:10px;overflow:hidden}
+table.med th,table.med td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--borda)}
+table.med th{background:#F7FAF8;font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--fraco)}
+table.med td:last-child{font-variant-numeric:tabular-nums;font-weight:700}
+.ok{color:var(--principalEscuro)}
+.celular{width:300px;border:1px solid var(--borda);border-radius:26px;background:var(--fundo);
+  height:560px;position:relative;overflow:hidden;box-shadow:var(--sombra)}
+.pilula{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;height:58px;width:250px;
+  border-radius:999px;background:rgba(255,255,255,.92);border:1px solid var(--borda);
+  box-shadow:var(--sombraMedia);display:flex;align-items:center;justify-content:space-around;padding:0 14px}
+.pilula i{width:20px;height:20px;border-radius:6px;background:#CBD6CF;display:block}
+.pilula i.on{background:var(--principal)}
+.lado{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.skel{background:linear-gradient(90deg,#EEF2F0,#F7FAF8,#EEF2F0);border-radius:8px;height:12px}
+</style>
+</head>
+<body>
+<div class="pagina">
+<div class="capa">
+  <h1>O site no computador</h1>
+  <p class="sub">Proposta visual para quem abre o NutriApp num monitor. Nada aqui está no código ainda — são
+  desenhos para você escolher. O mesmo código serve o celular, e <b>nenhuma</b> das propostas muda a tela pequena:
+  tudo o que está aqui acontece a partir de 1024 px de largura; abaixo disso o app continua exatamente como está hoje,
+  com a barra de baixo.</p>
+  <ul>
+    <li><b>Os dois papéis têm o mesmo cuidado.</b> Você usa a conta de nutricionista e a de paciente no mesmo computador, então as duas telas foram desenhadas como telas principais — e há um quadro só sobre trocar de papel sem se confundir.</li>
+    <li><b>Largura máxima do conteúdo: 1120 px</b> (explicação no quadro <code>largura</code>).</li>
+    <li>Contraste medido, não estimado: a tabela de valores está no quadro <code>mouse</code>.</li>
+    <li>Cada quadro tem uma ficha: <b>o que melhora</b>, <b>o que custa</b> e <b>quanto trabalho é</b> — se é só arranjo de tela ou se precisa de mexida na parte funcional.</li>
+  </ul>
+  <div class="indice">
+    <a href="#atual">atual</a><a href="#nav">nav</a><a href="#entrada">entrada</a>
+    <a href="#nutri">nutri</a><a href="#pac">pac</a><a href="#nutri1024">nutri1024</a>
+    <a href="#pac1024">pac1024</a><a href="#papeis">papeis</a><a href="#mouse">mouse</a>
+    <a href="#largura">largura</a><a href="#naofazer">naofazer</a>
+  </div>
+</div>
+
+<!-- ============ 1. ATUAL ============ -->
+<div class="bloco" id="atual">
+  <div class="cab"><span class="id">atual</span><h2>Hoje, em 1440 × 900 — o que você viu</h2></div>
+  <p class="nota">Isto não é um desenho: é o que o site devolve agora nessa largura. O formulário de entrada ocupa
+  os 1440 px inteiros — o campo de e-mail tem um metro de comprimento e o olho perde a linha. Depois de entrar,
+  o app vira uma coluna de celular no meio do monitor, com a pílula de navegação flutuando embaixo, longe de tudo.
+  A pílula é gesto de polegar: no computador o polegar não existe, e o mouse tem que descer até o rodapé para trocar de tela.</p>
+  <div class="rolagem">
+  <div class="moldura w1440" style="display:inline-block">
+    <div class="cromo"><span class="pt"></span><span class="pt"></span><span class="pt"></span>
+      <span class="url">mktdigitalfreitas-rgb.github.io/NewAppForNutri/</span></div>
+    <div class="tela" style="display:grid;place-items:center">
+      <div style="width:100%;padding:0 16px">
+        <div style="font-size:30px;font-weight:700;letter-spacing:-.6px">Entrar</div>
+        <div style="color:var(--fraco);font-size:14px;margin:4px 0 20px">Acompanhamento nutricional com o seu nutricionista.</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px">E-mail</div>
+        <div style="height:48px;border:1px solid var(--borda);border-radius:999px;background:#fff;display:flex;align-items:center;padding:0 18px;color:#8A968F;font-size:14px">voce@exemplo.com</div>
+        <div style="font-size:13px;font-weight:700;margin:14px 0 6px">Senha</div>
+        <div style="height:48px;border:1px solid var(--borda);border-radius:999px;background:#fff;display:flex;align-items:center;padding:0 18px;color:#8A968F;font-size:14px">a sua senha</div>
+        <div style="height:48px;border-radius:999px;background:#8FBCA2;color:#fff;display:grid;place-items:center;font-weight:600;margin-top:16px">Entrar</div>
+        <div style="text-align:center;color:var(--fraco);font-size:13px;margin:14px 0 8px">Primeira vez aqui?</div>
+        <div style="height:48px;border-radius:999px;background:#fff;border:1px solid var(--borda);display:grid;place-items:center;font-weight:700;color:var(--principal)">Tenho um Código do Profissional</div>
+        <div style="text-align:center;margin-top:18px;font-weight:700;color:var(--principal);font-size:14px">Sou nutricionista e quero criar minha conta</div>
+      </div>
+    </div>
+    <div class="legenda c" style="left:560px;top:300px">campo de 1408 px de largura: o olho não acompanha a linha</div>
+    <div class="legenda c" style="left:1080px;top:120px">1440 px de tela, 0 px de uso</div>
+  </div>
+  </div>
+</div>
+
+<!-- ============ 2. NAV ============ -->
+<div class="bloco" id="nav">
+  <div class="cab"><span class="id">nav</span><h2>Para onde vai a navegação</h2></div>
+  <p class="nota">A proposta: <b>a pílula vira trilho lateral à esquerda</b> a partir de 1024 px. Os mesmos quatro
+  destinos de cada papel, na mesma ordem, com os mesmos ícones e as mesmas palavras — ninguém reaprende nada.
+  O trilho fica fixo: trocar de tela é um movimento curto do mouse, sempre no mesmo lugar, e o destino atual
+  está visível o tempo todo. Em baixo do trilho fica quem você é, que no computador é informação necessária
+  (veja o quadro <code>papeis</code>).</p>
+  <div class="lado">
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fraco);margin-bottom:8px">PACIENTE — trilho 240 px (≥ 1200)</div>
+      <div style="width:240px;height:460px;position:relative;border:1px solid var(--borda);border-radius:14px;background:var(--fundo);overflow:hidden">
+        <div class="trilho" style="position:absolute">
+          <div class="marca"><div class="logo"></div><b>NutriApp</b></div>
+          <div class="botaoPrim">+ &nbsp;Registrar</div>
+          <div class="dest on"><i class="ic"></i><span>Hoje</span></div>
+          <div class="dest"><i class="ic"></i><span>Plano</span></div>
+          <div class="dest"><i class="ic"></i><span>Progresso</span></div>
+          <div class="dest"><i class="ic"></i><span>Perfil</span></div>
+          <div class="rodapeTrilho"><div class="quem"><div class="av">MF</div><div><b>Marcos</b><small>Paciente</small></div></div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fraco);margin-bottom:8px">NUTRICIONISTA — trilho 240 px</div>
+      <div style="width:240px;height:460px;position:relative;border:1px solid var(--borda);border-radius:14px;background:var(--fundo);overflow:hidden">
+        <div class="trilho" style="position:absolute">
+          <div class="marca"><div class="logo"></div><b>NutriApp</b></div>
+          <div class="botaoPrim">+ &nbsp;Novo paciente</div>
+          <div class="dest on"><i class="ic"></i><span>Pacientes</span></div>
+          <div class="dest"><i class="ic"></i><span>Atividade</span></div>
+          <div class="dest"><i class="ic"></i><span>Ferramentas</span></div>
+          <div class="dest"><i class="ic"></i><span>Perfil</span></div>
+          <div class="rodapeTrilho"><div class="quem"><div class="av">AF</div><div><b>Ana</b><small>Nutricionista</small></div></div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fraco);margin-bottom:8px">1024–1199 — trilho de 76 px, só ícone</div>
+      <div style="width:76px;height:460px;position:relative;border:1px solid var(--borda);border-radius:14px;background:var(--fundo);overflow:hidden">
+        <div class="trilho estreito" style="position:absolute">
+          <div class="logo" style="margin-bottom:14px"></div>
+          <div class="botaoPrim" style="width:48px;padding:0;margin:0 0 14px">+</div>
+          <div class="dest on"><i class="ic"></i><span>Hoje</span></div>
+          <div class="dest"><i class="ic"></i><span>Plano</span></div>
+          <div class="dest"><i class="ic"></i><span>Progresso</span></div>
+          <div class="dest"><i class="ic"></i><span>Perfil</span></div>
+          <div class="rodapeTrilho" style="width:100%;display:grid;place-items:center"><div class="av">MF</div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fraco);margin-bottom:8px">&lt; 1024 — não muda nada</div>
+      <div class="celular" style="height:460px;width:260px">
+        <div style="padding:18px 16px"><div style="font-size:20px;font-weight:700">Hoje</div>
+          <div class="skel" style="width:70%;margin-top:14px"></div>
+          <div class="skel" style="width:90%;margin-top:10px;height:70px"></div>
+          <div class="skel" style="width:90%;margin-top:10px;height:70px"></div></div>
+        <div class="pilula" style="width:220px"><i class="on"></i><i></i><i style="width:40px;height:40px;border-radius:999px;background:var(--principal)"></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+  <p class="nota" style="margin-top:16px"><b>A largura intermediária, onde nenhuma forma é obviamente certa.</b>
+  Entre 1024 e 1199 px (notebook pequeno, janela encostada em metade da tela) o trilho de 240 px come um quinto
+  da largura e sobra pouco para duas colunas. A escolha: trilho de <b>76 px só com ícone</b>, rótulo aparecendo
+  ao parar o mouse em cima e lido normalmente por leitor de tela; o conteúdo volta a uma coluna só.
+  O corte em 1024 não é arbitrário: é onde duas colunas de conteúdo (uma lista de 360 e uma ficha de ~620)
+  ainda caberiam sem apertar, e é a largura de um iPad deitado — abaixo disso, polegar; acima, mouse.
+  Entre 900 e 1023 px fica a <b>zona de ninguém</b>: tela larga demais para a pílula parecer natural, estreita
+  demais para o trilho. Proposta: manter a pílula até 1023 e aceitar que essa faixa é imperfeita. É melhor do que
+  um terceiro leiaute que ninguém testa.</p>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>Navegação sempre à vista e sempre no mesmo lugar, no canto que o mouse alcança sem atravessar a tela. Sobra o rodapé inteiro para conteúdo. Dá lugar fixo para "quem sou eu agora", que no celular não existe.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Duas formas de navegação no mesmo código, com dois conjuntos de estados para testar. O botão "+" central perde o palco de ator principal e vira um botão comum no topo do trilho — ganha clareza, perde encanto.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel">Só arranjo</span> Os destinos, ícones e rotas são os mesmos; muda a casca que os desenha. Mexe no layout de abas dos dois papéis e num componente novo de trilho. Não toca em API nem em regra de negócio.</p></div>
+  </div>
+</div>
+<!-- ============ 3. ENTRADA ============ -->
+<div class="bloco" id="entrada">
+  <div class="cab"><span class="id">entrada</span><h2>A tela de entrada no computador — 1440 × 900</h2></div>
+  <p class="nota">É a primeira coisa que qualquer pessoa vê, e hoje é um formulário de celular esticado no vazio.
+  Proposta: <b>tela dividida</b>. À esquerda, uma faixa calma com a aurora, o nome e uma frase do que o app é —
+  espaço que existe no monitor e não existe no celular, usado para dizer quem somos, sem propaganda.
+  À direita, o mesmo formulário de sempre, <b>limitado a 400 px</b>, centrado verticalmente, com o primeiro campo
+  já em foco para quem só usa teclado. No celular a faixa da esquerda simplesmente não aparece e a tela volta ao que é hoje.</p>
+  <div class="rolagem">
+  <div class="moldura w1440" style="display:inline-block">
+    <div class="cromo"><span class="pt"></span><span class="pt"></span><span class="pt"></span><span class="url">NewAppForNutri — Entrar</span></div>
+    <div class="tela" style="display:grid;grid-template-columns:46% 54%">
+      <div class="aurora" style="position:relative;background:#EAF4EE;border-right:1px solid var(--borda);padding:56px;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="position:relative;display:flex;align-items:center;gap:12px"><div class="logo" style="width:42px;height:42px"></div><b style="font-size:20px">NutriApp</b></div>
+        <div style="position:relative">
+          <div style="font-size:40px;font-weight:700;letter-spacing:-1.3px;line-height:1.15;max-width:15ch">O seu acompanhamento, dia após dia.</div>
+          <div style="color:var(--fraco);font-size:16px;line-height:1.6;max-width:42ch;margin-top:16px">
+            Registre o que comeu, acompanhe o seu plano e converse com a sua nutricionista. No celular ou aqui, no computador.</div>
+          <svg width="340" height="120" style="margin-top:28px" aria-hidden="true">
+            <path d="M0 95 C 60 85, 90 50, 140 55 S 230 30, 280 22 S 330 18, 340 16" fill="none" stroke="#1F7A4D" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+            <circle cx="140" cy="55" r="6" fill="#1F7A4D"/><circle cx="280" cy="22" r="6" fill="#1F7A4D"/>
+          </svg>
+        </div>
+        <div style="position:relative;color:var(--fraco);font-size:12.5px">Seus dados ficam com você e com a sua nutricionista.</div>
+      </div>
+      <div style="display:grid;place-items:center;padding:40px">
+        <div style="width:400px">
+          <div style="font-size:30px;font-weight:700;letter-spacing:-.7px">Entrar</div>
+          <div style="color:var(--fraco);font-size:14px;margin:6px 0 24px">Acompanhamento nutricional com o seu nutricionista.</div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px">E-mail</div>
+          <div style="height:50px;border:1px solid var(--borda);border-radius:999px;background:#fff;display:flex;align-items:center;padding:0 18px;color:#8A968F;font-size:15px;outline:3px solid var(--principal);outline-offset:2px">voce@exemplo.com</div>
+          <div style="font-size:13px;font-weight:700;margin:16px 0 6px">Senha</div>
+          <div style="height:50px;border:1px solid var(--borda);border-radius:999px;background:#fff;display:flex;align-items:center;padding:0 18px;color:#8A968F;font-size:15px">a sua senha</div>
+          <div style="height:50px;border-radius:999px;background:var(--principal);color:#fff;display:grid;place-items:center;font-weight:700;margin-top:20px;box-shadow:0 4px 14px rgba(31,122,77,.26)">Entrar</div>
+          <div style="text-align:center;color:var(--fraco);font-size:13px;margin:18px 0 10px">Primeira vez aqui?</div>
+          <div style="height:50px;border-radius:999px;background:#fff;border:1px solid var(--borda);display:grid;place-items:center;font-weight:700;color:var(--principalEscuro)">Tenho um Código do Profissional</div>
+          <div style="text-align:center;margin-top:20px;font-weight:700;color:var(--principalEscuro);font-size:14px;text-decoration:underline;text-underline-offset:3px">Sou nutricionista e quero criar minha conta</div>
+        </div>
+      </div>
+    </div>
+    <div class="legenda d" style="left:430px;top:420px">espaço que o celular não tem,<br>usado para dizer o que o app é</div>
+    <div class="legenda e" style="left:1130px;top:250px">formulário com 400 px,<br>o mesmo do celular</div>
+    <div class="legenda e" style="left:1130px;top:330px">foco visível: anel de 3 px<br>no primeiro campo</div>
+  </div>
+  </div>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>Deixa de parecer um site quebrado. Diz em três segundos o que é o produto para quem chega pelo link da nutricionista, e o formulário fica com largura de formulário.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Um texto e uma ilustração a mais para manter (e traduzir, se um dia houver outra língua). Se a frase virar propaganda, estraga o tom calmo — tem que ficar sóbria.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel">Só arranjo</span> Metade da tela nova e um limite de largura no formulário que já existe. A parte funcional (entrar, código do profissional, cadastro) não muda em nada.</p></div>
+  </div>
+</div>
+
+<!-- ============ 4. NUTRI ============ -->
+<div class="bloco" id="nutri">
+  <div class="cab"><span class="id">nutri</span><h2>Nutricionista: a lista e a ficha juntas — 1440 × 900</h2></div>
+  <p class="nota">A resposta preguiçosa seria esticar os cartões da lista até a borda: a mesma informação, só que
+  com mais ar. O que o computador permite de verdade é <b>não perder a lista a cada clique</b>. Lista à esquerda
+  (360 px, fixa, com busca e filtros), ficha aberta à direita. Clicar num paciente troca só o lado direito;
+  a lista continua ali, com o paciente aberto marcado. Passar de um paciente para o outro vira um clique,
+  não "abrir, ler, voltar, procurar de novo".</p>
+  <p class="nota">Dentro da ficha, as abas do paciente (Resumo, Diário, Plano, Progresso, Energia, Conversa, Relatório)
+  viram um segmento no topo da coluna direita. A lista nunca sai da tela. <b>Nada aqui compara pacientes:</b>
+  a barra de adesão é de cada um com o plano dele, não há ordenação por desempenho nem cor de alarme — quem precisa
+  de atenção aparece em primeiro com uma etiqueta neutra, do mesmo jeito que no celular.</p>
+  <div class="rolagem">
+  <div class="moldura w1440" style="display:inline-block">
+    <div class="cromo"><span class="pt"></span><span class="pt"></span><span class="pt"></span><span class="url">NewAppForNutri — Pacientes</span></div>
+    <div class="tela aurora">
+      <div class="trilho">
+        <div class="marca"><div class="logo"></div><b>NutriApp</b></div>
+        <div class="botaoPrim">+ &nbsp;Novo paciente</div>
+        <div class="dest on"><i class="ic"></i><span>Pacientes</span></div>
+        <div class="dest"><i class="ic"></i><span>Atividade</span></div>
+        <div class="dest"><i class="ic"></i><span>Ferramentas</span></div>
+        <div class="dest"><i class="ic"></i><span>Perfil</span></div>
+        <div class="rodapeTrilho"><div class="quem"><div class="av">AF</div><div><b>Ana Freitas</b><small>Nutricionista</small></div></div></div>
+      </div>
+      <div class="conteudo">
+        <div class="faixa"><h3>Pacientes</h3><span class="dia">terça, 30 de dezembro</span></div>
+        <div class="palco duas" style="align-items:start">
+          <div>
+            <div class="aviso" style="margin-bottom:12px"><b>Precisa de você hoje</b><br>2 pacientes com mensagem sem resposta · 1 pediu para entrar</div>
+            <div class="busca">Procurar &nbsp;<span style="opacity:.7">nome do paciente</span></div>
+            <div style="display:flex;gap:6px;margin-bottom:12px"><span class="chip on">Todos</span><span class="chip">Precisam de atenção</span><span class="chip">Pedidos</span></div>
+            <div class="cartao" style="padding:8px">
+              <div class="linhaP on"><div class="av">JM</div><div style="flex:1"><b>Joana Martins</b><small>Adesão ao plano nesta semana</small><div class="barra"><i style="width:82%"></i></div></div></div>
+              <div class="linhaP hov"><div class="av">RC</div><div style="flex:1"><b>Rafael Costa</b><small>1 sem resposta</small><div class="barra"><i style="width:64%"></i></div></div></div>
+              <div class="linhaP"><div class="av">LS</div><div style="flex:1"><b>Lúcia Souza</b><small>último registro há 4 dias</small><div class="barra"><i style="width:35%"></i></div></div></div>
+              <div class="linhaP"><div class="av">PA</div><div style="flex:1"><b>Paulo Andrade</b><small>pediu para entrar</small><div class="barra"><i style="width:0%"></i></div></div></div>
+              <div class="linhaP"><div class="av">MF</div><div style="flex:1"><b>Marcos Freitas</b><small>sem objetivo anotado</small><div class="barra"><i style="width:71%"></i></div></div></div>
+              <div class="linhaP"><div class="av">CT</div><div style="flex:1"><b>Carla Teixeira</b><small>Adesão ao plano nesta semana</small><div class="barra"><i style="width:58%"></i></div></div></div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+              <div class="av" style="width:48px;height:48px;font-size:16px">JM</div>
+              <div style="flex:1"><div style="font-size:21px;font-weight:700;letter-spacing:-.4px">Joana Martins</div>
+                <div style="color:var(--fraco);font-size:13px">Objetivo: manter o peso com mais energia · desde março</div></div>
+              <div class="chip">Mensagem</div><div class="chip on">Editar plano</div>
+            </div>
+            <div class="seg" style="margin-bottom:14px"><span class="on">Resumo</span><span>Diário</span><span>Plano</span><span>Progresso</span><span>Energia</span><span>Relatório</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <div class="cartao"><h4>Adesão nesta semana</h4>
+                <div class="anel" style="width:120px;height:120px"><div><b>82%</b><small>do plano dela</small></div></div></div>
+              <div class="cartao"><h4>Peso</h4>
+                <div style="font-size:34px;font-weight:700;letter-spacing:-1px">68,4 <span style="font-size:15px;color:var(--fraco)">kg</span></div>
+                <div style="color:var(--fraco);font-size:12.5px;margin-bottom:8px">em 28 de dezembro</div>
+                <div class="graf" style="height:92px"><svg viewBox="0 0 300 92" preserveAspectRatio="none"><path d="M0 60 C40 56, 70 64, 110 52 S 190 44, 230 40 S 280 34, 300 32" fill="none" stroke="#1F7A4D" stroke-width="2.5"/></svg></div></div>
+            </div>
+            <div class="cartao" style="margin-top:14px"><h4>Últimos registros</h4>
+              <div class="refe"><div class="mk feito"></div><div style="flex:1"><b>Almoço · arroz, feijão, frango, salada</b><small>ontem, 12h40 · 620 kcal</small></div></div>
+              <div class="refe"><div class="mk feito"></div><div style="flex:1"><b>Café da manhã · pão integral, ovo, café</b><small>ontem, 7h15 · 340 kcal</small></div></div>
+              <div class="refe"><div class="mk"></div><div style="flex:1"><b>Jantar não registrado</b><small>ontem</small></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legenda d" style="left:24px;top:470px">a lista nunca sai da tela;<br>o paciente aberto fica marcado</div>
+    <div class="legenda c" style="left:600px;top:84px">à direita: as abas da ficha viram segmento, dentro da mesma tela</div>
+    <div class="legenda d" style="left:24px;top:370px">passagem do mouse: fundo + contorno,<br>não só uma sombrinha</div>
+  </div>
+  </div>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>O trabalho real da nutricionista é comparar o que ela vê na ficha com quem está esperando. Hoje são dois cliques e uma rolagem por paciente; aqui é um clique e o contexto nunca se perde.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Duas telas que hoje são independentes passam a viver juntas: qual paciente está aberto vira um estado a mais, e precisa funcionar com o botão "voltar" do navegador e com link copiado. É a parte mais cara da proposta inteira.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel alto">Precisa do lado funcional</span> A ficha hoje é uma rota própria (<code>/paciente/[id]</code>); mostrá-la ao lado da lista exige a rota saber viver dentro de um painel. Estimativa honesta: a maior das peças desta proposta.</p></div>
+  </div>
+</div>
+<!-- ============ 5. PAC ============ -->
+<div class="bloco" id="pac">
+  <div class="cab"><span class="id">pac</span><h2>Paciente: o dia e o gráfico lado a lado — 1440 × 900</h2></div>
+  <p class="nota">A tela do paciente no computador não é a versão pobre da outra. No celular, "Hoje" é uma pilha:
+  o anel, depois o plano, depois a água, depois o peso — e o progresso da semana mora noutra tela.
+  No monitor cabem <b>duas colunas</b>: à esquerda o dia (o plano de hoje, refeição por refeição, que é onde a pessoa
+  age), à direita uma coluna de acompanhamento com o anel do dia, a semana e o gráfico de peso — <b>o que hoje
+  exige trocar de tela</b>. Ver o que comeu e a linha da semana ao mesmo tempo é exatamente a leitura que o
+  celular não comporta.</p>
+  <p class="nota">Tom: nada de vermelho, nada de "você falhou". A refeição ainda não registrada é um círculo vazio
+  com contorno, não um alerta; o anel passando da meta muda de tom, não de humor. É saúde, não academia.</p>
+  <div class="rolagem">
+  <div class="moldura w1440" style="display:inline-block">
+    <div class="cromo"><span class="pt"></span><span class="pt"></span><span class="pt"></span><span class="url">NewAppForNutri — Hoje</span></div>
+    <div class="tela aurora">
+      <div class="trilho">
+        <div class="marca"><div class="logo"></div><b>NutriApp</b></div>
+        <div class="botaoPrim">+ &nbsp;Registrar</div>
+        <div class="dest on"><i class="ic"></i><span>Hoje</span></div>
+        <div class="dest"><i class="ic"></i><span>Plano</span></div>
+        <div class="dest"><i class="ic"></i><span>Progresso</span></div>
+        <div class="dest"><i class="ic"></i><span>Perfil</span></div>
+        <div class="rodapeTrilho"><div class="quem"><div class="av">MF</div><div><b>Marcos Freitas</b><small>Paciente</small></div></div></div>
+      </div>
+      <div class="conteudo">
+        <div class="faixa"><div><h3>Bom dia, Marcos</h3></div>
+          <div style="display:flex;align-items:center;gap:10px"><span class="chip">Dia anterior</span><span class="dia">terça, 30 de dezembro</span><span class="chip">Conversa</span></div></div>
+        <div class="palco duasP" style="align-items:start">
+          <div>
+            <div class="cartao">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+                <h4 style="margin:0">Plano de hoje</h4><small style="color:var(--fraco);font-size:12px">do seu nutricionista</small></div>
+              <div class="refe"><div class="mk feito"></div><div style="flex:1"><b>Café da manhã</b><small>pão integral, ovo, café · 340 kcal previstas</small></div><span class="chip">Registrado</span></div>
+              <div class="refe"><div class="mk feito"></div><div style="flex:1"><b>Lanche da manhã</b><small>iogurte e fruta · 180 kcal previstas</small></div><span class="chip">Registrado</span></div>
+              <div class="refe prox"><div class="mk"></div><div style="flex:1"><b>Almoço</b><small>arroz, feijão, proteína, salada · 620 kcal previstas</small></div><span class="chip on">a seguir</span></div>
+              <div class="refe"><div class="mk"></div><div style="flex:1"><b>Lanche da tarde</b><small>castanhas · 150 kcal previstas</small></div><span class="chip">Registrar</span></div>
+              <div class="refe"><div class="mk"></div><div style="flex:1"><b>Jantar</b><small>sopa de legumes com frango · 480 kcal previstas</small></div><span class="chip">Registrar</span></div>
+            </div>
+            <div class="cartao" style="margin-top:16px"><h4>Rotina</h4>
+              <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="chip on">Água · 6 de 8 copos</span><span class="chip">Caminhada · meta: 30 min</span><span class="chip">Dormir cedo</span></div>
+            </div>
+            <div class="cartao" style="margin-top:16px;background:var(--principalFraco);border-color:#CFE3D7">
+              <h4 style="color:var(--principalEscuro)">Orientação do seu nutricionista</h4>
+              <p style="margin:0;font-size:13.5px;line-height:1.6;color:#20352A;max-width:62ch">Capriche na salada do almoço nesta semana e tente beber um copo d'água antes de cada refeição. Qualquer dúvida, me chame na conversa.</p>
+            </div>
+          </div>
+          <div>
+            <div class="cartao" style="text-align:center">
+              <h4 style="text-align:left">Meta do dia</h4>
+              <div class="anel"><div><b>520</b><small>de 1 800 kcal</small></div></div>
+              <div style="color:var(--fraco);font-size:12.5px;margin-top:10px">2 de 5 refeições do plano</div>
+            </div>
+            <div class="cartao" style="margin-top:16px"><h4>Sua semana</h4>
+              <div class="graf"><svg viewBox="0 0 380 150" preserveAspectRatio="none">
+                <g fill="#CFE9DC">
+                  <rect x="14" y="52" width="36" height="98" rx="8"/><rect x="64" y="38" width="36" height="112" rx="8"/>
+                  <rect x="114" y="66" width="36" height="84" rx="8"/><rect x="164" y="30" width="36" height="120" rx="8"/>
+                  <rect x="214" y="58" width="36" height="92" rx="8"/><rect x="264" y="44" width="36" height="106" rx="8"/>
+                </g><rect x="314" y="86" width="36" height="64" rx="8" fill="#1F7A4D"/></svg></div>
+              <div style="display:flex;justify-content:space-between;color:var(--fraco);font-size:11px;margin-top:6px">
+                <span>qua</span><span>qui</span><span>sex</span><span>sáb</span><span>dom</span><span>seg</span><span>hoje</span></div>
+              <div style="margin-top:10px;font-size:13px;color:var(--fraco)">5 dias seguidos registrando. </div>
+            </div>
+            <div class="cartao" style="margin-top:16px"><h4>Peso</h4>
+              <div style="font-size:34px;font-weight:700;letter-spacing:-1px">81,2 <span style="font-size:15px;color:var(--fraco)">kg</span></div>
+              <div style="color:var(--fraco);font-size:12.5px;margin-bottom:8px">em 28 de dezembro</div>
+              <div class="graf" style="height:80px"><svg viewBox="0 0 380 80" preserveAspectRatio="none"><path d="M0 24 C50 28, 90 20, 140 34 S 240 44, 300 50 S 360 56, 380 58" fill="none" stroke="#1F7A4D" stroke-width="2.5"/></svg></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legenda c" style="left:560px;top:84px">à esquerda: a coluna da ação, onde a pessoa marca o que comeu</div>
+    <div class="legenda d" style="left:24px;top:400px">à direita: o acompanhamento<br>que hoje exige abrir outra tela</div>
+    <div class="legenda d" style="left:24px;top:500px">o gráfico da semana ao lado<br>do dia, não depois dele</div>
+  </div>
+  </div>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>A pessoa vê a causa e o efeito na mesma tela: o que registrou hoje e como a semana está indo. Hoje isso são duas telas e nenhuma memória entre elas.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Conteúdo que vive em "Progresso" aparece também em "Hoje", e as duas telas podem divergir se alguém mexer numa e esquecer a outra. O remédio é a coluna direita reusar os mesmos cartões, não cópias.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel">Só arranjo</span> Conferi o código: a chamada <code>/me/today</code> já devolve o plano do dia, os totais, o peso <i>e</i> o resumo da semana numa resposta só. Tudo o que a coluna da direita mostra já está no aparelho — falta só desenhá-lo. Nenhum pedido ao lado funcional.</p></div>
+  </div>
+</div>
+<!-- ============ 6. NUTRI1024 ============ -->
+<div class="bloco" id="nutri1024">
+  <div class="cab"><span class="id">nutri1024</span><h2>Nutricionista em 1024 — a transição</h2></div>
+  <p class="nota">Aos 1024 px o trilho encolhe para 76 px (só ícone) e as duas colunas <b>não cabem com folga</b>:
+  360 + 620 + respiros passa de 1024. Em vez de espremer as duas, a ficha vira <b>sobreposição que desliza sobre a lista</b>,
+  ocupando a direita e deixando a lista visível atrás — o contexto se mantém e nada fica estreito demais para ler.
+  Fechar a ficha (Esc, clique fora, ou o X) devolve a lista inteira.</p>
+  <div class="rolagem">
+  <div class="moldura w1024" style="display:inline-block">
+    <div class="cromo"><span class="pt"></span><span class="pt"></span><span class="pt"></span><span class="url">1024 × 740</span></div>
+    <div class="tela aurora">
+      <div class="trilho estreito">
+        <div class="logo" style="margin-bottom:14px"></div>
+        <div class="botaoPrim" style="width:48px;padding:0;margin:0 0 14px">+</div>
+        <div class="dest on"><i class="ic"></i><span>Pacientes</span></div>
+        <div class="dest"><i class="ic"></i><span>Atividade</span></div>
+        <div class="dest"><i class="ic"></i><span>Ferramentas</span></div>
+        <div class="dest"><i class="ic"></i><span>Perfil</span></div>
+        <div class="rodapeTrilho" style="width:100%;display:grid;place-items:center"><div class="av">AF</div></div>
+      </div>
+      <div class="conteudo estreito">
+        <div class="faixa" style="padding:0 20px"><h3>Pacientes</h3><span class="dia">terça, 30 de dezembro</span></div>
+        <div style="padding:18px 20px">
+          <div class="busca" style="max-width:420px">Procurar &nbsp;<span style="opacity:.7">nome do paciente</span></div>
+          <div class="cartao" style="padding:8px;max-width:420px;opacity:.55">
+            <div class="linhaP"><div class="av">JM</div><div style="flex:1"><b>Joana Martins</b><small>Adesão ao plano nesta semana</small><div class="barra"><i style="width:82%"></i></div></div></div>
+            <div class="linhaP"><div class="av">RC</div><div style="flex:1"><b>Rafael Costa</b><small>1 sem resposta</small><div class="barra"><i style="width:64%"></i></div></div></div>
+            <div class="linhaP"><div class="av">LS</div><div style="flex:1"><b>Lúcia Souza</b><small>último registro há 4 dias</small><div class="barra"><i style="width:35%"></i></div></div></div>
+          </div>
+        </div>
+        <div style="position:absolute;right:0;top:0;bottom:0;width:620px;background:#fff;border-left:1px solid var(--borda);box-shadow:-12px 0 32px rgba(16,58,38,.10);padding:18px 22px">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+            <div class="av" style="width:44px;height:44px;font-size:15px">JM</div>
+            <div style="flex:1"><div style="font-size:19px;font-weight:700">Joana Martins</div>
+              <div style="color:var(--fraco);font-size:12.5px">Objetivo: manter o peso com mais energia</div></div>
+            <div class="chip">Fechar &nbsp;✕</div>
+          </div>
+          <div class="seg" style="margin-bottom:14px"><span class="on">Resumo</span><span>Diário</span><span>Plano</span><span>Progresso</span><span>Relatório</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="cartao"><h4>Adesão nesta semana</h4><div class="anel" style="width:108px;height:108px"><div><b>82%</b><small>do plano dela</small></div></div></div>
+            <div class="cartao"><h4>Peso</h4><div style="font-size:30px;font-weight:700">68,4 <span style="font-size:14px;color:var(--fraco)">kg</span></div>
+              <div class="graf" style="height:74px;margin-top:8px"><svg viewBox="0 0 260 74" preserveAspectRatio="none"><path d="M0 48 C40 44, 70 52, 110 40 S 190 32, 260 26" fill="none" stroke="#1F7A4D" stroke-width="2.5"/></svg></div></div>
+          </div>
+          <div class="cartao" style="margin-top:12px"><h4>Últimos registros</h4>
+            <div class="refe"><div class="mk feito"></div><div style="flex:1"><b>Almoço</b><small>ontem, 12h40 · 620 kcal</small></div></div>
+            <div class="refe"><div class="mk feito"></div><div style="flex:1"><b>Café da manhã</b><small>ontem, 7h15 · 340 kcal</small></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legenda d" style="left:110px;top:470px">a lista continua atrás,<br>no lugar de sempre</div>
+    <div class="legenda d" style="left:110px;top:560px">a ficha entra pela direita;<br>Esc fecha</div>
+  </div>
+  </div>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>Uma forma só de pensar a ficha entre 1024 e 1200: ela sempre vem da direita. Em telas maiores a mesma peça para de sobrepor e vira coluna fixa.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Um comportamento a mais para testar (sobrepõe ou não, conforme a largura). Redimensionar com a ficha aberta tem que trocar de modo sem fechá-la.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel med">Arranjo, se a ficha já estiver em painel</span> Sai de graça junto com o quadro <code>nutri</code>: é o mesmo painel com outra moldura. Sozinho, não vale a pena.</p></div>
+  </div>
+</div>
+
+<!-- ============ 7. PAC1024 ============ -->
+<div class="bloco" id="pac1024">
+  <div class="cab"><span class="id">pac1024</span><h2>Paciente em 1024 — a transição</h2></div>
+  <p class="nota">Aqui a decisão é outra e mais simples: as duas colunas do paciente (plano + acompanhamento)
+  precisam de ~1000 px de conteúdo para respirar. Em 1024, com o trilho, não há. Então <b>volta a uma coluna só</b>,
+  centrada em 680 px, na mesma ordem do celular — anel, plano, semana, peso. Ganha-se o trilho lateral e nada mais.
+  Isso é deliberado: uma coluna confortável é melhor do que duas apertadas.</p>
+  <div class="rolagem">
+  <div class="moldura w1024" style="display:inline-block">
+    <div class="cromo"><span class="pt"></span><span class="pt"></span><span class="pt"></span><span class="url">1024 × 740</span></div>
+    <div class="tela aurora">
+      <div class="trilho estreito">
+        <div class="logo" style="margin-bottom:14px"></div>
+        <div class="botaoPrim" style="width:48px;padding:0;margin:0 0 14px">+</div>
+        <div class="dest on"><i class="ic"></i><span>Hoje</span></div>
+        <div class="dest"><i class="ic"></i><span>Plano</span></div>
+        <div class="dest"><i class="ic"></i><span>Progresso</span></div>
+        <div class="dest"><i class="ic"></i><span>Perfil</span></div>
+        <div class="rodapeTrilho" style="width:100%;display:grid;place-items:center"><div class="av">MF</div></div>
+      </div>
+      <div class="conteudo estreito">
+        <div class="faixa" style="padding:0 20px"><h3>Bom dia, Marcos</h3><span class="dia">terça, 30 de dezembro</span></div>
+        <div style="max-width:680px;margin:0 auto;padding:20px">
+          <div class="cartao" style="display:flex;align-items:center;gap:20px">
+            <div class="anel" style="width:118px;height:118px;margin:0"><div><b>520</b><small>de 1 800 kcal</small></div></div>
+            <div><div style="font-size:15px;font-weight:700;margin-bottom:4px">Meta do dia</div>
+              <div style="color:var(--fraco);font-size:13px">2 de 5 refeições do plano</div>
+              <div style="color:var(--fraco);font-size:13px;margin-top:8px">5 dias seguidos registrando.</div></div>
+          </div>
+          <div class="cartao" style="margin-top:14px"><h4>Plano de hoje</h4>
+            <div class="refe"><div class="mk feito"></div><div style="flex:1"><b>Café da manhã</b><small>340 kcal previstas</small></div></div>
+            <div class="refe prox"><div class="mk"></div><div style="flex:1"><b>Almoço</b><small>620 kcal previstas</small></div><span class="chip on">a seguir</span></div>
+            <div class="refe"><div class="mk"></div><div style="flex:1"><b>Jantar</b><small>480 kcal previstas</small></div></div>
+          </div>
+          <div class="cartao" style="margin-top:14px"><h4>Sua semana</h4>
+            <div class="graf" style="height:110px"><svg viewBox="0 0 600 110" preserveAspectRatio="none">
+              <g fill="#CFE9DC"><rect x="20" y="38" width="56" height="72" rx="8"/><rect x="100" y="26" width="56" height="84" rx="8"/>
+              <rect x="180" y="50" width="56" height="60" rx="8"/><rect x="260" y="20" width="56" height="90" rx="8"/>
+              <rect x="340" y="44" width="56" height="66" rx="8"/><rect x="420" y="32" width="56" height="78" rx="8"/></g>
+              <rect x="500" y="64" width="56" height="46" rx="8" fill="#1F7A4D"/></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legenda c" style="left:300px;top:86px">uma coluna de 680 px: a mesma ordem do celular</div>
+  </div>
+  </div>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>Nada quebra em notebook pequeno nem em janela de meia tela, e a leitura continua confortável. O trilho lateral já é o ganho desta faixa.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Quem redimensiona vê o conteúdo reorganizar em 1200 px. Tem que ser uma reorganização calma, sem animação de salto.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel">Só arranjo</span> É a mesma tela do quadro <code>pac</code> com a segunda coluna desligada abaixo de 1200. Uma condição, não um leiaute novo.</p></div>
+  </div>
+</div>
+<!-- ============ 8. PAPEIS ============ -->
+<div class="bloco" id="papeis">
+  <div class="cab"><span class="id">papeis</span><h2>Os dois papéis no mesmo navegador</h2></div>
+  <p class="nota">Você usa as duas contas no mesmo computador, e é aí que mora um risco que o celular quase não tem:
+  no celular um app, uma conta, e a tela inteira é diferente. No navegador, duas abas parecidas, o mesmo endereço,
+  a mesma cor — e um clique errado é anotar na pessoa errada ou mandar mensagem como quem não é.
+  <b>O trilho lateral resolve isso de graça:</b> ele tem um lugar fixo, sempre visível, dizendo quem você é agora —
+  coisa que a pílula de baixo nunca teve. Três camadas, da mais discreta para a mais forte:</p>
+  <div class="lado" style="margin-bottom:14px">
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fraco);margin-bottom:8px">1 — identidade fixa no rodapé do trilho</div>
+      <div style="width:260px;border:1px solid var(--borda);border-radius:14px;background:#fff;padding:12px">
+        <div class="quem" style="background:var(--principalFraco)"><div class="av">AF</div><div><b>Ana Freitas</b><small>Nutricionista</small></div></div>
+        <div class="quem" style="margin-top:8px"><div class="av" style="background:#E7E2D7;color:#6B4A14">MF</div><div><b>Marcos Freitas</b><small>Paciente</small></div></div>
+      </div>
+      <p class="nota" style="font-size:12.5px;max-width:260px">Avatar, nome e <b>a palavra do papel</b>, sempre no mesmo canto. Lido por leitor de tela ao entrar na página.</p>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fraco);margin-bottom:8px">2 — o título da aba do navegador</div>
+      <div style="width:420px;border:1px solid var(--borda);border-radius:14px;background:#fff;padding:12px">
+        <div style="display:flex;gap:6px">
+          <div style="flex:1;background:var(--principalFraco);border:1px solid #CFE3D7;border-radius:10px 10px 0 0;padding:8px 10px;font-size:12px;font-weight:600;color:var(--principalEscuro)">Pacientes · Ana (nutri) — NutriApp</div>
+          <div style="flex:1;background:var(--neutro);border:1px solid var(--borda);border-radius:10px 10px 0 0;padding:8px 10px;font-size:12px;color:var(--fraco)">Hoje · Marcos — NutriApp</div>
+        </div>
+        <div style="height:60px;border:1px solid var(--borda);border-top:none;border-radius:0 0 10px 10px;background:#F7FAF8"></div>
+      </div>
+      <p class="nota" style="font-size:12.5px;max-width:420px">Duas abas abertas ficam distinguíveis <b>sem clicar</b>. Custo quase zero e é o que mais evita erro no dia a dia.</p>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:700;color:var(--fraco);margin-bottom:8px">3 — troca de conta explícita (se quiser)</div>
+      <div style="width:300px;border:1px solid var(--borda);border-radius:14px;background:#fff;padding:12px">
+        <div class="quem" style="border:1px solid var(--bordaForte)"><div class="av">AF</div><div style="flex:1"><b>Ana Freitas</b><small>Nutricionista</small></div><span style="color:var(--fraco)">⌄</span></div>
+        <div style="margin-top:8px;border:1px solid var(--borda);border-radius:14px;padding:6px;box-shadow:var(--sombraMedia)">
+          <div class="linhaP on"><div class="av">AF</div><div><b>Ana Freitas</b><small>Nutricionista</small></div></div>
+          <div class="linhaP"><div class="av" style="background:#E7E2D7;color:#6B4A14">MF</div><div><b>Marcos Freitas</b><small>Paciente · entrar de novo</small></div></div>
+          <div class="linhaP"><div style="flex:1;font-size:13px;color:var(--fraco)">Sair</div></div>
+        </div>
+      </div>
+      <p class="nota" style="font-size:12.5px;max-width:300px">Lista de contas no mesmo navegador. <b>É a camada que eu não recomendo agora</b> — ver abaixo.</p>
+    </div>
+  </div>
+  <p class="nota"><b>O que atrapalha, e eu recomendo não fazer:</b> guardar duas sessões ativas ao mesmo tempo no
+  mesmo navegador para trocar com um clique. É sedutor e é a maior fonte possível de confusão de dados — cache de um
+  papel aparecendo no outro, uma ação indo para o token errado, "sair" derrubando só metade. Hoje o app guarda
+  o dia do paciente no aparelho e deliberadamente <b>não</b> guarda a lista de pacientes, porque é dado de várias
+  pessoas num aparelho de trabalho; duas sessões simultâneas colocam essa decisão em risco. Enquanto não houver
+  troca de conta de verdade, o caminho seguro é usar <b>duas janelas</b> (ou uma janela anônima), e deixar que o
+  trilho e o título da aba digam, o tempo todo, em qual você está. <b>Nenhuma cor diferente por papel:</b>
+  tingir a nutricionista de outra cor parece esperto e quebra o tema escuro, o contraste medido e a marca.
+  A diferença é a palavra escrita, não o enfeite.</p>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>Acaba a dúvida de "em qual conta eu estou". O nome e o papel ficam visíveis sem nenhum clique, nas duas abas.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Praticamente nada nas camadas 1 e 2. A camada 3 custa caro e traz risco de dado trocado — fica fora desta rodada.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel">Só arranjo (1 e 2)</span> O nome e o papel já estão na sessão; é mostrá-los no trilho e escrever o título da página. <span class="sel alto">Camada 3: funcional pesado</span> — não recomendada agora.</p></div>
+  </div>
+</div>
+
+<!-- ============ 9. MOUSE ============ -->
+<div class="bloco" id="mouse">
+  <div class="cab"><span class="id">mouse</span><h2>O que o mouse e o teclado ganham</h2></div>
+  <p class="nota">No celular não existe "passar o mouse" e quase ninguém navega por teclado. No computador, as duas
+  coisas são o básico — e são exatamente o que falta hoje. Nenhum destes estados muda nada na tela pequena:
+  são regras que só valem quando existe ponteiro ou foco de teclado.</p>
+  <div class="lado">
+    <div class="cartao" style="width:420px">
+      <h4>Passagem do mouse</h4>
+      <div style="display:grid;gap:8px">
+        <div class="linhaP" style="border:1px solid transparent"><div class="av">RC</div><div style="flex:1"><b>Repouso</b><small>fundo do cartão</small></div></div>
+        <div class="linhaP hov"><div class="av">RC</div><div style="flex:1"><b>Mouse em cima</b><small>fundo + contorno + seta de mão</small></div></div>
+        <div class="linhaP on"><div class="av">RC</div><div style="flex:1"><b>Aberto agora</b><small>fundo verde + marca de 4 px à esquerda</small></div></div>
+      </div>
+      <p class="nota" style="font-size:12.5px;margin-bottom:0"><b>Por que não só o fundo:</b> o cinza-verde de
+      passagem sobre o fundo claro dá <b>1,08:1</b> de contraste — medido, não chutado. Isso é invisível para muita
+      gente. Por isso a passagem do mouse soma <b>fundo + contorno em #7E8C85 (3,51:1)</b>, que é percebível,
+      e a seleção usa a marca verde à esquerda (5,32:1), que não depende de cor de fundo nenhuma.</p>
+    </div>
+    <div class="cartao" style="width:420px">
+      <h4>Foco de teclado</h4>
+      <div style="display:grid;gap:14px;padding:6px 4px">
+        <div class="dest foc"><i class="ic"></i><span>Progresso</span></div>
+        <div style="height:46px;border-radius:999px;background:var(--principal);color:#fff;display:grid;place-items:center;font-weight:700;outline:3px solid var(--principal);outline-offset:3px">Registrar</div>
+        <div style="height:46px;border:1px solid var(--borda);border-radius:999px;background:#fff;display:flex;align-items:center;padding:0 16px;color:#8A968F;outline:3px solid var(--principal);outline-offset:2px">campo em foco</div>
+      </div>
+      <p class="nota" style="font-size:12.5px;margin-bottom:0">Anel de <b>3 px em #1F7A4D</b> com 2–3 px de folga,
+      nunca o contorno apagado do navegador e nunca <code>outline:none</code>. Sobre o fundo claro dá <b>4,93:1</b>;
+      sobre cartão branco, <b>5,32:1</b>. No tema escuro o anel é #55BE86: <b>8,2:1</b>. Em cima de botão verde,
+      o anel sai para fora com folga, para não sumir dentro da própria cor.</p>
+    </div>
+    <div class="cartao" style="width:430px">
+      <h4>Contraste medido</h4>
+      <table class="med"><tr><th>Par</th><th>Uso</th><th>Razão</th></tr>
+        <tr><td>#101A14 / #F4F7F5</td><td>texto normal</td><td class="ok">16,5:1</td></tr>
+        <tr><td>#55635B / #FFFFFF</td><td>texto de apoio</td><td class="ok">6,32:1</td></tr>
+        <tr><td>#1F7A4D / #FFFFFF</td><td>link, marca, anel de foco</td><td class="ok">5,32:1</td></tr>
+        <tr><td>#FFFFFF / #1F7A4D</td><td>texto no botão</td><td class="ok">5,32:1</td></tr>
+        <tr><td>#17603C / #E8F3EC</td><td>destino selecionado</td><td class="ok">6,65:1</td></tr>
+        <tr><td>#7E8C85 / #FFFFFF</td><td>contorno de passagem</td><td class="ok">3,51:1</td></tr>
+        <tr><td>#E8F0EA / #F4F7F5</td><td>fundo de passagem só</td><td style="color:#8A4A1B">1,08:1 ✗</td></tr>
+        <tr><td>#E9F0EB / #0C1210</td><td>texto, tema escuro</td><td class="ok">16,34:1</td></tr>
+        <tr><td>#55BE86 / #0C1210</td><td>anel de foco, escuro</td><td class="ok">8,2:1</td></tr>
+      </table>
+      <p class="nota" style="font-size:12px;margin-bottom:0">Calculado pela fórmula da WCAG 2.1 sobre os valores
+      que já estão no tema do app. Mínimo exigido: 4,5:1 para texto, 3:1 para contorno. A única linha reprovada
+      é justamente a que a proposta não usa sozinha.</p>
+    </div>
+  </div>
+  <p class="nota" style="margin-top:14px"><b>Teclado, de ponta a ponta:</b> Tab anda pelo trilho e depois pelo
+  conteúdo, na ordem em que as coisas aparecem; <b>Esc</b> fecha a ficha, a folha de registro e qualquer
+  sobreposição; na lista de pacientes, setas ↑ ↓ passam de um para o outro e Enter abre — é o atalho que transforma
+  "revisar os pacientes do dia" numa tarefa de teclado. Um link <b>"pular para o conteúdo"</b>, invisível até receber
+  foco, evita atravessar o trilho inteiro em toda página. <b>Alvos de toque continuam ≥ 44 px</b> mesmo no
+  computador: é bom para mouse impreciso e é o que mantém o mesmo componente servindo o celular.</p>
+  <p class="nota"><b>Ao redimensionar a janela devagar:</b> nada de salto. O trilho troca de 240 para 76 px em
+  1200 e vira pílula em 1024, sempre com transição curta de cor e opacidade — <b>sem animar largura</b>, que é o
+  que engasga. A segunda coluna do paciente não "desliza para fora": ela desaparece e o conteúdo reflui numa coluna
+  centrada. O que estiver aberto <b>continua aberto</b>: a ficha de Joana aberta em coluna vira a mesma ficha em
+  sobreposição, sem recarregar nem perder a aba interna. E quem tiver movimento reduzido ligado no sistema não vê
+  transição nenhuma — a tela simplesmente já está no leiaute novo.</p>
+</div>
+<!-- ============ 10. LARGURA ============ -->
+<div class="bloco" id="largura">
+  <div class="cab"><span class="id">largura</span><h2>Largura máxima do conteúdo: 1120 px</h2></div>
+  <p class="nota">O número é <b>1120 px</b> para o palco de conteúdo, e <b>68 caracteres</b> (cerca de 620 px no
+  corpo de 16 px) para qualquer bloco de texto corrido — orientação da nutricionista, explicações, descrição de
+  refeição. Em 1920 px o trilho continua colado na esquerda e o palco de 1120 fica centrado no que sobra;
+  as margens claras não são desperdício, são descanso.</p>
+  <p class="nota"><b>Por que 1120 e não 1280 ou "tudo".</b> Três razões, nessa ordem: (1) em 1440 — a largura que
+  você usou — 1440 menos o trilho de 240 e dois respiros de 32 dá 1136; 1120 é esse número arredondado para baixo,
+  então <b>em 1440 não sobra margem nenhuma sendo desperdiçada</b>: o leiaute preenche a tela naturalmente e só
+  começa a centralizar acima disso. (2) 1120 divide bem nas duas colunas que a proposta usa: 360 + 24 + 736 na
+  nutricionista, 676 + 24 + 420 no paciente — nenhuma das duas fica abaixo de 360, que é a largura de um celular.
+  (3) Acima de ~1200 px de palco o olho começa a perder a linha ao voltar da direita para a esquerda, e a cabeça
+  da página fica longe demais do conteúdo.</p>
+  <div class="rolagem">
+  <div class="moldura" style="display:inline-block;width:1440px;height:260px">
+    <div class="tela" style="top:0;background:#EEF3F0;display:flex">
+      <div style="width:240px;background:rgba(255,255,255,.75);border-right:1px solid var(--borda);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--fraco)">trilho 240</div>
+      <div style="flex:1;display:grid;place-items:center;position:relative">
+        <div style="width:1120px;max-width:100%;height:180px;background:#fff;border:2px dashed var(--principal);border-radius:14px;display:flex;gap:24px;padding:16px">
+          <div style="width:360px;background:var(--principalFraco);border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--principalEscuro)">lista 360</div>
+          <div style="flex:1;background:#F2F6F3;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--fraco)">ficha 736 · texto corrido para em 620</div>
+        </div>
+        <div class="legenda c" style="left:50%;margin-left:-70px;top:14px">palco 1120 px</div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <p class="nota" style="margin-top:10px"><b>Em 1920 px:</b> o trilho fica na esquerda, o palco de 1120 centraliza,
+  e a aurora de fundo ocupa o resto — não se estica nada. <b>Exceção única:</b> gráficos de progresso e o calendário
+  de aderência podem ir até 1320 px, porque neles largura é informação (mais dias visíveis), não linha de texto.</p>
+  <div class="cartas">
+    <div class="carta"><h5>O que melhora</h5><p>Texto legível em qualquer monitor, e um número só para todo o app em vez de cada tela decidir sozinha.</p></div>
+    <div class="carta"><h5>O que custa</h5><p>Em monitores muito largos vai haver margem clara dos dois lados, e alguém pode achar "vazio". É a troca certa, mas é uma escolha visível.</p></div>
+    <div class="carta trab"><h5>Quanto trabalho</h5><p><span class="sel">Só arranjo</span> Um valor no tema e um invólucro aplicado nas telas. É a peça mais barata e a que resolve mais sozinha — dá para fazer antes de tudo o resto.</p></div>
+  </div>
+</div>
+
+<!-- ============ 11. NAOFAZER ============ -->
+<div class="bloco" id="naofazer">
+  <div class="cab"><span class="id">naofazer</span><h2>O que NÃO alargar</h2></div>
+  <p class="nota">Nem toda tela ganha com espaço. Estas quatro ficam <b>centradas e estreitas</b> no computador,
+  com o trilho ao lado e nada mais — e isso é uma decisão, não uma tela que faltou desenhar.</p>
+  <div class="lado">
+    <div class="cartao" style="width:330px">
+      <h4>Conversa</h4>
+      <div style="display:grid;gap:8px;margin-bottom:10px">
+        <div style="align-self:flex-start;max-width:78%;background:#fff;border:1px solid var(--borda);border-radius:16px 16px 16px 4px;padding:10px 12px;font-size:13px">Bom dia! Como foi o fim de semana?</div>
+        <div style="align-self:flex-end;max-width:78%;background:var(--principalFraco);border:1px solid #CFE3D7;border-radius:16px 16px 4px 16px;padding:10px 12px;font-size:13px">Consegui seguir quase tudo, só escapei no sábado 🙂</div>
+      </div>
+      <p class="nota" style="font-size:12.5px;margin:0">Balão de conversa largo é desconfortável em qualquer tela —
+      a linha fica longa e o olho se perde. Fica <b>centrada em 720 px</b>, balões em até 60% disso. O ganho do
+      computador aqui é o teclado de verdade, não a largura.</p>
+    </div>
+    <div class="cartao" style="width:330px">
+      <h4>Perfil e ajustes</h4>
+      <div style="display:grid;gap:8px;margin-bottom:10px">
+        <div class="linhaP" style="border:1px solid var(--borda)"><div style="flex:1;font-size:13px"><b>Aparência</b><br><small>Tema, movimento, transparência</small></div><span style="color:var(--fraco)">›</span></div>
+        <div class="linhaP" style="border:1px solid var(--borda)"><div style="flex:1;font-size:13px"><b>Lembretes</b><br><small>Horários das refeições</small></div><span style="color:var(--fraco)">›</span></div>
+      </div>
+      <p class="nota" style="font-size:12.5px;margin:0">É uma lista de escolhas, uma embaixo da outra. Em duas
+      colunas vira um painel de controle e some a hierarquia. <b>620 px, centrado.</b> Zero trabalho: é a tela de hoje.</p>
+    </div>
+    <div class="cartao" style="width:330px">
+      <h4>Registrar / analisar foto</h4>
+      <div style="border:1px dashed var(--bordaForte);border-radius:14px;padding:18px;text-align:center;color:var(--fraco);font-size:13px;margin-bottom:10px">
+        Arraste a foto do prato aqui<br><small>ou escolha um arquivo</small></div>
+      <p class="nota" style="font-size:12.5px;margin:0">Uma pergunta de cada vez. Alargar só aumenta o caminho do
+      olho. Fica <b>560 px, centrada</b> — e o único ajuste de computador que vale é aceitar foto <b>arrastada</b>
+      para dentro, porque no celular não há de onde arrastar. <span class="sel med">pequeno, funcional</span></p>
+    </div>
+    <div class="cartao" style="width:330px">
+      <h4>Triagem e cadastro</h4>
+      <div style="display:grid;gap:8px;margin-bottom:10px">
+        <div class="skel" style="width:60%"></div><div class="skel" style="height:40px"></div>
+        <div class="skel" style="width:45%"></div><div class="skel" style="height:40px"></div>
+      </div>
+      <p class="nota" style="font-size:12.5px;margin:0">Formulário em duas colunas é a receita clássica de campo
+      preenchido errado e de leitura em zigue-zague. <b>Uma coluna, 520 px</b>, pergunta após pergunta — igual ao
+      celular, com os campos no tamanho certo.</p>
+    </div>
+  </div>
+  <p class="nota" style="margin-top:14px"><b>E três coisas que eu recomendo recusar mesmo que caibam:</b>
+  (1) <b>densidade de planilha</b> na lista de pacientes — linhas finas, muitas colunas, números alinhados —
+  porque é o atalho mais curto para transformar pessoas em ranking, e o produto decidiu não comparar paciente com
+  paciente; (2) <b>um painel de "visão geral da clínica"</b> com totais e médias só porque sobra espaço: é métrica
+  que ninguém pediu e que muda o tom do app; (3) <b>manter a pílula flutuante junto com o trilho</b> "para quem
+  está acostumado" — duas navegações ao mesmo tempo é pior do que qualquer uma das duas.</p>
+</div>
+
+<div class="capa" style="margin-top:36px">
+  <h2>Resumo e recomendação</h2>
+  <p class="sub" style="margin-top:10px">Se for para fazer uma coisa só: <b><code>largura</code> + <code>nav</code></b>
+  (palco de 1120 px e trilho lateral). São as duas peças de puro arranjo que, sozinhas, acabam com a sensação de
+  "site de celular esticado" em todas as telas de uma vez, nos dois papéis. Depois: <b><code>entrada</code></b>,
+  que é a primeira coisa que todo mundo vê, e <b><code>pac</code></b>, que já tem todos os dados prontos na resposta
+  que o app faz hoje. Por último <b><code>nutri</code></b>, que é o maior ganho de uso e o único que precisa de
+  trabalho funcional de verdade. <b><code>papeis</code></b> camadas 1 e 2 entram de carona com o trilho e valem muito
+  para quem usa as duas contas no mesmo computador.</p>
+</div>
+</div>
+</body>
+</html>

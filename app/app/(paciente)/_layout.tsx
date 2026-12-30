@@ -1,4 +1,4 @@
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { chamarApi } from '@/api/cliente';
 import type { Chaves } from '@/api/tipos';
@@ -6,9 +6,10 @@ import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
 import { useCores } from '@/tema';
 import {
-  BarraDeAbasEmPilula,
+  Navegacao,
   ProvedorDeRecolhimento,
   destinoAtivo,
+  useTituloDaPagina,
   type DestinoDeAba,
 } from '@/ui';
 
@@ -32,13 +33,26 @@ import {
  * botão de conversa. Esconder em vez de recusar ao toque é o que faz a decisão
  * do profissional parecer configuração do app, e não porta fechada na cara.
  *
- * Quem desenha a barra é `BarraDeAbasEmPilula`, em `src/ui`: aqui ficam só os
- * destinos e a tradução de "tocou neste item" para "navegue para esta rota".
+ * **Rodada 8 — a Conversa voltou, e o Perfil saiu.** O dono pediu o chat "na
+ * barra de tarefas junto as outras opções" e uma engrenagem no canto superior
+ * direito. Com a Conversa de volta seriam CINCO destinos, e cinco é o que ele
+ * próprio tinha chamado de "muito poluída". A saída não foi recusar o pedido
+ * nem engolir o quinto item: foi notar que, com configurações e acessibilidade
+ * atrás da engrenagem, o que sobra no Perfil é "a sua conta" — nome, senha,
+ * privacidade, sair. Isso é coisa que se abre três vezes por ano, e não merece
+ * um quarto da barra. Então Perfil saiu da barra e virou o primeiro item de
+ * Configurações, a um toque da engrenagem. A barra fica em QUATRO e o chat
+ * está nela, que era o pedido. O argumento inteiro está em `docs/DESIGN.md`.
+ *
+ * Quem desenha a navegação é `Navegacao`, em `src/ui` — pílula flutuante no
+ * celular, trilho lateral a partir de 1024 px. Aqui ficam só os destinos e a
+ * tradução de "tocou neste item" para "navegue para esta rota".
  */
 export default function LayoutDoPaciente() {
   const cores = useCores();
   const router = useRouter();
-  const { token, chaves: chavesDaSessao, proximoPasso } = useSessao();
+  const { token, usuario, chaves: chavesDaSessao, proximoPasso } = useSessao();
+  const segmentos = useSegments() as readonly string[];
   /**
    * As chaves já vieram na entrada (`/auth/login`) ou na abertura
    * (`/auth/me`), guardadas em `ProvedorDeSessao`. Este `GET /me` existe só
@@ -82,10 +96,15 @@ export default function LayoutDoPaciente() {
     router.replace('/(paciente)/triagem');
   }, [proximoPasso, router]);
 
-  // Enquanto as chaves não chegam, vale só o que vale para todo mundo. A
-  // chave de mensagens não é lida aqui porque a Conversa saiu da barra: quem
-  // a lê é o botão do cabeçalho, que some quando ela está desligada.
+  // Enquanto as chaves não chegam, vale só o que vale para todo mundo.
   const diario = chaves?.diaryEnabled ?? false;
+  /**
+   * A Conversa é destino de novo (Rodada 8), mas só quando o profissional
+   * deixou as mensagens ligadas. Enquanto as chaves não chegam ela NÃO aparece:
+   * um destino que some depois de aparecer é pior do que um que chega um
+   * instante atrasado.
+   */
+  const mensagens = chaves?.messagesEnabled ?? false;
 
   /**
    * Os quatro destinos, na ordem em que aparecem.
@@ -94,6 +113,17 @@ export default function LayoutDoPaciente() {
    * item aceso é o de Progresso, porque é de dentro dele que se chega lá. Com
    * o diário desligado, o Diário não é destino de ninguém.
    */
+  const nome = usuario?.name ?? '';
+
+  /**
+   * Camada 2 do quadro `papeis`: "Hoje · Marcos — NutriApp" na aba do
+   * navegador. O primeiro nome basta, e é o que cabe.
+   *
+   * A rota em foco sai de `useSegments()` e não do `state` da barra: o `state`
+   * só existe dentro do `tabBar`, e hook nenhum pode ser chamado lá dentro.
+   */
+  useTituloDaPagina([tituloDaRotaDoPaciente(segmentos), nome.split(' ')[0]]);
+
   const destinos: DestinoDeAba[] = useMemo(
     () => [
       { rota: 'index', rotulo: t('abas.hoje'), icone: 'today-outline', iconeAtivo: 'today' },
@@ -110,9 +140,18 @@ export default function LayoutDoPaciente() {
         iconeAtivo: 'trending-up',
         tambem: diario ? ['diario'] : undefined,
       },
-      { rota: 'perfil', rotulo: t('abas.perfil'), icone: 'person-outline', iconeAtivo: 'person' },
+      ...(mensagens
+        ? ([
+            {
+              rota: 'conversa',
+              rotulo: t('abas.conversa'),
+              icone: 'chatbubbles-outline',
+              iconeAtivo: 'chatbubbles',
+            },
+          ] as const)
+        : []),
     ],
-    [diario],
+    [diario, mensagens],
   );
 
   return (
@@ -125,12 +164,20 @@ export default function LayoutDoPaciente() {
         tabBar={({ state, navigateToTab }) => {
           const rotaEmFoco = state.routes[state.index]?.name ?? '';
           return (
-            <BarraDeAbasEmPilula
+            <Navegacao
               destinos={destinos}
               rotaAtiva={destinoAtivo(destinos, rotaEmFoco)?.rota ?? null}
               onEscolher={(rota) => {
                 const alvo = state.routes.find((r) => r.name === rota);
                 if (alvo) navigateToTab(alvo.key);
+              }}
+              // Camada 1 do quadro `papeis`: quem eu sou, num lugar fixo. Só o
+              // trilho a desenha — no celular não há onde pô-la.
+              identidade={nome ? { nome, papel: t('papeis.paciente') } : null}
+              acao={{
+                rotulo: t('registrar.titulo'),
+                icone: 'add',
+                onPress: () => router.push('/(paciente)/registrar'),
               }}
             />
           );
@@ -153,7 +200,9 @@ export default function LayoutDoPaciente() {
         <Tabs.Screen name="index" />
         <Tabs.Screen name="plano" />
         <Tabs.Screen name="progresso" />
+        {/* Fora da barra desde a Rodada 8: abre pela engrenagem. */}
         <Tabs.Screen name="perfil" />
+        <Tabs.Screen name="ajustes" />
         <Tabs.Screen name="diario" />
         <Tabs.Screen name="conversa" />
         <Tabs.Screen name="registrar" />
@@ -164,4 +213,25 @@ export default function LayoutDoPaciente() {
       </Tabs>
     </ProvedorDeRecolhimento>
   );
+}
+
+/**
+ * O nome da tela, para o título da aba. Só as telas que valem a pena nomear;
+ * o resto cai no nome do app sozinho, que é melhor do que um rótulo inventado.
+ */
+function tituloDaRotaDoPaciente(segmentos: readonly string[]): string | null {
+  const rota = segmentos[segmentos.length - 1] ?? '';
+  const nomes: Record<string, string> = {
+    index: t('abas.hoje'),
+    plano: t('plano.titulo'),
+    progresso: t('abas.progresso'),
+    diario: t('abas.diario'),
+    conversa: t('conversa.titulo'),
+    perfil: t('perfil.titulo'),
+    ajustes: t('ajustes.titulo'),
+    registrar: t('registrar.titulo'),
+    medidas: t('medidas.titulo'),
+    lembretes: t('lembretes.titulo'),
+  };
+  return nomes[rota] ?? null;
 }

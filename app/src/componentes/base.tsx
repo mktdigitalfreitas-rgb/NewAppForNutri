@@ -26,6 +26,7 @@ import {
   sombra,
   tetoDeFonte,
   useCores,
+  useForma,
   type Cores,
 } from '@/tema';
 import type { EstadoDeAderencia } from '@/api/tipos';
@@ -316,15 +317,61 @@ export function Tela({
   const cores = useCores();
   const areaSegura = useSafeAreaInsets();
   const aoRolar = useRolagemQueRecolheABarra();
+  const forma = useForma();
   const respiro = respiroDaTela({
     areaSeguraEmbaixo: areaSegura.bottom,
     base: espaco.lg,
-    comBarraDeAbas,
+    // Com trilho lateral não há pílula embaixo: reservar o espaço dela
+    // deixaria 86 px de vão no fim de toda tela do computador.
+    comBarraDeAbas: comBarraDeAbas && forma.trilho === 'nenhum',
   });
+
+  /**
+   * O leiaute de janela larga, de graça para as 28 telas (Rodada 8).
+   *
+   * O trilho lateral e a faixa do topo flutuam por cima do conteúdo, como a
+   * pílula já flutuava embaixo; quem reserva o espaço deles é a tela. E o
+   * conteúdo ganha o teto de palco (1120 no computador, 412 no modo telefone,
+   * 720 como sempre no celular) — era isto que faltava para o formulário de
+   * entrada parar de ter um metro de comprimento em 1440 px.
+   *
+   * **Abaixo de 1024 px todos estes valores são os de antes**: `larguraDoTrilho`
+   * e `faixaDoTopo` valem 0 e `palco` vale 720, e há teste disso
+   * (`tema/computador.test.ts`).
+   */
+  const janelaLarga: ViewStyle = {
+    // O trilho só é reservado por quem vive DENTRO das abas. As telas de fora
+    // (entrada, ficha de um paciente) não têm trilho à esquerda, e reservar
+    // 240 px ali empurraria o formulário de entrada para o meio do nada. É o
+    // mesmo `comBarraDeAbas` que já distinguia as duas famílias de tela.
+    paddingLeft: espaco.lg + (comBarraDeAbas ? forma.larguraDoTrilho : 0),
+    paddingTop: espaco.lg + forma.faixaDoTopo,
+    paddingRight: forma.computador ? espaco.xxl : espaco.lg,
+  };
+
+  /**
+   * O teto de palco exige um invólucro, e o invólucro quase comeu o respiro
+   * entre as seções de TODAS as telas.
+   *
+   * O vão entre os cartões vinha do `gap` no contêiner de conteúdo da rolagem,
+   * onde os filhos eram diretos. Com um invólucro no meio, esse contêiner passa
+   * a ter UM filho só — e `gap` entre um filho e nenhum outro não é vão nenhum.
+   * Por isso `gap` e `alignItems`, as propriedades que falam dos FILHOS, descem
+   * para o invólucro; respiro, `flexGrow` e `justifyContent` ficam onde estavam
+   * (é o que mantém o formulário de entrada centrado na vertical).
+   */
+  const aplicado: ViewStyle = Object.assign({}, respiro, StyleSheet.flatten(style));
+  const doConteudo: ViewStyle = {
+    gap: aplicado.gap,
+    rowGap: aplicado.rowGap,
+    columnGap: aplicado.columnGap,
+    alignItems: aplicado.alignItems,
+  };
+
   return (
     <Animated.ScrollView
       style={{ flex: 1, backgroundColor: cores.fundo }}
-      contentContainerStyle={[respiro, style]}
+      contentContainerStyle={[respiro, janelaLarga, style]}
       keyboardShouldPersistTaps="handled"
       onScroll={aoRolar}
       scrollEventThrottle={16}
@@ -338,7 +385,11 @@ export function Tela({
         ) : undefined
       }
     >
-      {children}
+      <View
+        style={[{ width: '100%', maxWidth: forma.palco, alignSelf: 'center' }, doConteudo]}
+      >
+        {children}
+      </View>
     </Animated.ScrollView>
   );
 }

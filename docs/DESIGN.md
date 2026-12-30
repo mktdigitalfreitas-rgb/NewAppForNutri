@@ -1256,8 +1256,8 @@ isso que a altura da barra pôde mudar sem editar tela nenhuma.
 | medida | valor | constante |
 | --- | --- | --- |
 | altura da pílula aberta | 62 px (50 do item + 6 + 6) | `ALTURA_DA_PILULA` |
-| altura encolhida | 54 px (42 do item + 12) | `ALTURA_DA_PILULA_ENCOLHIDA` |
-| largura encolhida | 194 px | `LARGURA_DA_PILULA_ENCOLHIDA` |
+| altura encolhida | 56 px (44 do item + 12) — **era 54, corrigido na Rodada 8** | `ALTURA_DA_PILULA_ENCOLHIDA` |
+| largura encolhida | 194 px com quatro destinos; `n × 44 + 12` se houver mais | `larguraEncolhidaDaPilula()` |
 | largura aberta | janela − 2 × 20, com teto de 420 px | `larguraDaPilula()` |
 | margem lateral | 20 px | `MARGEM_LATERAL_DA_PILULA` |
 | respiro interno | 6 px | `RESPIRO_DA_PILULA` |
@@ -1271,10 +1271,17 @@ o respiro encolhesse junto o fim de toda lista daria um salto a cada rolagem.
 Há teste para isso (`respiro.test.ts`), e também para o piso de toque e para o
 teto de largura.
 
-As **13 telas que passam `comBarraDeAbas={false}`** (as cinco da entrada, as
-sete da ficha de um paciente, e a de relatório) não reservam nada disso: a
+As **11 telas que passam `comBarraDeAbas={false}`** (as quatro da entrada e as
+sete da ficha de um paciente, relatório incluído) não reservam nada disso: a
 conta só soma a barra no ramo `true`, e o teste cobre os dois ramos. Nenhuma
 delas ganhou vão de uma barra que ali não existe.
+
+> **Correção da Rodada 8 (achado do fiscal).** Este parágrafo dizia **13**, e
+> são **11**: a entrada tem quatro telas, não cinco, e a de relatório já estava
+> contada entre as sete da ficha. O número vinha de contar OCORRÊNCIAS da prop
+> (duas telas a passam em dois ramos) em vez de arquivos. Desde a Rodada 8 a
+> mesma prop também decide se a tela reserva a largura do trilho lateral — ela
+> virou a fronteira "dentro ou fora das abas", e vale a pena estar certa.
 
 #### Contraste da pílula — medido, não estimado
 
@@ -1287,11 +1294,30 @@ delas ganhou vão de uma barra que ali não existe.
 | `#1F7A4D` sobre `#FFFFFF` | rótulo do ativo, claro | **5,32:1** | passa |
 | `#7E8C85` sobre `#FFFFFF` | borda da pílula (1.4.11, elemento) | **3,51:1** | passa |
 | `#B4451F` sobre `#FFFFFF` | ponto de mensagem nova | **5,51:1** | passa |
-| `#1F7A4D` sobre `#CFE9DC` | **pílula translúcida sobre a aurora** | **4,14:1** | **reprova** |
+| `#1F7A4D` sobre `#CFE9DC` | verde ativo sobre a **aurora crua** (sem material por cima) | **4,14:1** | reprova |
+| `#1F7A4D` sobre a aurora **com o vidro de moldura** (0,94) | pílula translúcida de verdade, faixa menta | **4,72:1** | passa |
+| idem, faixa água/areia da aurora | pílula translúcida de verdade, pior e melhor caso | **4,72–4,83:1** | passa |
 
-A última linha é o motivo de a pílula ser **opaca** e não de vidro. Isso
-resolve o Android de quebra, onde não há desfoque: a mesma superfície sólida
-nos dois sistemas, e nenhum número que dependa do que está rolando por baixo.
+> **Correção da Rodada 8 (achado do fiscal).** Até aqui este documento (e o
+> comentário no código, e o de `cores.ts`) atribuía os **4,14:1** à "pílula
+> translúcida", e isso estava errado: 4,14 é o verde sobre a aurora **crua**,
+> sem material nenhum por cima. Com vidro de verdade — o material da moldura, a
+> 0,94 de opacidade — a medição dá **4,72:1 a 4,83:1**, conforme a faixa da
+> aurora, e **passa** no AA. O motivo publicado estava superestimado.
+>
+> **A decisão de ir opaca continua certa**, por três razões que não dependem
+> daquele número:
+>
+> 1. **4,67:1 em qualquer fundo.** A pílula flutua sobre conteúdo que a pessoa
+>    rola — e por baixo dela pode passar foto de comida, não só a aurora. 4,72
+>    é o número do melhor caso conhecido; opaca não tem pior caso.
+> 2. **Idêntica no Android**, onde não há desfoque. Uma superfície que depende
+>    de desfoque tem dois desenhos, dois números e duas explicações.
+> 3. **É a única superfície do app sem escolha de vidro a fazer.** Uma coisa a
+>    menos para a pessoa configurar e para o código decidir.
+>
+> O que mudou, então, foi só a honestidade da frase: a pílula não é opaca
+> porque o vidro reprovaria; é opaca porque opaca é garantida.
 
 #### Alvos de toque
 
@@ -1299,8 +1325,9 @@ nos dois sistemas, e nenhum número que dependa do que está rolando por baixo.
 | --- | --- |
 | aberta, destino ativo | a largura do próprio conteúdo (ícone + rótulo), com teto para não espremer os outros × 50 px |
 | aberta, destinos em repouso | ≥ 44 px × 50 px (`minWidth: toque.minimo`) |
-| encolhida | 45,5 px × 42 px — o piso declarado, de propósito, e nunca abaixo dele |
-| botão de Conversa no cabeçalho | 48 × 48 px (`toque.confortavel`; a proposta dizia 44, e subir foi de graça) |
+| encolhida | 45,5 px × **44 px** — as duas dimensões no piso, nunca abaixo (**era 42 px; corrigido na Rodada 8**) |
+| engrenagem no cabeçalho | 48 × 48 px (`toque.confortavel`). **Na Rodada 8 ela tomou o lugar do botão de Conversa**, que voltou a ser destino da barra |
+| botão de trocar o leiaute (faixa do topo) | 44 × ~150 px — discreto no PESO, nunca no alvo |
 
 #### Movimento: encolhe, não some
 
@@ -1939,3 +1966,263 @@ raio e paleta sem tocar numa única tela.
 - **O `Avatar` está entregue e não está em tela nenhuma** (regra: componente
   entregue é componente em uso — real: só a galeria o monta / classificação:
   corrigir, dono: funcional). A lista de pacientes é dele; pedido no BOARD.
+
+---
+
+## Rodada 8 — o app no computador
+
+O dono abriu o site publicado num monitor de 1440 × 900 e disse o que estava na
+cara: *"preciso que mude o layout para quem acessar o site via PC, pois está o
+mesmo layout do app"*. Em seguida pediu, por cima: *"adiciona um botão no topo,
+bem sutil, para trocar o layout de Desktop, para Smartphone"*, e depois a
+moldura de aparelho, a engrenagem e a volta do chat à barra de baixo.
+
+### A promessa que vem antes de tudo: abaixo de 1024 px nada muda
+
+A tela pequena é a tela de quem paga a conta. **Nenhum número desta seção vale
+abaixo de 1024 px de largura**, e isso não é uma intenção escrita num
+documento: é `tema/computador.ts`, função pura, e o primeiro teste de
+`computador.test.ts` percorre 320, 360, 390, 412, 430, 768, 834 e 1023 px e
+exige trilho nenhum, palco de 720 e botão nenhum — inclusive quando a visão de
+telefone está gravada no aparelho. Se alguém mexer num limiar e a tela pequena
+mudar de forma, o teste quebra antes da tela.
+
+### `largura` — o teto de 1120 px, e o texto parando em 68 caracteres
+
+| medida | valor | constante |
+| --- | --- | --- |
+| corte do computador | 1024 px | `LIMIAR_DO_COMPUTADOR` |
+| corte do rótulo no trilho | 1200 px | `LIMIAR_DO_ROTULO` |
+| palco de conteúdo | **1120 px** | `PALCO` |
+| exceção: gráfico e calendário | 1320 px | `PALCO_LARGO` |
+| texto corrido | **620 px** (≈ 68 caracteres no corpo de 16) | `MEDIDA_DO_TEXTO` |
+| largura do modo telefone | 412 px (referência Android) | `LARGURA_DE_TELEFONE` |
+| faixa do topo | 48 px | `FAIXA_DO_TOPO` |
+
+**Por que 1120 e não 1280 ou "tudo".** (1) Em 1440 — a largura que o dono usou
+— 1440 − 240 de trilho − 2 × 32 de respiro dá 1136; 1120 é esse número
+arredondado para baixo, então em 1440 o leiaute preenche a tela e só acima
+disso começa a centralizar (há teste: a folga é menor que 32 px). (2) 1120
+divide bem nas duas colunas que as telas usam: 360 + 24 + 736 na nutricionista,
+676 + 24 + 420 no paciente — nenhuma abaixo de 360, que é a largura de um
+celular. (3) Acima de ~1200 px de palco o olho perde a linha ao voltar da
+direita para a esquerda.
+
+**Largura de palco não é largura de linha.** Qualquer bloco de texto corrido —
+a orientação da nutricionista, as explicações, a descrição de uma refeição —
+para em 620 px, independente do palco, com `<TextoCorrido/>`.
+
+**Onde isso entrou:** em `Tela` (`src/componentes/base.tsx`) e em `Screen`
+(`src/ui/tela.tsx`). As 28 telas do app usam `Tela`, e **nenhuma precisou ser
+editada** para ganhar palco, trilho e faixa do topo — o mesmo método da Rodada
+7, em que o respiro da pílula chegou às telas sem tocar em nenhuma.
+
+### `nav` — a pílula vira trilho lateral
+
+| largura da janela | navegação |
+| --- | --- |
+| < 1024 px | pílula flutuante no rodapé, exatamente como hoje |
+| 1024–1199 px | trilho de **76 px**, só ícone |
+| ≥ 1200 px | trilho de **240 px**, ícone + rótulo |
+
+A pílula é um gesto de polegar; no computador o polegar não existe, e o mouse
+teria de descer até o rodapé da janela para trocar de tela. O trilho fica
+parado à esquerda: nada recolhe, nada aparece ao passar o mouse.
+
+A largura do meio é a que não tinha resposta óbvia. Entre 1024 e 1199 px
+(notebook pequeno, janela em metade da tela) um trilho de 240 come um quinto da
+largura; 76 px com só ícone resolve, ao custo de o rótulo virar `accessibilityLabel`
+em vez de texto visível.
+
+**O trilho tem sombra, e isso é decisão, não enfeite.** A superfície dele é
+`cartao` (branco) sobre `fundo` (#F4F7F5): 1,08:1, invisível. A borda de meio
+pixel dá 1,15:1 e não resolve. Subir a borda para `bordaForte` (3,26:1)
+resolveria e foi descartado — uma régua escura de ponta a ponta é o tipo de
+linha dura que este design não usa. O que separa o trilho do conteúdo é a
+elevação: ele é uma superfície ACIMA da página, como a pílula era.
+
+**O que se perde:** duas formas de navegação no mesmo código, com dois
+conjuntos de estado para testar. `Navegacao` (`src/ui/navegacao.tsx`) existe
+para que a escolha esteja num arquivo só, e não espalhada nos dois leiautes de
+abas.
+
+### `entrada` — a tela dividida
+
+Em 1440 px o formulário ocupava os 1440 inteiros: o campo de e-mail com um
+metro de comprimento, o olho perdendo a linha. Agora, a partir de 1024 px:
+faixa calma à esquerda com a aurora, a marca e uma frase sóbria do que o app é;
+formulário à direita, **400 px**, centrado. No celular `MolduraDeEntrada` não
+desenha nada — a tela é exatamente o que era.
+
+A faixa da esquerda é inteira `accessibilityElementsHidden`: quem chega com
+leitor de tela quer o formulário, e o nome do app já está no título da página.
+
+### `pac` — o dia e o acompanhamento lado a lado
+
+`<DuasColunas/>` está pronto e demonstrado na galeria: no computador a coluna
+da AÇÃO à esquerda (o plano de hoje, refeição por refeição) e a do
+ACOMPANHAMENTO à direita (o anel, a semana, o peso); no celular, a pilha de
+sempre, **na mesma ordem de árvore** — leitor de tela e navegação por Tab veem
+a mesma sequência nas duas formas, que é o erro clássico deste leiaute. Empilha
+também com fonte ampliada, não só em tela estreita.
+
+**A tela "Hoje" ainda não o usa.** `app/app/(paciente)/index.tsx` está sob
+cerca do engenheiro nesta rodada; o arranjo é de uma linha e espera a cerca
+sair. Nenhum pedido ao lado funcional: `/me/today` já devolve o plano do dia,
+os totais, o peso e o resumo da semana numa resposta só.
+
+### `papeis` — as duas camadas que entraram, e a que ficou de fora
+
+O dono usa a conta de nutricionista e a de paciente no mesmo navegador. No
+celular é um app, uma conta, a tela inteira diferente; no navegador são duas
+abas parecidas, o mesmo endereço, a mesma cor — e um clique errado é anotar na
+pessoa errada.
+
+1. **Identidade fixa no rodapé do trilho.** Avatar, nome e a palavra do papel,
+   sempre no mesmo canto, lidos como um grupo só pelo leitor de tela ("Ana
+   Freitas, Nutricionista").
+2. **O título da aba do navegador** (`useTituloDaPagina`): "Pacientes · Ana
+   (nutri) — NutriApp" e "Hoje · Marcos — NutriApp". Custo quase zero e é o que
+   mais evita erro no dia a dia.
+3. **Troca de conta com um clique: não.** Duas sessões vivas no mesmo
+   navegador é a maior fonte possível de dado trocado — cache de um papel
+   aparecendo no outro, ação indo para o token errado, "sair" derrubando só
+   metade. Enquanto não houver troca de conta de verdade, o caminho seguro é
+   duas janelas (ou uma anônima).
+
+**Nenhuma cor diferente por papel.** Tingir a nutricionista de outra cor parece
+esperto, quebra o tema escuro e invalida os contrastes medidos. A diferença é a
+palavra escrita.
+
+### O botão de trocar o leiaute
+
+**A forma escolhida:** uma pílula de 44 px de altura na faixa do topo, alinhada
+à direita, com ícone de 18 px e uma palavra. Em repouso: sem preenchimento, sem
+sombra, texto em `textoFraco` (5,86:1 sobre o fundo claro, 8,40:1 no escuro) e
+contorno de meio pixel que só dá forma. Ao passar o mouse ou receber o foco do
+teclado: superfície `cartao`, contorno `bordaForte` (3,26:1) e texto cheio
+(17,8:1). **Sutileza é peso visual, não tamanho de alvo** — o alvo continua com
+os 44 px de sempre.
+
+**O rótulo diz para onde leva, não onde se está:** "Ver em celular" quando o
+leiaute é o do computador, "Ver em computador" quando não é. É a regra que
+evita o clássico "o botão diz celular e eu já estou no celular".
+
+**Por que uma faixa que reserva 48 px, em vez de um botão flutuante.** O canto
+superior direito de toda tela já tem a engrenagem; flutuando, um cobriria o
+outro. A faixa reserva 48 px no topo da janela (`forma.faixaDoTopo`, com teste)
+e o cabeçalho da tela começa abaixo dela. **No modo telefone a faixa fica fora
+do aparelho desenhado e não reserva nada** — a pré-visualização precisa ser a
+tela de celular inteira.
+
+**Ele é lembrado entre visitas.** A escolha é guardada junto da aparência
+(`src/funcionalidades/aparencia/`), na MESMA leitura de disco que a raiz já
+espera antes de desenhar — por isso ninguém vê o leiaute piscar de um para o
+outro na abertura. Ela é apagada no logout, como o resto daquela chave; é
+preferência de largura, não dado de saúde, e a entrada é justamente a tela em
+que o leiaute de computador mais vale. Se incomodar, o conserto é tirar a chave
+de `limparTudoDoAparelho()`.
+
+**Só na web e só ≥ 1024 px.** Num celular "ver em celular" não quer dizer nada.
+O trilho, esse, não depende da web: um tablet Android deitado em 1280 px ganha
+o mesmo trilho, porque ali a razão é a largura, não o navegador.
+
+#### As duas perguntas que mexiam em expectativa
+
+**1. O que ocupa o resto da tela: moldura de aparelho.** O dono escolheu, e ela
+veio com três regras para não virar brinquedo. (a) **Nada de falso**: sem botão
+de volume desenhado, sem entalhe de câmera, sem reflexo, sem barra de status
+inventada com horário e bateria — o que parece aparelho sem ser aparelho
+convida a tocar no que não funciona. (b) **Não rouba contraste**: o bisel é um
+cinza-esverdeado de **1,40:1** sobre o fundo no claro e **1,29:1** no escuro,
+abaixo de qualquer coisa que o olho leia como conteúdo; quem ganha o olho é o
+app lá dentro. (c) **O conteúdo dentro é a tela de celular inteira** — por isso
+a moldura envolve o app todo (abas, pílula, telas), montada na raiz, e não o
+conteúdo de uma tela: envolver só a tela deixaria a pílula flutuando no rodapé
+da janela, longe do aparelho. O resto da janela recebe a mesma lavagem de
+aurora do app, sem esticar nada.
+
+**2. É pré-visualização do que o paciente vê? Não — e o botão PODE ser mal
+entendido como ela.** O modo telefone muda a largura, e nada mais: mesma
+sessão, mesma conta, mesmos dados, mesmas chaves. A nutricionista vendo a
+própria conta num leiaute estreito não está vendo a conta de um paciente — não
+está nem vendo o app do papel paciente. O risco de mal-entendido é real e foi
+tratado só com palavras, que é o que cabe aqui: o rótulo nunca diz "ver como
+paciente", e a dica de acessibilidade (e o `title` do navegador) diz
+literalmente *"Muda só a largura do leiaute. Você continua na sua conta."* Ver a
+conta de outra pessoa é uma funcionalidade inteira, com autorização no
+servidor, e não existe — nem deve nascer por acidente, de um botão de leiaute.
+
+### A engrenagem, e o chat de volta à barra
+
+O dono pediu as duas coisas no mesmo recado: engrenagem no canto superior
+direito, no lugar do ícone do chat, e o chat "na barra de tarefas junto as
+outras opções".
+
+**A tensão.** A Conversa tinha saído da barra na Rodada 7 justamente para
+cortar de seis destinos para quatro, porque a queixa dele foi *"está muito
+poluída"*. Com ela de volta seriam cinco. E "Configurações" ao lado de "Perfil"
+é redundância de verdade: em muitos apps são a mesma tela.
+
+**A saída, e ela não foi recusar nem engolir.** Com configurações e
+acessibilidade atrás da engrenagem, o que sobra no Perfil é *a sua conta*:
+nome, e-mail, senha, privacidade, sair, excluir. Isso se abre três ou quatro
+vezes por ano — não merece um quarto da barra de navegação. Então:
+
+| onde | o quê |
+| --- | --- |
+| barra do paciente (4) | Hoje · Plano · Progresso · **Conversa** |
+| barra da nutricionista (3) | Pacientes · Atividade · Ferramentas |
+| engrenagem (os dois papéis) | **Sua conta** (abre o Perfil) · Aparência (tema, movimento, transparência) · Acessibilidade · versão |
+
+O ajuste de aparência **saiu** das duas telas de Perfil quando chegou em
+Configurações: a mesma coisa em dois lugares é a definição de interface que
+confunde, e uma das duas sempre fica para trás quando muda.
+
+A Conversa só é destino quando o profissional deixou as mensagens ligadas, e
+enquanto as chaves não chegam ela não aparece — um destino que some depois de
+aparecer é pior do que um que chega um instante atrasado. Com isso a pílula
+pode ter 3 ou 4 destinos conforme o caso, e por isso a largura encolhida dela
+deixou de ser a constante 194 e virou `larguraEncolhidaDaPilula(n)`: foi um
+susto de verdade nesta rodada, porque 194 px divididos por cinco dariam alvos de
+38,8 px, abaixo do piso de 44, e nada acusaria.
+
+**Objeção registrada, construída mesmo assim.** Eu continuo achando que o
+*tamanho do texto* não deve virar controle dentro do app (ele está no aparelho,
+em Acessibilidade; um segundo controle multiplica o primeiro e leva a letra a
+tamanhos que nenhuma tela comporta). Em Configurações ele aparece como
+INFORMAÇÃO — "o texto agora está em 1,25× o normal" — e não como botão. Se o
+dono quiser o controle, é uma tela a mais e uma conversa sobre o teto.
+
+### Desempenho
+
+Orçamento desta rodada: **zero animação nova em leiaute**. Nada aqui anima
+largura, altura, posição ou o que a tela faz com elas:
+
+- o trilho e a faixa do topo são estáticos; o único movimento é a mola de
+  pressão de 2–3% que `Card`, `Button` e `IconButton` já usavam, e que some com
+  "reduzir movimento";
+- trocar de visão é uma re-renderização só, disparada por um `useState` no
+  provedor — não há transição entre os dois leiautes, de propósito: animar o
+  app inteiro mudando de forma seria bonito uma vez e caro todas as outras;
+- `formaDaJanela()` é função pura memoizada por largura: redimensionar a janela
+  não aloca nada por quadro;
+- no celular **nada disto existe na árvore**. `MolduraDeAparelho` devolve os
+  filhos crus, `FaixaDoTopo` devolve `null`, `MolduraDeEntrada` devolve os
+  filhos crus, e `Navegacao` monta a mesma pílula de antes.
+
+Como foi medido: contraste calculado pela fórmula da WCAG sobre os hex dos
+tokens (não estimado a olho), e as formas da janela cobertas por 15 casos de
+teste. Quadro por segundo em aparelho continua sem número medido — é a mesma
+lacuna das rodadas anteriores, e ela não aumentou aqui porque esta rodada não
+acrescentou animação nenhuma.
+
+### O que ficou de fora, de propósito
+
+- **`nutri` — a lista e a ficha do paciente juntas no painel.** É a peça mais
+  cara da proposta (qual paciente está aberto vira estado, tem de funcionar com
+  o botão "voltar" do navegador e com link copiado) e a única que precisa do
+  lado funcional. Não começada.
+- **A engrenagem na tela "Hoje" do paciente**, que ainda mostra o botão de
+  Conversa no cabeçalho: `app/app/(paciente)/index.tsx` está sob cerca.
+- **Troca de conta no mesmo navegador** (camada 3 de `papeis`).

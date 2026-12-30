@@ -8,6 +8,7 @@ import type { RespostaDeEntrada } from '@/api/tipos';
 import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
+import { MolduraDeEntrada } from '@/ui';
 import { espaco, useCores } from '@/tema';
 
 /**
@@ -67,6 +68,15 @@ export default function EntrarComCodigo() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
+      {/*
+        A tela dividida do computador (≥ 1024 px). No celular `MolduraDeEntrada`
+        não desenha nada: a tela continua exatamente o que era.
+      */}
+      <MolduraDeEntrada
+        titulo={t('entradaNoComputador.titulo')}
+        frase={t('entradaNoComputador.frase')}
+        rodape={t('entradaNoComputador.rodape')}
+      >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -136,6 +146,7 @@ export default function EntrarComCodigo() {
           </View>
         </Tela>
       </KeyboardAvoidingView>
+      </MolduraDeEntrada>
     </SafeAreaView>
   );
 }

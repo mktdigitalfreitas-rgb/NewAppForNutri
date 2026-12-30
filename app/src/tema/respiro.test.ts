@@ -6,6 +6,8 @@ import {
   FOLGA_ABAIXO_DA_PILULA,
   FOLGA_ACIMA_DA_BARRA,
   LARGURA_DA_PILULA_ENCOLHIDA,
+  ALVO_MINIMO_DE_TOQUE,
+  larguraEncolhidaDaPilula,
   LARGURA_MAXIMA_DA_PILULA,
   MARGEM_LATERAL_DA_PILULA,
   RESPIRO_DA_PILULA,
@@ -90,8 +92,26 @@ describe('a geometria da pílula', () => {
     }
   });
 
-  it('os quatro itens encolhidos ficam no piso de 44 px de alvo, nunca abaixo', () => {
-    const porItem = (LARGURA_DA_PILULA_ENCOLHIDA - RESPIRO_DA_PILULA * 2) / 4;
-    expect(porItem).toBeGreaterThanOrEqual(44);
+  it('os itens encolhidos ficam no piso de 44 px de alvo, nunca abaixo', () => {
+    // Largura: a pílula cresce se houver mais destinos (Rodada 8).
+    for (const destinos of [2, 3, 4, 5, 6]) {
+      const porItem =
+        (larguraEncolhidaDaPilula(destinos) - RESPIRO_DA_PILULA * 2) / destinos;
+      expect(porItem, `${destinos} destinos`).toBeGreaterThanOrEqual(ALVO_MINIMO_DE_TOQUE);
+    }
+    // Altura: era 42 px (54 − 12) e furava o piso em 2 px — achado do fiscal.
+    expect(ALTURA_DA_PILULA_ENCOLHIDA - RESPIRO_DA_PILULA * 2).toBeGreaterThanOrEqual(
+      ALVO_MINIMO_DE_TOQUE,
+    );
+  });
+
+  /**
+   * `medidas.ts` declara `toque.minimo = 44` mas importa `react-native`, que
+   * este runner não resolve. Então o valor é comparado com a literal, e o
+   * comentário diz de onde ela vem — é a trava possível sem puxar o RN para o
+   * nó.
+   */
+  it('o piso copiado aqui é o 44 que `medidas.ts` declara', () => {
+    expect(ALVO_MINIMO_DE_TOQUE).toBe(44);
   });
 });

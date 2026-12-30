@@ -49,6 +49,27 @@ export {
   type EstadoDeSuperficie,
 } from './vidro';
 
+// Janela larga: a geometria do computador e a visão escolhida (Rodada 8)
+export {
+  LIMIAR_DO_COMPUTADOR,
+  LIMIAR_DO_ROTULO,
+  TRILHO_COM_ROTULO,
+  TRILHO_SO_ICONE,
+  PALCO,
+  PALCO_LARGO,
+  MEDIDA_DO_TEXTO,
+  LARGURA_DE_TELEFONE,
+  FAIXA_DO_TOPO,
+  BORDA_DO_APARELHO,
+  RAIO_DO_APARELHO,
+  ALTURA_MAXIMA_DO_APARELHO,
+  formaDaJanela,
+  saneiaVisao,
+  type Visao,
+  type Forma,
+} from './computador';
+export { ProvedorDeVisao, useForma, usePreferenciaDeVisao } from './visao';
+
 // Marca (white-label: nome, cor, logo num arquivo só)
 export { marca, type Marca } from './marca';
 
@@ -71,6 +92,8 @@ export {
   ALTURA_DA_PILULA,
   ALTURA_DA_PILULA_ENCOLHIDA,
   LARGURA_DA_PILULA_ENCOLHIDA,
+  ALVO_MINIMO_DE_TOQUE,
+  larguraEncolhidaDaPilula,
   MARGEM_LATERAL_DA_PILULA,
   RESPIRO_DA_PILULA,
   FOLGA_ABAIXO_DA_PILULA,

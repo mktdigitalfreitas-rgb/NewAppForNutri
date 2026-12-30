@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -16,15 +16,16 @@ import {
   ALTURA_DA_PILULA,
   ALTURA_DA_PILULA_ENCOLHIDA,
   FOLGA_ABAIXO_DA_PILULA,
-  LARGURA_DA_PILULA_ENCOLHIDA,
   RESPIRO_DA_PILULA,
   larguraDaPilula,
+  larguraEncolhidaDaPilula,
   molaPressao,
   raio,
   sombraDoTema,
   tetoDeMoldura,
   toque,
   useCores,
+  useForma,
   useMovimento,
 } from '@/tema';
 import type { DestinoDeAba } from './destinos';
@@ -42,13 +43,19 @@ import { tato } from './tato';
  * "o que eu comi" e "no que deu"), e a Conversa saiu da barra e virou um botão
  * no cabeçalho, com ponto quando há mensagem nova. Sobraram quatro.
  *
- * **A pílula.** Opaca, nunca de vidro: sobre a lavagem de aurora o verde
- * ativo cai para 4,14:1 e reprova no AA (tabela em `docs/DESIGN.md`). Opaca
- * ela dá 4,67:1 dentro da cápsula, e de quebra fica idêntica no Android, onde
- * não há desfoque.
+ * **A pílula.** Opaca, nunca de vidro. O MOTIVO publicado estava
+ * superestimado, e o fiscal achou: os 4,14:1 que este comentário atribuía à
+ * "pílula translúcida" são o contraste do verde ativo sobre a aurora CRUA, sem
+ * material nenhum por cima. Com vidro de verdade (o material da moldura, a
+ * 0,94 de opacidade) a medição dá 4,72:1 a 4,83:1 conforme a faixa da aurora —
+ * passa no AA. A decisão de ir opaca continua certa, por três razões que não
+ * dependem daquele número: opaca dá 4,67:1 garantido em QUALQUER fundo (e a
+ * pílula flutua sobre conteúdo que rola, inclusive fotos); fica idêntica no
+ * Android, onde não há desfoque; e é a única superfície do app sem escolha de
+ * vidro a fazer, o que é uma explicação a menos. Tabela em `docs/DESIGN.md`.
  *
  * **Encolhe, não some.** Rolando para baixo, a pílula recua para
- * {@link LARGURA_DA_PILULA_ENCOLHIDA} px e perde o rótulo, mas CONTINUA ali:
+ * 194 px (mais, se houver mais destinos) e perde o rótulo, mas CONTINUA ali:
  * ninguém precisa descobrir um gesto para trazer a navegação de volta. Num app
  * de saúde, com gente mais velha e gente usando o celular com uma mão só,
  * sumir de vez era o risco que não valia os 82 px ganhos.
@@ -75,7 +82,10 @@ export function BarraDeAbasEmPilula({
 }) {
   const cores = useCores();
   const areaSegura = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  // A largura ÚTIL, e não a da janela: no modo telefone do computador a janela
+  // tem 1440 px mas o app tem 412, e uma pílula dimensionada pela janela
+  // sairia pelas bordas do aparelho desenhado.
+  const { larguraUtil } = useForma();
   const parada = useBarraParada();
 
   const compartilhado = useRecolhimentoDaBarra();
@@ -84,7 +94,9 @@ export function BarraDeAbasEmPilula({
   const proprio = useSharedValue(0);
   const recolhida = compartilhado ?? proprio;
 
-  const larguraAberta = larguraDaPilula(width);
+  const larguraAberta = larguraDaPilula(larguraUtil);
+  // Encolhida cresce se houver mais destinos: nenhum alvo cai abaixo de 44.
+  const larguraEncolhida = larguraEncolhidaDaPilula(destinos.length);
 
   /**
    * O mesmo estado, em JavaScript.
@@ -111,10 +123,10 @@ export function BarraDeAbasEmPilula({
   const estiloDaPilula = useAnimatedStyle(() => {
     const r = parada ? 0 : recolhida.value;
     return {
-      width: interpolate(r, [0, 1], [larguraAberta, LARGURA_DA_PILULA_ENCOLHIDA]),
+      width: interpolate(r, [0, 1], [larguraAberta, larguraEncolhida]),
       height: interpolate(r, [0, 1], [ALTURA_DA_PILULA, ALTURA_DA_PILULA_ENCOLHIDA]),
     };
-  }, [larguraAberta, parada]);
+  }, [larguraAberta, larguraEncolhida, parada]);
 
   /**
    * Teto de largura do item ativo.
@@ -243,9 +255,10 @@ function ItemDaPilula({
     };
   }, [parada]);
 
-  // Encolhida, os quatro itens são iguais: 45 px cada numa pílula de 194, que
-  // é o piso declarado. Aberta, o ativo cabe o seu rótulo e os outros dividem
-  // o que sobra, nunca abaixo do alvo mínimo.
+  // Encolhida, os itens são iguais e dividem a pílula de 194 — com quatro
+  // destinos dá 45,5 px de largura por 44 de altura, as duas dimensões acima
+  // do piso de 44. Aberta, o ativo cabe o seu rótulo e os outros dividem o que
+  // sobra, nunca abaixo do alvo mínimo.
   const leiaute = encolhida
     ? { flex: 1, minWidth: 0 }
     : ativo

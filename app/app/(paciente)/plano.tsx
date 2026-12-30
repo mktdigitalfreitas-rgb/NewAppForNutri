@@ -1,15 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
 import type { RefeicaoDoPlano, TarefaDaRotina } from '@/api/tipos';
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, Tela, Txt, Vazio } from '@/componentes/base';
-import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { useRecursoComCache } from '@/estado/recurso';
 import { useToken } from '@/estado/sessao';
 import { dataHoraCurta, inteiro, nomeDoDiaDaSemana } from '@/formato';
 import { t } from '@/i18n';
+import { BotaoDeAjustes } from '@/ui';
 import { espaco, useCores } from '@/tema';
 
 interface Resposta {
@@ -35,6 +36,7 @@ const HORAS_ATE_FICAR_VELHO = 24;
  */
 export default function Plano() {
   const cores = useCores();
+  const router = useRouter();
   const token = useToken();
   const buscar = useCallback(() => chamarApi<Resposta>('/me/plan', { token }), [token]);
   const { dados, origem, guardadoEm, erro, semRede, carregando, atualizando, recarregar } =
@@ -60,7 +62,10 @@ export default function Plano() {
           <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
             {t('plano.titulo')}
           </Txt>
-          <BotaoDeConversa />
+          <BotaoDeAjustes
+            rotulo={t('ajustes.abrir')}
+            onPress={() => router.push('/(paciente)/ajustes')}
+          />
         </Linha>
 
         {mostrandoCache && guardadoEm ? (

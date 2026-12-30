@@ -23,15 +23,47 @@
 export const ALTURA_DA_PILULA = 62;
 
 /**
- * Altura da pílula encolhida (rolando para baixo). 54 = 42 do item + 12.
+ * Altura da pílula encolhida (rolando para baixo). 56 = 44 do item + 12.
  *
- * O item encolhido fica em 42 px de altura por 45 de largura na pílula de 194:
- * é o piso declarado, de propósito, e nunca abaixo dele.
+ * **Eram 54, e o fiscal estava certo.** 54 dava um item de 42 px de altura, e
+ * `medidas.ts` declara 44 como mínimo absoluto (WCAG 2.5.8 / HIG) — o app
+ * prometia um piso que a própria barra furava em 2 px. Das duas saídas
+ * possíveis (baixar a promessa ou subir o alvo), subi o alvo: num app de saúde,
+ * com gente mais velha e gente usando o celular com uma mão só, o alvo é o
+ * lado que não se negocia. O preço são 2 px a menos de ganho ao rolar — o
+ * encolher continua legível porque o que ele mais muda é a LARGURA (de até 420
+ * para 194) e o sumiço do rótulo, não a altura.
+ *
+ * Com isto o item encolhido fica em 44 × 45,5 px na pílula de 194: as duas
+ * dimensões acima do piso.
  */
-export const ALTURA_DA_PILULA_ENCOLHIDA = 54;
+export const ALTURA_DA_PILULA_ENCOLHIDA = 56;
 
-/** Largura da pílula encolhida: só os quatro ícones, centralizados. */
+/** Largura da pílula encolhida com quatro destinos: só os ícones, centralizados. */
 export const LARGURA_DA_PILULA_ENCOLHIDA = 194;
+
+/**
+ * A largura encolhida para N destinos.
+ *
+ * Existe por causa do susto da Rodada 8: a Conversa voltou para a barra e, por
+ * um momento, foram cinco destinos — 194 px divididos por cinco dão 38,8 px de
+ * alvo, abaixo do piso de 44. O número 194 estava escrito como constante e
+ * nada acusaria. Agora a relação entre quantos destinos existem e quanto a
+ * pílula pode encolher está escrita, e tem teste.
+ */
+export function larguraEncolhidaDaPilula(destinos: number): number {
+  const minimoParaOsAlvos = destinos * ALVO_MINIMO_DE_TOQUE + RESPIRO_DA_PILULA * 2;
+  return Math.max(LARGURA_DA_PILULA_ENCOLHIDA, minimoParaOsAlvos);
+}
+
+/**
+ * O piso de toque, repetido aqui como número.
+ *
+ * `toque.minimo` mora em `medidas.ts`, que importa `react-native` — e este
+ * arquivo não importa, de propósito, para ter teste no runner de nó. O teste
+ * `respiro.test.ts` compara os dois, então eles não podem divergir em silêncio.
+ */
+export const ALVO_MINIMO_DE_TOQUE = 44;
 
 /**
  * Teto de largura da pílula aberta.

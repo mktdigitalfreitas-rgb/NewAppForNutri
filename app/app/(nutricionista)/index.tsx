@@ -23,7 +23,7 @@ import { useMarcoDeConteudo } from '@/estado/abertura';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, iniciais, peso, primeiroNome } from '@/formato';
 import { t, tn } from '@/i18n';
-import { ProgressBar } from '@/ui';
+import { BotaoDeAjustes, ProgressBar } from '@/ui';
 import { espaco, raio, useCores } from '@/tema';
 
 interface RespostaDaLista {
@@ -98,12 +98,20 @@ export default function Pacientes() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <View style={{ gap: 2 }}>
-          <Txt tipo="legenda" cor="apagado">
-            {usuario ? t('comum.olaNome', { nome: primeiroNome(usuario.name) }) : t('comum.ola')}
-          </Txt>
-          <Txt tipo="titulo">{t('pacientes.titulo')}</Txt>
-        </View>
+        <Linha style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={{ gap: 2, flexShrink: 1 }}>
+            <Txt tipo="legenda" cor="apagado">
+              {usuario ? t('comum.olaNome', { nome: primeiroNome(usuario.name) }) : t('comum.ola')}
+            </Txt>
+            <Txt tipo="titulo" numberOfLines={1}>
+              {t('pacientes.titulo')}
+            </Txt>
+          </View>
+          <BotaoDeAjustes
+            rotulo={t('ajustes.abrir')}
+            onPress={() => router.push('/(nutricionista)/ajustes')}
+          />
+        </Linha>
 
         {erro ? <Aviso texto={erro} /> : null}
 

@@ -17,7 +17,6 @@ import {
   Vazio,
 } from '@/componentes/base';
 import { CalendarioDeAderencia, GraficoDePeso } from '@/componentes/grafico';
-import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { SegmentoDaCasa } from '@/funcionalidades/diario/segmento-da-casa';
 import { FaixaDeMarcos } from '@/funcionalidades/marcos/cartao-marco';
 import { leituraDePeso, variacaoDaTendencia } from '@/funcionalidades/peso/tendencia';
@@ -35,7 +34,7 @@ import {
 } from '@/formato';
 import { t, tn } from '@/i18n';
 import { aparenciaDaAderencia, espaco, useCores } from '@/tema';
-import { AdherenceStrip } from '@/ui';
+import { AdherenceStrip, BotaoDeAjustes } from '@/ui';
 
 interface Resposta {
   from: string;
@@ -137,7 +136,10 @@ export default function Progresso() {
           <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
             {t('progresso.titulo')}
           </Txt>
-          <BotaoDeConversa />
+          <BotaoDeAjustes
+            rotulo={t('ajustes.abrir')}
+            onPress={() => router.push('/(paciente)/ajustes')}
+          />
         </Linha>
         <SegmentoDaCasa face="evolucao" />
         {erro ? <Aviso texto={erro} /> : null}

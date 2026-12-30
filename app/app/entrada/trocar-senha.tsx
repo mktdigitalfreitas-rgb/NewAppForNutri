@@ -12,6 +12,7 @@ import { Aviso, Botao, Campo, Tela, Txt } from '@/componentes/base';
 import { areaDe } from '@/estado/rota-inicial';
 import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
+import { MolduraDeEntrada } from '@/ui';
 import { espaco, useCores } from '@/tema';
 
 /**
@@ -98,6 +99,15 @@ export default function TrocarSenha() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
+      {/*
+        A tela dividida do computador (≥ 1024 px). No celular `MolduraDeEntrada`
+        não desenha nada: a tela continua exatamente o que era.
+      */}
+      <MolduraDeEntrada
+        titulo={t('entradaNoComputador.titulo')}
+        frase={t('entradaNoComputador.frase')}
+        rodape={t('entradaNoComputador.rodape')}
+      >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -167,6 +177,7 @@ export default function TrocarSenha() {
           )}
         </Tela>
       </KeyboardAvoidingView>
+      </MolduraDeEntrada>
     </SafeAreaView>
   );
 }

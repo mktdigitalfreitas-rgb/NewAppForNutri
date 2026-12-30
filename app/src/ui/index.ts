@@ -22,6 +22,14 @@ export {
 } from './botao-de-icone';
 export { GlassSurface } from './superficie-de-vidro';
 export { BarraDeAbasEmPilula } from './barra-de-abas';
+export { Navegacao } from './navegacao';
+export { TrilhoLateral, type AcaoDoTrilho, type Identidade } from './trilho';
+export { MolduraDeAparelho } from './moldura-de-aparelho';
+export { FaixaDoTopo, BotaoDeVisao, type TextosDoBotao } from './faixa-do-topo';
+export { BotaoDeAjustes } from './botao-de-ajustes';
+export { DuasColunas, TextoCorrido } from './duas-colunas';
+export { MolduraDeEntrada } from './entrada-no-computador';
+export { useTituloDaPagina } from './titulo-da-pagina';
 export { destinoAtivo, type DestinoDeAba } from './destinos';
 export { ProvedorDeRecolhimento, useRecolhimentoDaBarra } from './recolhimento';
 export { Segmento, type OpcaoDeSegmento } from './segmento';
@@ -67,4 +75,7 @@ export {
   usePreferenciaDeTema,
   usePreferenciaDeMovimento,
   usePreferenciaDeTransparencia,
+  ProvedorDeVisao,
+  useForma,
+  usePreferenciaDeVisao,
 } from '@/tema';

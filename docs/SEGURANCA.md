@@ -1492,3 +1492,138 @@ e o plano é um **teste fechado** antes da loja.
 - **A previsão de `Math.random()`** (M1): segue declarada como *provável*,
   não provada. A troca para CSPRNG já foi feita, então o exploit só teria
   valor histórico.
+
+## 16. Rodada 4 — parecer sobre a hidratação da sessão (abertura sem rede)
+
+Revisão **somente de leitura** (o fiscal auditava a mesma árvore em
+paralelo): nenhum arquivo de código foi tocado por mim nesta rodada.
+Escopo lido: `app/src/estado/hidratacao.ts` (novo), `app/src/estado/sessao.tsx`,
+`app/src/estado/guardado.ts`, `app/src/estado/rota-inicial.ts`,
+`app/src/estado/acesso.ts`, `app/src/estado/abertura.ts`,
+`app/src/api/cliente.ts`, `app/app/_layout.tsx`, e do lado da API
+`api/src/routes/guards.ts`, `api/src/security/sessoes.ts`,
+`api/src/routes/{auth,me,patients,photos}.ts`.
+
+**Veredito geral: o desenho é defensável e pode ir ao ar.** O que o app
+mostra antes da confirmação é o dado *da própria pessoa*, já guardado no
+aparelho desde antes desta rodada; nenhum caminho novo mostra dado de outro
+paciente, e nenhuma decisão de autorização passou do servidor para a tela.
+Há um achado novo real (R4-1), dois gaps de higiene e dois pré-existentes
+que esta mudança torna mais visíveis.
+
+### 16.1 Achados
+
+**R4-1 — `sair()` pode ser desfeito pela confirmação em voo. Gravidade: média
+(alta no cenário de celular emprestado). ABERTO.**
+`app/src/estado/sessao.tsx`, função `confirmar` (ramo de sucesso, ~linhas
+188‑195) × `sair()` (~linha 277). O guarda `vivo` só cobre desmontagem do
+provedor, não logout. Caminho: abrir o app com sessão guardada → a tela
+aparece em ~400 ms e `/auth/me` continua em voo (teto de 8 s) → a pessoa toca
+"Sair da conta" dentro dessa janela → `sair()` cancela lembretes, apaga o
+token do cofre e `limparTudoDoAparelho()` → a confirmação então responde 200 e
+executa `setToken`, `setUsuario`, `setPaciente` e `anotarIdentidade(...)`,
+**ressuscitando a sessão em memória e regravando a identidade (com a ficha)
+no disco que acabou de ser limpo**. O token no cofre não volta, então a
+próxima abertura cai em `semSessao` — mas até o app ser fechado, quem pegar o
+aparelho continua na área do dono anterior. Antes desta rodada o botão
+"Sair" nem existia durante a confirmação, porque a árvore só montava depois
+dela: é regressão desta mudança.
+Correção recomendada (do engenheiro, não minha): uma geração/épocas de sessão
+no cliente, ou um sinalizador `saiu` que `confirmar` consulta depois do
+`await`, junto do `vivo`. Teste que prova: iniciar a hidratação com
+`/auth/me` pendente, chamar `sair()`, resolver a promessa e afirmar que
+`token`, `usuario` e o arquivo `sessao.identidade` seguem vazios.
+
+**R4-2 — 401 na abertura limpa menos que o logout. Gravidade: média. ABERTO.**
+`app/src/estado/sessao.tsx`, ramo `erro.sessaoExpirou` (~linhas 198‑209):
+apaga o token e `sessao.identidade`, mas **não** chama
+`limparTudoDoAparelho()` nem `cancelarTudo()`. Ou seja, quando a conta foi
+excluída pelo nutricionista ou as sessões foram revogadas, ficam no aparelho
+o plano alimentar em cache, a fila de envios e os lembretes locais agendados
+(cujo título traz o nome da refeição). `useTrataErro`/`sair()` limpam tudo;
+este caminho não. A exclusão de conta pela LGPD, feita do lado do
+nutricionista, não alcança o aparelho do paciente.
+Correção recomendada: no 401 da abertura, reusar exatamente o corpo de
+`sair()`. Teste: hidratar com cache gravado, responder 401 e afirmar que
+`Paths.document/nutriapp` não existe mais e que nenhum lembrete segue
+agendado.
+
+**R4-3 — Sessão revogada continua exibida indefinidamente se o aparelho
+estiver offline. Gravidade: média. RISCO ACEITO, com condição.**
+Por desenho, falha de rede não derruba a sessão — e isso está certo: derrubar
+a sessão de uma paciente sem sinal é pior, e o invasor que tem o aparelho
+destravado já teria o token de qualquer jeito. O que *mudou* é que antes, em
+modo avião, a tela ficava em "Abrindo…" e **nada** aparecia; agora o conteúdo
+em cache aparece para sempre. Falta um teto de validade do guardado:
+`IdentidadeGuardada` não grava **quando** foi confirmada pela última vez.
+Recomendação (barata): gravar `confirmadoEm` e, acima de um limite (sugiro 7
+dias sem nenhuma confirmação bem-sucedida), voltar a `confirmarAntesDeMostrar`
+— preserva o ganho de abertura de quem usa o app toda semana e fecha a janela
+do aparelho perdido que nunca mais fala com o servidor.
+
+**R4-4 — Bloqueio por biometria segue impossível por configuração.
+Gravidade: baixa. ABERTO (pré-existente, agora mais relevante).**
+`app/app.json`: `USE_BIOMETRIC` e `USE_FINGERPRINT` estão em
+`blockedPermissions`. Como a primeira tela agora aparece sem rede, a
+biometria passou a ser a única barreira possível entre quem pega o aparelho
+destravado e a ficha em cache — sobretudo no modo nutricionista, onde a tela
+lista vários pacientes. Decisão de produto, não minha.
+
+**R4-5 — A porta da senha provisória é só do cliente. Gravidade: média.
+ABERTO (pré-existente; esta rodada não piora o risco real).**
+Não existe `preHandler` na API conferindo `must_change_password`: o token
+emitido no primeiro acesso já abre todas as rotas. A porta mora em
+`decidirRota` e agora lê o disco, então quem tem root no aparelho pode
+derrubá-la editando um JSON — mas quem quer isso já conseguia com qualquer
+cliente HTTP, e quem derruba a porta é dono da senha provisória. Fica como
+dívida da API, não desta mudança.
+
+### 16.2 As cinco perguntas, respondidas
+
+1. **O que se vê antes da confirmação.** Apenas o que já estava no aparelho:
+   `user` (nome, e-mail, papel) e a ficha do próprio paciente. Toda tela que
+   mostra qualquer coisa *nova* passa por `chamarApi`, e aí é o servidor que
+   responde 401/403. Janela medida: ~0,5 s de tela com recusa em ~1,3 s. A
+   escolha de não derrubar a sessão por falha de rede é a correta, e eu a
+   manteria. O que falta é o teto de validade (R4-3), não a derrubada.
+2. **Onde a identidade mora, e adulteração.** Em
+   `Paths.document/nutriapp/sessao.identidade.json`, texto simples no sandbox
+   do app (não no cofre — o cofre guarda só o token). Com root ou cópia do
+   sandbox, é editável. `sanearIdentidade` protege contra lixo, não contra
+   mentira deliberada. Trocar `role` para `nutritionist` leva a navegação
+   para `(nutricionista)` — e **só isso**: toda rota do profissional usa
+   `requireNutritionist`, que lê o papel **do JWT verificado**
+   (`api/src/routes/guards.ts`), nunca do corpo ou do cliente; o token de um
+   paciente leva 403 em todas elas, e `canAccessPatient` ainda exige
+   `nutritionist_id === sub`. Resultado da adulteração: telas vazias com erro,
+   zero dado de outro paciente. A API é quem recusa, como tem de ser.
+3. **Token sem identidade.** O caminho existe e não tem atalho:
+   `decidirHidratacao` devolve `confirmarAntesDeMostrar`, e em `sessao.tsx` o
+   `await confirmar(decisao.token, false)` só libera a árvore no `finally`.
+   `sanearIdentidade` cai para `null` em qualquer dúvida (papel fora da lista,
+   `id` não numérico, nome/e-mail ausentes), ou seja, o caminho conservador é
+   também o caminho do erro. Coberto pelos testes de `hidratacao.test.ts`.
+4. **Os tetos de tempo.** Nenhum abre janela de segurança. 20 s → 12 s só
+   encurta a espera do cliente; não afrouxa nada no servidor (`AbortController`
+   não cancela trabalho já iniciado na API — um `DELETE` de conta abortado no
+   cliente conclui no servidor; é confusão de UX possível, não exposição). Os
+   8 s da confirmação são o número certo do ponto de vista de segurança
+   apenas porque falhar ali **mantém** a sessão; se um dia o teto passar a
+   derrubar sessão por tempo esgotado, ele vira uma negação de serviço contra
+   a paciente. Os 90 s da foto são os de antes.
+5. **O guarda dos três estados do token.** Intacto. O `git diff` de
+   `app/src/api/cliente.ts` nesta rodada contém exatamente duas mudanças: o
+   comentário do `tempoLimite` e `tempoLimite = 20` → `12`. O bloco
+   `if (token === '' || token === null)` e o tratamento de `undefined` como
+   chamada pública não foram tocados.
+
+### 16.3 Conferido e limpo
+
+- Telemetria de abertura (`app/src/estado/abertura.ts`): só etapa, rótulo e
+  milissegundos; nenhum dado pessoal, e a impressão é desligada no app
+  publicado.
+- Exclusão de paciente apaga a linha em `users`, e `sessaoRevogada` devolve
+  `true` para conta inexistente: remover o paciente **derruba** a sessão dele
+  no servidor. O atraso é só o da confirmação no cliente.
+- `decidirRota` continua mandando para a entrada quando falta token **ou**
+  usuário; nenhum papel é adivinhado.

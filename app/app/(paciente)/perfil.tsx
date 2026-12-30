@@ -5,13 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { Chaves, FichaDoPaciente, Usuario } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Etiqueta, Linha, Separador, Tela, Txt } from '@/componentes/base';
-import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { useRecurso } from '@/estado/recurso';
-import { AjusteDeAparencia } from '@/funcionalidades/aparencia/seletor';
 import { RodapeDeVersao } from '@/funcionalidades/conta/rodape-de-versao';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataCurta } from '@/formato';
 import { t } from '@/i18n';
+import { BotaoDeAjustes } from '@/ui';
 import { espaco, useCores } from '@/tema';
 
 interface RespostaDoPerfil {
@@ -133,7 +132,10 @@ export default function Perfil() {
           <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
             {t('perfil.titulo')}
           </Txt>
-          <BotaoDeConversa />
+          <BotaoDeAjustes
+            rotulo={t('ajustes.abrir')}
+            onPress={() => router.push('/(paciente)/ajustes')}
+          />
         </Linha>
         {erro ? <Aviso texto={erro} /> : null}
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
@@ -182,7 +184,6 @@ export default function Perfil() {
           />
         </Cartao>
 
-        <AjusteDeAparencia />
 
         <Cartao style={{ gap: espaco.md }}>
           <Txt tipo="secao">{t('perfil.senha')}</Txt>

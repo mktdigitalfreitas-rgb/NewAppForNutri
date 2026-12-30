@@ -9,11 +9,13 @@ import {
   Avatar,
   Badge,
   BarraDeAbasEmPilula,
+  BotaoDeVisao,
   Button,
   Card,
   Celebracao,
   Chip,
   DemoDeMovimento,
+  DuasColunas,
   EmptyState,
   GlassCard,
   GlassSurface,
@@ -23,17 +25,20 @@ import {
   MacroBars,
   MacroChips,
   MealCard,
+  MolduraDeAparelho,
   PhotoReview,
   PlanMealRow,
   ProgressBar,
   ProgressRing,
   ProvedorDeRecolhimento,
+  ProvedorDeVisao,
   Screen,
   Segmento,
   Sheet,
   Skeleton,
   SkeletonCartao,
   Toast,
+  TrilhoLateral,
   useRecolhimentoDaBarra,
   type DestinoDeAba,
   type Figura,
@@ -51,15 +56,16 @@ import {
   raio,
   sombra,
   sombraMedia,
+  tetoDeAmpliacao,
+  tetoDeMoldura,
   toque,
   useCores,
+  useForma,
   useMovimento,
   usePreferenciaDeMovimento,
   usePreferenciaDeTema,
   usePreferenciaDeTransparencia,
   useTextoAmpliado,
-  tetoDeAmpliacao,
-  tetoDeMoldura,
   type Cores,
   type NomeDeFonte,
 } from '@/tema';
@@ -897,6 +903,114 @@ function ExemploDePilula() {
   );
 }
 
+/**
+ * Rodada 8: o leiaute da janela larga, visível sem precisar de uma janela larga.
+ *
+ * Os três desenhos abaixo são os componentes de verdade, montados em caixas de
+ * tamanho fixo — é o único jeito de ver o trilho de 240 e o de 76 lado a lado,
+ * e de ver a moldura de aparelho sem alternar a visão do app inteiro.
+ *
+ * A forma que o app está usando AGORA aparece escrita no primeiro bloco: é o
+ * que diz, numa olhada, se esta janela está no celular, no notebook pequeno ou
+ * no monitor.
+ */
+function OComputadorDaRodada8() {
+  const forma = useForma();
+  const cores = useCores();
+
+  return (
+    <View style={{ gap: espaco.xl }}>
+      <Bloco nome="A forma desta janela, agora">
+        <Rotulo
+          texto={`computador: ${forma.computador ? 'sim' : 'não'} · trilho: ${forma.trilho} (${
+            forma.larguraDoTrilho
+          } px) · palco: ${forma.palco} px · faixa do topo: ${forma.faixaDoTopo} px`}
+        />
+        <Rotulo
+          texto={
+            forma.podeAlternar
+              ? 'O botão de trocar de leiaute existe nesta janela (web, ≥ 1024 px).'
+              : 'Sem botão de trocar de leiaute: ou não é web, ou a janela tem menos de 1024 px.'
+          }
+        />
+      </Bloco>
+
+      <Bloco nome="Botão de trocar o leiaute — repouso e realce">
+        <Rotulo texto="Sutileza é peso visual, não alvo: em repouso não tem preenchimento, e o alvo continua com 44 px." />
+        <ProvedorDeVisao>
+          <Fila>
+            <BotaoDeVisao />
+          </Fila>
+        </ProvedorDeVisao>
+      </Bloco>
+
+      <Bloco nome="TrilhoLateral — 240 px (≥ 1200) e 76 px (1024–1199)">
+        <Fila>
+          {[true, false].map((comRotulo) => (
+            <View
+              key={String(comRotulo)}
+              style={{
+                width: comRotulo ? 240 : 76,
+                height: 420,
+                borderRadius: raio.md,
+                borderWidth: 1,
+                borderColor: cores.borda,
+                overflow: 'hidden',
+              }}
+            >
+              <TrilhoLateral
+                destinos={DESTINOS_DE_EXEMPLO}
+                rotaAtiva="progresso"
+                onEscolher={() => undefined}
+                comRotulo={comRotulo}
+                identidade={{ nome: 'Ana Freitas', papel: 'Nutricionista' }}
+                acao={{ rotulo: 'Novo paciente', icone: 'person-add-outline', onPress: () => undefined }}
+              />
+            </View>
+          ))}
+        </Fila>
+      </Bloco>
+
+      <Bloco nome="DuasColunas — lado a lado no computador, pilha no celular">
+        <Rotulo texto="A ordem da árvore é sempre a do celular: leitor de tela e Tab veem a mesma sequência nas duas formas." />
+        <DuasColunas
+          larguraDaLateral={180}
+          principal={
+            <Card>
+              <Txt tipo="secao">Coluna da ação</Txt>
+              <Txt tipo="legenda" cor="fraco">
+                o plano de hoje, refeição por refeição
+              </Txt>
+            </Card>
+          }
+          lateral={
+            <Card>
+              <Txt tipo="secao">Acompanhamento</Txt>
+              <Txt tipo="legenda" cor="fraco">
+                o anel, a semana, o peso
+              </Txt>
+            </Card>
+          }
+        />
+      </Bloco>
+
+      <Bloco nome="Moldura de aparelho (modo telefone)">
+        <Rotulo texto="Sem botão falso, sem entalhe, sem reflexo: um bisel de contraste baixíssimo, e só." />
+        <View style={{ height: 260, borderRadius: raio.md, overflow: 'hidden' }}>
+          <MolduraDeAparelho ativa>
+            <View style={{ flex: 1, padding: espaco.lg }}>
+              <Txt tipo="secao">O app aqui dentro</Txt>
+              <Txt tipo="legenda" cor="fraco">
+                mesma sessão, mesma conta, só mais estreito
+              </Txt>
+            </View>
+          </MolduraDeAparelho>
+        </View>
+      </Bloco>
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 export default function Galeria() {
@@ -964,6 +1078,10 @@ export default function Galeria() {
 
         <Secao numero={10} titulo="Rodada 7: a navegação em pílula">
           <NavegacaoDaRodada7 />
+        </Secao>
+
+        <Secao numero={11} titulo="Rodada 8: o app no computador">
+          <OComputadorDaRodada8 />
         </Secao>
       </View>
 

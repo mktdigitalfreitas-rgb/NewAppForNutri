@@ -15,7 +15,8 @@ import { ProvedorDeLembretes } from '@/funcionalidades/lembretes/contexto';
 import { t } from '@/i18n';
 import { RedeDeProtecao } from '@/componentes/rede-de-protecao';
 import { instalarCapturaDeFalhas } from '@/estado/registro-de-falha';
-import { ProvedorDeAparencia, useCores, useNomeDoTema } from '@/tema';
+import { ProvedorDeAparencia, useCores, useForma, useNomeDoTema } from '@/tema';
+import { FaixaDoTopo, MolduraDeAparelho } from '@/ui';
 
 /**
  * Para onde a pessoa vai ao abrir o app.
@@ -76,6 +77,45 @@ function Roteador() {
 }
 
 /**
+ * O app dentro da janela — a única coisa que a Rodada 8 acrescentou à raiz.
+ *
+ * Duas peças, e as duas só existem a partir de 1024 px na web:
+ *
+ *  - **A faixa do topo**, com o botão de trocar o leiaute. Ela fica FORA da
+ *    moldura de aparelho de propósito: no modo telefone a pré-visualização tem
+ *    de ser a tela de celular inteira, e um botão dentro dela mostraria um vão
+ *    que nenhum celular tem. É também por isso que o botão vive aqui, na raiz,
+ *    e não em cada tela: ele tem de existir inclusive na entrada, e sobretudo
+ *    continuar alcançável depois de ligado — um modo sem porta de saída seria
+ *    uma armadilha.
+ *  - **A moldura de aparelho**, que envolve o app inteiro (abas, pílula,
+ *    telas), e não só o conteúdo de uma tela. Envolver só a tela deixaria a
+ *    pílula de navegação flutuando no rodapé da JANELA, longe do aparelho
+ *    desenhado.
+ *
+ * Fora desse caso, este componente é o `Roteador` e mais nada: nem uma `View` a
+ * mais na árvore de quem está no celular.
+ */
+function AppNaJanela() {
+  const { modoTelefone } = useForma();
+
+  return (
+    <>
+      <MolduraDeAparelho ativa={modoTelefone}>
+        <Roteador />
+      </MolduraDeAparelho>
+      <FaixaDoTopo
+        textos={{
+          rotuloParaTelefone: t('visao.verEmCelular'),
+          rotuloParaComputador: t('visao.verEmComputador'),
+          dica: t('visao.dica'),
+        }}
+      />
+    </>
+  );
+}
+
+/**
  * Tudo o que precisa estar DENTRO dos provedores de aparência.
  *
  * Separado da raiz porque `useCores()` e `useNomeDoTema()` só enxergam a
@@ -99,7 +139,7 @@ function Aplicativo() {
           */}
           <ProvedorDeLembretes>
             <StatusBar style={tema === 'escuro' ? 'light' : 'dark'} />
-            <Roteador />
+            <AppNaJanela />
           </ProvedorDeLembretes>
         </ProvedorDeSessao>
       </SafeAreaProvider>
@@ -156,8 +196,14 @@ setTimeout(() => void esconderSplash(), ESPERA_MAXIMA_DA_SPLASH);
 instalarCapturaDeFalhas();
 
 export default function Raiz() {
-  const { carregada, aparencia, guardarTema, guardarMovimento, guardarTransparencia } =
-    useAparenciaGuardada();
+  const {
+    carregada,
+    aparencia,
+    guardarTema,
+    guardarMovimento,
+    guardarTransparencia,
+    guardarVisao,
+  } = useAparenciaGuardada();
 
   /**
    * Os ícones são uma fonte — 389.724 B de `Ionicons.ttf`.
@@ -199,9 +245,11 @@ export default function Raiz() {
         tema={aparencia.tema}
         movimento={aparencia.movimento}
         transparencia={aparencia.transparencia}
+        visao={aparencia.visao}
         aoMudarTema={guardarTema}
         aoMudarMovimento={guardarMovimento}
         aoMudarTransparencia={guardarTransparencia}
+        aoMudarVisao={guardarVisao}
       >
         <Aplicativo />
       </ProvedorDeAparencia>

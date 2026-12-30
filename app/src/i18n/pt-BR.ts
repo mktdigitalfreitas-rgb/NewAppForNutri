@@ -86,10 +86,48 @@ export const ptBR = {
      */
     diario: 'Diário',
     progresso: 'Progresso',
+    /*
+     * `abas.conversa` VOLTOU na Rodada 8, a pedido do dono: "coloque o chat na
+     * barra de tarefas junto as outras opções". Ela tinha virado botão de
+     * cabeçalho no corte da Rodada 7; agora é destino de novo, e quem saiu da
+     * barra para a barra não passar de quatro foi o Perfil, que mora atrás da
+     * engrenagem. O raciocínio inteiro está em `docs/DESIGN.md`.
+     */
+    conversa: 'Conversa',
     perfil: 'Perfil',
     pacientes: 'Pacientes',
     atividade: 'Atividade',
     ferramentas: 'Ferramentas',
+  },
+
+  /** Os dois papéis, escritos. Nunca uma cor diferente por papel. */
+  papeis: {
+    nutricionista: 'Nutricionista',
+    paciente: 'Paciente',
+    /** Marca curta no título da aba do navegador: "Pacientes · Ana (nutri)". */
+    marcaDaAba: 'nutri',
+  },
+
+  /** O leiaute no computador: o botão do topo e a moldura de aparelho. */
+  visao: {
+    verEmCelular: 'Ver em celular',
+    verEmComputador: 'Ver em computador',
+    dica: 'Muda só a largura do leiaute. Você continua na sua conta.',
+  },
+
+  /** A engrenagem do canto superior direito, e a tela que ela abre. */
+  ajustes: {
+    titulo: 'Configurações',
+    abrir: 'Abrir configurações',
+    subtitulo: 'Aparência, acessibilidade e a sua conta.',
+    suaConta: 'Sua conta',
+    textoSuaConta: 'Nome, e-mail, senha, privacidade e sair do app.',
+    abrirConta: 'Abrir a minha conta',
+    acessibilidade: 'Acessibilidade',
+    textoAcessibilidade:
+      'O tamanho do texto segue o ajuste do seu aparelho, em Acessibilidade. O app acompanha até o dobro do tamanho normal, e com “Movimento reduzido” as animações acontecem sem deslocamento.',
+    tamanhoDoTexto: 'Tamanho do texto agora: {escala}× o normal',
+    sobre: 'Sobre',
   },
 
   /** Ajuste de aparência (tema e movimento), na tela de Perfil. */
@@ -170,6 +208,14 @@ export const ptBR = {
     abrindo: 'Abrindo…',
     carregando: 'Carregando…',
     olaNome: 'Olá, {nome}',
+  },
+
+  /** A faixa da esquerda na entrada pelo computador (≥ 1024 px). */
+  entradaNoComputador: {
+    titulo: 'O seu acompanhamento, dia após dia.',
+    frase:
+      'Registre o que comeu, acompanhe o seu plano e converse com a sua nutricionista. No celular ou aqui, no computador.',
+    rodape: 'Seus dados ficam com você e com a sua nutricionista.',
   },
 
   entrar: {

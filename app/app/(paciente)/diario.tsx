@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
 import type { Refeicao } from '@/api/tipos';
 import { Aviso, Botao, Carregando, Linha, Tela, Txt, Vazio } from '@/componentes/base';
-import { BotaoDeConversa } from '@/funcionalidades/conversa/botao-de-conversa';
 import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refeicao-registrada';
 import { SegmentoDaCasa } from '@/funcionalidades/diario/segmento-da-casa';
 import { useExigeChave } from '@/funcionalidades/conta/chave-obrigatoria';
@@ -13,6 +12,7 @@ import { useRecurso } from '@/estado/recurso';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, somarDias, hoje } from '@/formato';
 import { t } from '@/i18n';
+import { BotaoDeAjustes } from '@/ui';
 import { espaco, raio, useCores } from '@/tema';
 
 interface Resposta {
@@ -83,7 +83,10 @@ export default function Diario() {
               icone="add"
               onPress={() => router.push('/(paciente)/registrar')}
             />
-            <BotaoDeConversa />
+            <BotaoDeAjustes
+            rotulo={t('ajustes.abrir')}
+            onPress={() => router.push('/(paciente)/ajustes')}
+          />
           </Linha>
         </Linha>
         <SegmentoDaCasa face="diario" />

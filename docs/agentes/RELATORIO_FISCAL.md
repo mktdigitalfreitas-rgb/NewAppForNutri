@@ -5,6 +5,786 @@ copiado: cada linha tem o comando que eu rodei e a saída que eu vi.
 
 ---
 
+# PORTÃO 8 — Rodadas 12 e 13 (30/12/2026) · portão de publicação
+
+Commits auditados: **`625d882..b16d122`** (9 commits, 55 arquivos, +4.260/−513).
+Duas rodadas juntas: o conserto da abertura (que nasceu do meu P1 do Portão 7)
+e a barra em pílula. Nenhuma dependência nova, nenhum arquivo da API tocado,
+`app/app.json` intocado.
+
+## Veredito
+
+**APROVADA COM RESSALVAS. Publicação LIBERADA**, com uma condição de texto
+(P1) antes de qualquer número chegar ao dono.
+
+- `npm run check` **VERDE** (os 2 avisos conhecidos), rodado por mim do zero.
+- `npx expo export --platform android` limpo — `entry-…​.hbc`, 4.846.445 B.
+  `--platform web` limpo, 3,4 MB, `__DEV__=false` conferido dentro do pacote.
+- API de verdade subida, semeada e exercitada por `curl` nos dois papéis.
+- **Sonda própria** (CDP + Chrome, API DE VERDADE atrás de um proxy que
+  atrasa, lendo `document.body.innerText` a cada 40 ms):
+  `/tmp/…/sonda-fiscal.mjs`. Não usei a régua dele para conferir a régua dele.
+- **Os números do engenheiro são honestos e reprodutíveis** (§1).
+- **A promessa §19.2 é verdade** — testada com socket derrubado (§2).
+- **`/dev/gallery` em produção: nenhum caminho. Bloqueio levantado** (§5).
+- **A pílula: os cinco contrastes declarados batem no segundo decimal** (§4).
+- **R4-1 e R4-2 estão certos no código e no runtime — e NÃO TÊM TESTE
+  NENHUM.** Os três mutantes que eu plantei sobreviveram (§3). É a ressalva
+  principal desta rodada.
+
+## O quadro que eu rodei
+
+```
+api:testes ok · api:tipos ok · api:build ok · borda:{tipos,fumaca} ok
+api:semente ok · api:eval ok · app:testes ok (181) · app:tipos ok · app:lint ok
+app:textos ok · api:automacoes ok · app:marca ok · api:documento ok
+api:alimentos ok · atualizacoes:{testes,tipos,apk} ok · api:auditoria ok
+app:expo-doctor AVISO (18/20; as 2 exigem exp.host/api.expo.dev)
+app:auditoria AVISO (domutils alto, minimatch moderado) → VERDE (2 avisos)
+```
+
+API em `localhost:3333`: `/health` 200. Fronteira conferida de novo:
+`/me/today|/me/unread|/me/plan|/me/reminders` → paciente 200, nutricionista
+**403**; `/patients|/patients/1` → nutricionista 200, paciente **403**;
+sem token, **401** nos dois. `verifica-atualizacoes.mjs`: 208 conferências ok.
+
+**Não verificado (e não é "ok"):** aparelho Android/iOS real, fps com o dedo na
+tela, câmera, push, splash nativa, custo de decodificar `Ionicons.ttf` no
+Hermes frio.
+
+## 1. A abertura, remedida pela MINHA sonda — ✅ os números dele são reais
+
+Export de produção servido contra a API de verdade, proxy atrasando cada
+resposta, texto da tela lido a cada 40 ms. Instante em que o nome da pessoa e
+os números do dia estão na tela:
+
+| cenário | API 1,5 s | API 6 s | ele declarou |
+| --- | --- | --- | --- |
+| 2ª abertura (sessão + dia guardados) | **236 ms** | **183 ms** | 267/169 ms ✅ |
+| 1ª de quem já entrou (sessão+identidade, sem cache) | **1.724 ms** | **6.216 ms** | 2.050/6.525 ms ✅ |
+| token sem identidade guardada | 3.592 ms | **12.586 ms** | 12.550 ms ✅ |
+| **primeiríssima abertura da vida do app (aparelho vazio)** | **410 ms** | **410 ms** | — |
+
+Confirmado, com a minha régua: **para quem já usou o app, o conteúdo saiu do
+caminho da rede.** 183 ms com a API em 6 s. A moldura (`primeira-tela`) sai
+aos 137–168 ms e o conteúdo logo atrás — desta vez as duas coisas dizem a
+mesma coisa, que era exatamente o que eu cobrei no Portão 7.
+
+`primeira-tela` **se declara moldura em todo lugar** que eu encontrei:
+`app/src/estado/abertura.ts:34`, `app/app/_layout.tsx:50`,
+`scripts/medir-abertura.mjs:14`, `docs/ROTEIRO_DE_TESTE.md:665`,
+`docs/DECISOES.md:504`, `docs/agentes/BOARD.md:1387`. Nenhum lugar restante
+chama aquilo de conteúdo. ✅
+
+### P1 — a tabela que o orquestrador repassou tem a MESMA doença de antes
+
+A linha "**1ª da vida do app — 2.018 ms / 6.544 ms**" não existe. O que o
+script mede e o que `docs/DECISOES.md` escreve, corretamente, é
+"**1ª abertura de quem já entrou (sessão guardada, nada em cache)**".
+São coisas diferentes, e a diferença importa para o teste do dono:
+
+- a **primeiríssima** abertura da vida do app (aparelho vazio, que é o que o
+  dono vai fazer ao instalar o APK) é a **tela de entrar, em 410 ms**, e não
+  depende de rede nenhuma. Medido por mim, três vezes.
+- os 6,5 s são de **outra** abertura: a de quem já entrou e ainda não tem o
+  dia guardado. Acontece uma vez só, logo depois do primeiro login.
+
+O documento do engenheiro está certo; o relato que subiu está errado. **É a
+segunda vez que um número troca de nome no caminho até o dono** (a primeira
+foi a moldura virar conteúdo, Portão 7). **Dono: orquestrador. Prioridade:
+alta — corrigir ANTES de o dono ler.** Não é código.
+
+### Os 6,5 s são irredutíveis? Quase — e há um pedaço que ninguém olhou
+
+Medido: nesse cenário `/auth/me` e `/me/today` **já vão em paralelo**
+(`sessao-confirmada` 6.141 ms, `primeiro-conteudo` 6.216 ms). Não há degrau em
+série sobrando, e com o disco vazio não existe o que mostrar antes da primeira
+resposta. Nesse sentido, sim: irredutível.
+
+**O que ninguém olhou:** o caminho "token sem identidade" leva **12.586 ms**
+com a API em 6 s, porque ali os dois pedidos são mesmo em série (tem de saber
+o papel antes de montar a área). Quem cai nesse caminho? **Quem atualiza o app
+com a sessão aberta** — ou seja, **todo testador que já tem o APK instalado,
+na primeira abertura depois da publicação desta rodada.** Uma vez só, mas é a
+primeira impressão de quem já está dentro. Está documentado em DECISOES.md
+como decisão consciente ("adivinhar o papel mandaria gente para a área
+errada"), e eu concordo com a decisão. Só precisa estar no roteiro do dono,
+porque hoje não está.
+
+## 2. §19.2, sem internet de verdade — ✅ verificado
+
+Sessão e dia plantados, API respondendo, **socket derrubado** (`req.destroy()`,
+não um 500 educado), página recarregada no mesmo Chrome:
+
+```
+sessao-guardada 103ms (token + identidade: mostra sem rede)
+sessao-confirmada 126ms (sem resposta: segue com o guardado)
+primeiro-conteudo 158ms (tela Hoje)
+texto na tela aos 173 ms:
+  "Olá, Mariana / PACIENTE / Hoje /
+   Sem internet. Mostrando o seu dia como estava em qua, 30 dez, 14:03. /
+   … Seu dia / Em dia / 1.297 de 1.700 kcal / 3 de 4 refeições do plano …"
+```
+
+A tarja está lá, com a data e a hora, **dentro** da `Tela` e acima do
+conteúdo; a sessão não cai; o token e a identidade continuam no disco. Era
+cartão de erro e virou o que o roteiro promete. É o primeiro teste que o dono
+vai fazer, e ele passa.
+
+## 3. R4-1 e R4-2 — ✅ no runtime, ❌ no teste. **A ressalva principal.**
+
+### O que funciona (verificado por mim, no navegador)
+
+- **401 com o aparelho CHEIO** (dia em cache, payload de lembretes, identidade,
+  token): depois de `sessao-confirmada (recusada (401))` aos 1.629 ms, a tela
+  cai em `/entrada/entrar` e o `localStorage` fica **`[]`** — vazio, as quatro
+  chaves apagadas. R4-2 faz o que diz. ✅
+- **401 sem cache**: idem, `guardado:[]`. ✅
+- **rede caída**: a sessão **não** cai (§2). ✅
+- O código de R4-1 está certo: `aindaVale()` é consultado **depois** do
+  `await`, de dentro de um `ref`, e `sair()` chama `anotarSaida()` antes de
+  limpar (`app/src/estado/sessao.tsx:216`, `:230-231`, `:312-313`).
+
+### P2 — o teste não morre sem o conserto. **Três mutantes, três sobreviveram.**
+
+O orquestrador pediu para ver o teste morrer. Ele não morre. Copiei `app/src`
+e `app/app` para fora da árvore e rodei o vitest contra a cópia mutada:
+
+| mutante | o que eu apaguei | resultado |
+| --- | --- | --- |
+| M1 | `if (!vigencia.current.aindaVale()) return;` (`sessao.tsx:216`) — **a guarda do R4-1 inteira** | **181/181 passaram** |
+| M2 | `await esvaziarAparelho();` do ramo 401 (`sessao.tsx:231`) — **o conserto do R4-2 inteiro** | **181/181 passaram** |
+| M3 | `anotarSaida()` + `esvaziarAparelho()` de `sair()` (`sessao.tsx:312-313`) | **181/181 passaram** |
+
+A causa é estrutural e está à vista: **nenhum teste do app importa
+`estado/sessao.tsx`.** `vigencia.test.ts` testa o ajudante puro — quatro casos,
+todos corretos — mas ninguém testa que o provedor o **chama**. Hoje o que
+sustenta R4-1 e R4-2 é leitura humana e a minha sonda; o `npm run check`
+continuaria verde com as duas correções apagadas, e a próxima pessoa a mexer
+em `confirmar()` não tem rede nenhuma embaixo.
+
+Vale lembrar que **R4-1 nasceu como regressão da própria rodada que a
+consertou**. Um conserto de regressão sem teste é um convite para a regressão
+voltar.
+
+**O conserto mais barato** (não é pedido de montar React no runner): extrair
+de `confirmar()` as duas decisões para uma função pura ao lado de
+`decidirHidratacao` — `o que fazer com a resposta da confirmação`, recebendo
+`{resposta|erro, aindaVale}` e devolvendo `{aplicar}` / `{esvaziar}` /
+`{ignorar}`. Aí M1, M2 e M3 morrem. **Dono: engenheiro. Prioridade: alta,
+rodada seguinte.** Não bloqueia a publicação porque o comportamento de hoje
+está verificado; bloqueia a próxima mexida nesse arquivo.
+
+## 4. A pílula
+
+### 4.1 Contraste — ✅ medido por mim, os cinco batem
+
+Calculadora própria (WCAG 2.x, sRGB linearizado):
+
+| par | ele declarou | eu medi |
+| --- | --- | --- |
+| `#1F7A4D` / `#E8F3EC` — cápsula ativa, claro | 4,67 | **4,67** ✅ |
+| `#55BE86` / `#17291F` — cápsula ativa, escuro | 6,62 | **6,62** ✅ |
+| `#55635B` / `#FFFFFF` — ícone em repouso, claro | 6,32 | **6,32** ✅ |
+| `#7E8C85` / `#FFFFFF` — borda da pílula | 3,51 | **3,51** ✅ |
+| `#B4451F` / `#FFFFFF` — ponto de mensagem nova | 5,51 | **5,51** ✅ |
+
+Extras que eu medi e que ele não publicou: ícone em repouso no escuro 7,76;
+rótulo do ativo sobre a pílula clara 5,32; borda no escuro 3,21.
+
+Duas observações honestas:
+
+- **O 4,14 que "reprovava" não é a pílula translúcida.** É `#1F7A4D` sobre
+  `#CFE9DC`, isto é, a aurora **crua** — pílula 100% transparente. Com vidro de
+  verdade (α entre 0,72 e 0,94) eu medi **4,72 a 4,83**, que **passa** no AA.
+  A conclusão (opaca) continua certa — por causa do Android sem desfoque e por
+  não depender do que rola por baixo —, mas **o motivo publicado está
+  superestimado**. `docs/DESIGN.md:1290`. Dono: designer. Prioridade: baixa.
+- **A borda contra o que está atrás.** Os 3,51 são da borda contra o
+  **recheio da própria pílula**. O 1.4.11 olha o limite contra o que está do
+  outro lado: contra `bruma` eu medi **3,26** e contra a aurora **3,12** —
+  passa, com pouca folga, e contra uma foto de prato rolando por baixo não
+  passa a conta nenhuma. Não é defeito (vale para qualquer borda), é uma
+  margem para saber que existe.
+
+### 4.2 Alvo de toque — 🟡 o app contradiz a própria régua
+
+`app/src/tema/medidas.ts:38` declara: *"Alvo de toque. 48 é o piso; **44 é o
+mínimo absoluto** (WCAG 2.5.8 / HIG)"*. O item da pílula **encolhida** tem
+`ALTURA_DA_PILULA_ENCOLHIDA − 2×RESPIRO = 54 − 12 = **42 px**` de altura por
+45,5 de largura, e é a área do `Pressable` inteiro. `docs/DESIGN.md:1300`
+chama isso de "o piso declarado, de propósito" — mas o piso declarado do
+projeto, no código, é 44.
+
+Não reprova o WCAG 2.5.8 (que pede 24×24) e não é bloqueio. Mas é uma das duas
+régua-contra-régua que eu procuro: ou `medidas.ts` deixa de dizer 44, ou a
+pílula encolhida vai para 56 de altura (−2 px de ganho no recolher). **Dono:
+designer. Prioridade: média.** A barra encolhida é o estado em que a pessoa
+tem só ícone e nenhum rótulo: errar o toque ali custa mais do que em outro
+lugar.
+
+### 4.3 O recolher na web — ✅ ele está certo, e eu confirmei na fonte
+
+A afirmação é verdadeira, literalmente:
+
+```
+node_modules/react-native-web/dist/exports/AccessibilityInfo/index.js:14
+  function isScreenReaderEnabled() {
+    return new Promise((resolve, reject) => { resolve(true); });
+  }
+```
+
+`resolve(true)` sem olhar para nada. E o outro lado da troca também confere:
+`react-native-reanimated/src/ReducedMotion.ts:8` lê
+`window.matchMedia('(prefers-reduced-motion: reduce)').matches`. Então
+`useLeitorDeTela` devolver `false` na web e deixar a decisão com
+`useMovimento` está **certo**, e o jeito ingênuo teria mesmo desligado o
+recolher para todo mundo no site. ✅ Aceito a medição dele sem ressalva.
+
+### 4.4 A histerese — 🟡 um buraco de aritmética que ninguém olhou
+
+`recolher.ts` documenta a histerese como *"quanto o dedo precisa andar na
+mesma direção para mudar o estado"*. O código não acumula: em
+`recolhimento.tsx:91`, `ultimoY.value = y` é gravado **em todo evento de
+rolagem**, dentro e fora da mudança de estado. Então o `delta` comparado com
+os 6 px é sempre **de um quadro para o outro**, nunca o total percorrido.
+
+A conta: 6 px por evento a 60 Hz = **360 px/s**; a 120 Hz = **720 px/s**. Uma
+rolagem de leitura tranquila fica abaixo disso. Em aparelho de 120 Hz (que é a
+maioria dos Android novos e todo iPhone Pro) **a pílula pode simplesmente
+nunca encolher**, e o `recolher.test.ts` não acusa porque ele testa a função
+pura com os deltas que o teste escolhe — inclusive um caso que **cristaliza**
+o comportamento (`delta = ±6 → não muda`).
+
+Não é regressão e não quebra nada: a barra fica aberta, que é o estado seguro.
+Mas a função anunciada ("encolhe ao rolar") pode não existir no aparelho do
+dono, e isso é **exatamente o tipo de coisa que só aparece no celular**.
+Conserto: âncora acumulada (só reposicionar `ultimoY` quando o sentido muda).
+**Dono: engenheiro. Prioridade: média.** **Não verificável aqui** — eu provei a
+aritmética, não o aparelho. Que o dono role uma lista longa devagar e diga se
+a pílula encolhe.
+
+### 4.5 Nada sem chamador — ✅ procurei a terceira vez e não achei
+
+As seis remoções declaradas são reais: `rotulo-de-aba.tsx` (arquivo inteiro),
+`FundoDeAbasDeVidro`, `estiloDaBarraDeAbas`, `ALTURA_DA_BARRA`, `corDeIcone` e
+a chave `abas.conversa` — **zero ocorrências** em `src/` e `app/`, fora de
+comentários que explicam a saída. Varri também todos os `export` do app
+procurando símbolo sem referência externa: o que sobra são tipos consumidos
+dentro do próprio arquivo, nada com corpo. `chave-obrigatoria.ts`, que nasceu
+nesta rodada, tem dois chamadores reais (`diario.tsx:11`, `conversa.tsx:7`).
+Pela primeira vez em três portões, não tenho código morto para apontar.
+
+Um detalhe que **não** é morto mas é peso: `app/dev/gallery.tsx` continua
+dentro do pacote de produção (a string "Galeria" aparece 3× no bundle web).
+Não mostra dado de ninguém e é inalcançável (§5); é só tamanho.
+
+### 4.6 `respiro-das-telas.test.ts` — 🟡 tem dente, e tem um buraco
+
+É a resposta à minha cobrança de medidas que se acompanham sozinhas, e **não é
+teatro**. Plantei uma tela nova, chapada, que esquece o vão:
+
+```
+app/(paciente)/nova-tela-esquecida.tsx  (View + ScrollView, sem <Tela>)
+→ × o vão de baixo das telas > toda tela de aba usa a moldura
+  → (paciente)/nova-tela-esquecida.tsx não usa Tela/Screen
+```
+
+**Morre.** ✅ A mesma tela, movida para uma subpasta:
+
+```
+app/(paciente)/refeicao/nova.tsx  (idêntica)
+→ Tests 6 passed (6)
+```
+
+**Passa calada.** `telasDe()` usa `readdirSync` sem recursão
+(`respiro-das-telas.test.ts:27`), então qualquer tela em subpasta de
+`(paciente)/` ou `(nutricionista)/` fica **fora da varredura** — e o projeto já
+usa subpasta em rota (`app/paciente/[id]/`), então não é hipótese. Conserto:
+`readdirSync(dir, { withFileTypes: true, recursive: true })`. **Dono:
+engenheiro. Prioridade: média.**
+
+Dois pontos a mais: o piso `>= 17` está exatamente no número de telas de hoje,
+sem folga; e a varredura não olha `edges` do `SafeAreaView`, que é o segundo
+jeito de somar o vão duas vezes (§6).
+
+### 4.7 A geometria — ✅ a conta bate com o documento
+
+`ALTURA_DA_BARRA_DE_ABAS` era **58** (`git show 625d882:…/respiro.ts:23`) e é
+**62 + 12 = 74**; o vão de `Tela` era 58+12=**70** e é 74+12=**86**, mais a
+área segura, uma vez só. Confere com a tabela de `DESIGN.md`. Nenhuma das 31
+telas foi editada para isso — verifiquei: a única coisa que mudou nas telas é
+o cabeçalho com o botão e o segmento.
+
+## 5. `/dev/gallery` — ✅ **bloqueio levantado**. Nenhum caminho.
+
+A que mais preocupava, e eu fui atrás dela no **pacote de produção**, não no
+teste. Export com `__DEV__=false` conferido dentro do bundle, servido, Chrome
+dirigido por CDP:
+
+| tentativa | onde foi parar |
+| --- | --- |
+| `/dev/gallery` **sem sessão** | `/entrada/entrar` (a galeria nunca apareceu) |
+| `/dev/gallery` **com sessão de paciente** | `/` (área do paciente) |
+| `/dev` | `/` |
+| `/dev/gallery/` | `/` |
+| `/dev/../(nutricionista)` | `/` (área do paciente, não a dela) |
+
+Em nenhuma delas o `localStorage` mudou e em nenhuma apareceu tela protegida.
+São **duas trancas independentes** e eu conferi as duas:
+`app/app/dev/_layout.tsx` devolve `<Redirect href="/" />` quando `!__DEV__`, e
+`decidirRota` só abre exceção para o grupo `dev` quando `emDesenvolvimento` é
+verdadeiro — `rota-inicial.test.ts` prova os dois mundos, inclusive que a
+exceção não vira "sem sessão, fica onde estiver" (três casos). Bom trabalho.
+
+Um risco colateral que eu checei e **não** existe: `tabBar={({ state,
+navigateToTab })}` usa uma API real desta versão
+(`expo-router/build/react-navigation/bottom-tabs/types.d.ts:338`). Se não
+fosse, os quatro itens da pílula seriam botões sem ação — e o `tsc` não
+pegaria se o tipo fosse `any`. É.
+
+## 6. O ramo "sem dados" de "Hoje" — 🟡 concordo com o orquestrador
+
+Confirmado em `app/app/(paciente)/index.tsx:124-153`: o ramo sem dados (erro,
+ou primeiríssima abertura sem cache) **não tem linha de título e não tem
+`BotaoDeConversa`**. Tem o aviso, o "Tentar de novo" e um atalho para o Plano.
+
+Nas outras cinco telas o botão está lá (`index`, `plano`, `progresso`,
+`perfil`, `diario` — conferido um por um). **A pessoa sem dados é a que menos
+tem o que fazer no app e a que mais tem o que perguntar.** E esse ramo é
+justamente o que o dono vai ver se instalar o APK e abrir com a API fora do
+ar. Custo do conserto: mover o mesmo `<Linha>` do cabeçalho para cima do
+`if (!dados)`. **Dono: engenheiro. Prioridade: média.**
+
+Dois detalhes do mesmo ramo, enquanto a mão está lá:
+
+- É a **única tela de aba** cujo `SafeAreaView` não passa `edges={['top']}`
+  (linha 125 contra linha 182 da mesma tela, e contra todas as outras 16).
+  Sem isso, a área segura de baixo entra duas vezes: uma pelo `SafeAreaView`,
+  outra pelo vão de 86 px que já a inclui. É pré-existente, não regressão.
+- `BotaoDeConversa` lê `/me/unread`, que **não** honra `messages_enabled` na
+  API (`api/src/routes/me.ts:902` não chama `requireFeature`, enquanto
+  `/me/messages` chama — medido: `unread`=200 e `messages`=403 com a chave
+  desligada). Consequência real: nenhuma, porque é o contador da própria
+  pessoa e a porta fecha do lado do app (§8). Prioridade: baixa.
+
+## 7. A reaplicação depois do `git checkout` — ✅ completa, e eu medi como
+
+Não acreditei na palavra de ninguém: comparei o que `docs/DESIGN.md` descreve
+com o que o código faz, que é onde uma peça perdida apareceria.
+
+- **Todos os 37 caminhos de arquivo citados** nas seções da Rodada 7 existem.
+  O único `FALTA` é `app/src/ui/rotulo-de-aba.tsx` — que é o arquivo que o
+  documento diz ter **removido**. Correto.
+- Os cinco números de contraste conferem no segundo decimal (§4.1).
+- As nove constantes de geometria conferem com a tabela (§4.7).
+- O botão de Conversa está nas cinco telas que o documento lista.
+- A seção 10 da galeria existe, com as três peças que ele promete
+  (`Segmento`, `IconButton` com e sem ponto, `BarraDeAbasEmPilula`).
+- Nenhuma string fixa fora do i18n nos cinco arquivos novos de UI.
+
+**Duas contas erradas no documento** (e só elas):
+
+- `docs/DESIGN.md:1270` diz **"as 13 telas que passam `comBarraDeAbas={false}`
+  (as cinco da entrada, as sete da ficha, e a de relatório)"**. São **11**: 4
+  da entrada (`entrar`, `entrar-com-codigo`, `cadastrar-nutricionista`,
+  `trocar-senha`) e 7 da ficha — com `relatorio.tsx` **dentro** das sete, não
+  somado por fora. Dono: designer. Prioridade: baixa.
+- O 4,14 superestimado de §4.1.
+
+Nada de funcional se perdeu. O conserto de memória dele ficou completo.
+
+## 8. O que eu fui procurar sem ninguém pedir
+
+### 8.1 As portas das chaves, exercitadas de verdade — ✅
+
+O `href: null` saiu com a barra antiga e virou `useExigeChave`. Em vez de ler,
+desliguei as chaves na API de verdade e abri o app:
+
+| chave | o que eu vi |
+| --- | --- |
+| `messagesEnabled: false` | o botão de Conversa **some** do cabeçalho de Hoje; `/conversa` digitado direto devolve para `/` |
+| `diaryEnabled: false` | `/diario` digitado direto devolve para `/progresso` |
+
+A porta fechada continua fechada, pelos dois lados (o app devolve, a API
+responde 403). Paridade com o `href: null` antigo: ele cobria exatamente estas
+duas rotas, e `useExigeChave` cobre exatamente estas duas rotas. ✅
+(Chaves restauradas ao fim do teste.)
+
+### 8.2 **P3 — a fonte dos ícones e a atualização pelo ar.** Risco novo.
+
+O plugin `expo-font`, que **embute** `Ionicons.ttf` no binário, entrou em
+`app/app.json` no commit **ce35875, 30/12 às 12:31**. O APK mais novo da raiz é
+de **11:15**. Ou seja: **nenhum APK existente embute a fonte.**
+
+E `app.json` não mudou nesta rodada, `runtimeVersion` é `appVersion` (1.0.0) e
+não há dependência nova — então esta rodada **vai inteira por atualização pelo
+ar**, para dentro de binários que não têm a fonte. Nesses aparelhos o
+carregamento da fonte volta a ser pela rede/disco e **não bloqueia o primeiro
+pixel** (que é a melhoria da rodada passada).
+
+Por que isso importa mais agora do que importava: a barra nova é **só ícone**
+nos três destinos em repouso e **só ícone** inteira quando encolhida. Se os
+ícones chegarem um instante depois do texto, o que a pessoa vê nesse instante
+é uma **pílula vazia**. Antes havia rótulo embaixo de cada aba e o intervalo
+era invisível.
+
+Não é bloqueio e pode ser nada (na web o intervalo foi de 0–2 ms, medido no
+Portão 7). **Não verificado em aparelho.** Mas é a primeira coisa que eu
+mandaria o dono olhar no celular, e tem conserto trivial se aparecer: publicar
+um APK novo em vez de só a atualização pelo ar. **Dono: orquestrador
+(decisão). Prioridade: média.**
+
+### 8.3 Coisa no pacote que ninguém pediu — 1 achado
+
+`api/supabase/functions/site/index.ts` (8 KB, Deno, serve o site a partir do
+compartimento público do Supabase) está **sem versionar** na árvore
+(`?? api/supabase/functions/site/`), **sem uma única referência** em qualquer
+documento, script ou configuração do repositório, e fora do intervalo de
+commits desta rodada. Eu li: não tem segredo, bloqueia `..` e só repassa
+arquivo público — **não é problema de segurança.** É um órfão. Num portão de
+publicação, arquivo não versionado que ninguém chama é ou uma peça que vai
+faltar quando alguém reinstalar, ou lixo. **Dono: orquestrador. Prioridade:
+baixa — decidir: versiona com propósito escrito, ou apaga.**
+
+### 8.3b — a árvore não estava parada durante a auditoria (explicado)
+
+Registro o fato porque eu o observei antes de saber a explicação:
+`docs/site-no-computador.html` (70.861 B, "NutriApp no computador — proposta
+visual") não existia no meu primeiro `git status` desta sessão e apareceu às
+**14:17**, com a auditoria em andamento, depois de me ter sido dito "a árvore é
+sua, ninguém mais está editando".
+
+**Explicado pelo orquestrador depois:** é o designer, rodando em paralelo,
+restrito a esse único arquivo, atendendo um pedido do próprio dono ("preciso
+que mude o layout para quem acessar o site via PC"). Então não é artefato sem
+pedido — retiro a suspeita. Fica só a parte que é minha de dizer:
+
+**O veredito sobre `625d882..b16d122` vale integralmente.** Conferi na volta:
+`HEAD` continua em `b16d122` e `git diff HEAD -- app/ api/ scripts/` sai
+**vazio** — nenhum arquivo versionado de código mudou durante a auditoria nem
+durante a pausa. Os três arquivos mexidos fora disso são `docs/SEGURANCA.md`
+(guardião, de antes), este relatório (meu) e o HTML do designer, que não entra
+em build nenhum.
+
+Duas coisas que o orquestrador me contou na volta e que **eu não verifiquei**,
+e por isso não entram como verificadas em lugar nenhum deste relatório:
+
+- o site saiu da Netlify e está no GitHub Pages
+  (`mktdigitalfreitas-rgb.github.io/NewAppForNutri/`). **O que está no ar é o
+  build do commit `81e716b`** — ou seja, assim como nenhum APK contém esta
+  rodada (§8.2), **o site público também não contém**. Nada do que eu auditei
+  aqui está na mão de ninguém ainda. **Não verificado por mim.**
+- `app_config.cors_origin` foi trocado para o endereço do GitHub. A dívida que
+  o próprio orquestrador anotou — **a API aceita um endereço só, quando
+  deveria aceitar uma lista** — é real e eu a endosso: enquanto for um só,
+  trocar de hospedagem derruba o login no navegador, e um endereço errado ali
+  é uma falha silenciosa que só aparece em quem usa o site. **Dono:
+  engenheiro. Prioridade: média.** Não toca o código desta rodada.
+
+### 8.4 Higiene do diff — ✅ limpo
+
+Zero `TODO`/`FIXME`/`XXX`/`HACK`, zero `@ts-ignore`, zero `eslint-disable`,
+zero `.skip(`/`.only(`, zero teste apagado (181 testes, eram 172 — subiram 9),
+zero dependência nova, zero segredo. Os únicos `console.log` novos são do
+`scripts/medir-abertura.mjs` (ferramenta) e de `abertura.ts`, atrás de
+`__DEV__ || EXPO_PUBLIC_MEDIR_ABERTURA==='1'` — no APK publicado, silencioso.
+Nenhum deles imprime dado pessoal: a sonda lista **nomes** de chave do
+`localStorage`, nunca valores.
+
+## 9. Quadro do PRD §8 — o que esta rodada tocou
+
+| item | estado | como |
+| --- | --- | --- |
+| abrir e ver o dia sem esperar a rede | ✅ | 183 ms com a API em 6 s, sonda própria |
+| tela inicial abre sem internet, com os dados (§19.2) | ✅ | socket derrubado, tarja com data, 173 ms |
+| sessão revogada limpa o aparelho | ✅ | 401 com aparelho cheio → `localStorage` vazio |
+| sair da conta é definitivo | ✅ | código e runtime; **sem teste** (§3) |
+| navegação de 3 a 5 destinos | ✅ | quatro, pílula, contraste medido |
+| contraste AA na moldura | ✅ | 5 pares reproduzidos no segundo decimal |
+| movimento respeita as preferências do sistema | ✅ | `useBarraParada`; fonte do RN Web conferida |
+| alvo de toque mínimo | 🟡 | 42 px na pílula encolhida contra os 44 declarados |
+| a barra encolhe ao rolar | ⚪ | aritmética diz que pode nunca encolher a 120 Hz |
+| galeria inalcançável em produção | ✅ | cinco rotas tentadas no pacote de produção |
+| fps 60 com o dedo na tela | ⚪ | não há aparelho aqui |
+| câmera, push, splash nativa | ⚪ | não verificado |
+
+## 10. O que ainda falta para ficar pronto
+
+1. **P1 (alta, orquestrador, hoje):** corrigir a tabela da abertura antes de o
+   dono ler. A primeiríssima abertura é 410 ms, não 6,5 s.
+2. **P2 (alta, engenheiro, próxima rodada):** teste que morra sem R4-1 e sem
+   R4-2. Extrair a decisão de `confirmar()` para função pura.
+3. **P3 (média, orquestrador, decisão):** APK novo ou só atualização pelo ar,
+   sabendo que nenhum APK existente embute a fonte dos ícones.
+4. **Média, engenheiro:** botão de Conversa (e título) no ramo "sem dados" de
+   Hoje; varredura recursiva em `respiro-das-telas.test.ts`; âncora acumulada
+   na histerese.
+5. **Média, designer:** 42 px contra os 44 declarados em `medidas.ts`.
+6. **Baixa, designer:** "13 telas" são 11; o 4,14 é aurora crua, não pílula
+   translúcida.
+7. **Baixa, orquestrador:** decidir o destino do órfão
+   `api/supabase/functions/site/index.ts` (§8.3) — versionar com propósito
+   escrito, ou apagar.
+8. **Média, engenheiro:** `cors_origin` aceitar uma lista de endereços, e
+   não um só (§8.3b).
+9. **Continua aberto de portões anteriores:** fps em Android real, custo da
+   fonte no Hermes frio, câmera, push, splash nativa — nada disso é
+   verificável aqui, e nenhum deles é "ok".
+
+
+---
+
+# PORTÃO 7 — Rodada 11 (30/12/2026) · portão de publicação
+
+Commits auditados: **`dae2807..625d882`** (7 commits, 28 arquivos, +1.347/−73).
+A rodada nasceu do meu achado P5 do Portão 6 — a lentidão está na abertura do
+app. Então a pergunta desta auditoria não é "ele mexeu?", é **"a régua dele
+mede o que o dono sente?"**.
+
+## Veredito
+
+- **Código da rodada: APROVADO COM RESSALVAS.** `npm run check` **VERDE**
+  (os 2 avisos conhecidos), rodado por mim do zero; `npx expo export
+  --platform android` limpo (5.346.821 B); API de verdade subida, semeada e
+  exercitada por `curl`; os 21 testes de `hidratacao.ts` e os dois guardas
+  **passaram em mutação** (10 mutantes, 10 mortos).
+- **Os números dele são reais.** Reproduzi `410 ms` (medi 404/428/468 ms em
+  três execuções) e reproduzi o "antes" de `2.003 ms` e `6.429 ms`.
+- **Mas a régua mede o esqueleto, não o conteúdo.** Esta é a ressalva
+  principal e está provada com captura de tela abaixo: no instante da marca
+  `primeira-tela` a tela ainda diz **"Abrindo…"**, e o conteúdo real da
+  primeira tela do paciente **continua acompanhando a rede** (6 s de rede =
+  conteúdo em **6,7 s**). A frase "a abertura parou de acompanhar a rede" é
+  verdadeira para a moldura do app e **falsa para o que o dono olha**.
+- **Publicação: LIBERADA depois de P1 e P2** — duas correções de texto, sem
+  código, nos documentos que o DONO vai ler para testar no celular. Hoje eles
+  prometem duas coisas que o app não faz, e o dono vai gastar a única janela
+  de teste real reportando defeito que não existe.
+- **P3 não bloqueia, mas precisa de decisão consciente:** os quatro APKs da
+  raiz são **todos anteriores** a estes commits (o mais novo é de 11:15, os
+  commits são de 12:29–12:31). Nada desta rodada está em APK nenhum.
+
+## O quadro que eu rodei
+
+```
+api:testes ok (37s) · api:tipos ok · api:build ok · borda:{tipos,fumaca} ok
+api:semente ok · api:eval ok · app:testes ok · app:tipos ok · app:lint ok
+app:textos ok · api:automacoes ok · app:marca ok · api:documento ok
+api:alimentos ok · atualizacoes:{testes,tipos,apk} ok · api:auditoria ok
+app:expo-doctor AVISO (18/20; as 2 que falham exigem exp.host/api.expo.dev)
+app:auditoria AVISO (domutils alto, minimatch moderado) → VERDE (2 avisos)
+```
+
+`npx expo export --platform android` → 5.346.821 B, `Ionicons.ttf` (390 KB)
+entre os ativos. API em `localhost:3333`: `/health` 200, login dos dois papéis
+200, `/auth/me` 200, `/patients` 200 (3 pacientes da semente).
+**Não verificado:** aparelho Android/iOS real, câmera, push, splash nativa.
+
+## 1. A régua: o que ela mede de verdade — 🟡 número certo, nome errado
+
+Não acreditei na linha `ABERTURA primeira-tela` e fui ver a tela. Escrevi uma
+sonda própria (`/tmp/.../sonda-real.mjs`): serve o export web contra a **API de
+verdade** (não a de mentira dele) através de um proxy que atrasa cada resposta,
+dirige o Chrome por CDP e, a cada 40 ms, lê `document.body.innerText` e tira
+foto. O que apareceu, com a API em 1,5 s:
+
+| momento | o que estava escrito na tela |
+| --- | --- |
+| +503 ms (**marca `primeira-tela` = 468 ms**) | `Abrindo…` |
+| +665 ms | `Carregando…` + a barra de abas |
+| **+2.288 ms** | `Olá, Mariana … 1.297 de 1.700 kcal …` ← **conteúdo** |
+
+Com a API em 6 s, o mesmo teste: marca em **474 ms**, esqueleto em 693 ms,
+**conteúdo em 6.701 ms**. A captura `real-6s-2000ms.png` é uma tela cinza com
+uma roda girando, "Carregando…" e a barra de abas.
+
+Três fatos objetivos:
+
+1. **A marca é anterior ao primeiro pixel de conteúdo do navegador.** Nas três
+   execuções com sessão guardada o `ABERTURA-RESUMO` sai **sem**
+   `primeiro-conteudo=`, porque no instante em que ele é impresso o Chrome
+   ainda não registrou `first-contentful-paint`. Ela cai no `requestAnimation
+   Frame` logo após `carregando` virar `false` — e o que está montado nesse
+   quadro é a rota raiz `app/index.tsx`, que mostra… `Abrindo…`.
+2. **A primeira tela do paciente não tem cache.** `app/(paciente)/index.tsx:51`
+   usa `useRecurso` (sem disco), não `useRecursoComCache` — que existe e é
+   usado pelo Plano. Então `GET /me/today` está no caminho do conteúdo em
+   **toda** abertura.
+3. **A melhora é real, e é metade do que está escrito.** Com 6 s de rede, o
+   caminho antigo levava o conteúdo a **12,6 s** (6,4 s de sessão + 6,2 s de
+   `/me/today`, medidos); hoje são **6,7 s**. Isso é excelente. Não é 400 ms.
+
+Como validei o "antes" sem reconstruir o commit velho: o caminho **"token sem
+identidade guardada"** é literalmente o código antigo, e ele ainda está lá.
+Medido: **1.956 ms** com a API em 1,5 s e **6.433 ms** com a API em 6 s —
+contra os `2.003` e `6.429` que ele publicou. Os números dele são honestos.
+
+**O que eu cobro:** `docs/DECISOES.md` e `scripts/medir-abertura.mjs` definem
+`primeira-tela` como "o quadro em que há CONTEÚDO, não o 'Abrindo…'". Pela
+minha medição é o contrário: é o quadro em que o `Abrindo…` **do provedor** dá
+lugar ao `Abrindo…` **da rota raiz**. A marca é útil — ela mede exatamente a
+coisa que a rodada consertou —, só não é o nome dela. E a régua é **cega para
+tudo o que acontece depois da marca**: na própria régua dele, com a API de
+mentira respondendo o mesmo JSON para toda rota, a tela de "Hoje" **cai na
+rede de proteção** (`Esta tela não abriu — Cannot read properties of…`,
+reproduzido por mim às +2.105 ms) e a régua imprime 410 ms e não vê nada.
+
+## 2. A contradição sobre a fonte de ícones — eu estava errado, ele está certo (com um asterisco)
+
+Eu disse no Portão 6 que os 389 KB de `Ionicons.ttf` bloqueavam o primeiro
+pixel. Ele mediu 0–6 ms na web e disse que a causa dominante era a sessão.
+**Ele tem razão e eu aceito a correção**: nas minhas sete medições a marca
+`fontes` sai sempre 0–2 ms depois de `sessao-guardada`, e tirar a espera da
+fonte não teria movido nada — a árvore estava presa na rede, não na fonte.
+O meu erro foi de método: eu inferi da estrutura (`await` antes do render) em
+vez de medir.
+
+**Fica sem resposta até alguém abrir num Android:** quanto custa ler e
+decodificar 389 KB de fonte no Hermes, em disco de celular, com a máquina de
+JS fria. Na web o arquivo vem do mesmo servidor e já decodificado. Ninguém
+mediu isso e ninguém pode medir aqui. **Não verificado.**
+
+## 3. Os três caminhos da sessão — ✅ os três testados, de ponta a ponta
+
+Contra a API de verdade, com token de semente (`mariana@exemplo.com`):
+
+| caminho | o que eu vi |
+| --- | --- |
+| token + identidade | tela sem rede (468 ms); `/auth/me` confirma em 1.955 ms |
+| **401 (token adulterado)** | `sessao-confirmada (recusada (401))` em 1.922 ms → `/entrada/entrar` em +2.011 ms; `localStorage` ficou **vazio** |
+| **rede caída** (socket cortado) | `sem resposta: segue com o guardado`; sessão **não** cai; token e identidade continuam no disco |
+| **token sem identidade** | confirma antes de mostrar: tela só em 1.953 ms. O caminho antigo, intacto |
+
+**A área errada.** Plantei uma identidade com `role: 'nutritionist'` junto de
+um token de **paciente** (o caso "disco mentiu"). Resultado medido: o app abriu
+a **área da nutricionista** — "Carregando os seus pacientes… / Pacientes /
+Atividade / Ferramentas / Perfil" — e ficou **1,5 s** assim, até `/auth/me`
+corrigir. Então sim, a janela que preocupa o orquestrador **existe**.
+
+O que ela **não** é: um vazamento. Conferi o outro lado com `curl`:
+`GET /patients` com token de paciente → **403** `"Esta área é do
+nutricionista."`; `GET /patients/1` → 403; `GET /me/today` com token de
+nutricionista → 403. A moldura da área errada aparece; **dado de outra pessoa,
+não**. E para chegar lá é preciso ter escrito a identidade no disco à mão
+(aparelho com root, ou o próprio dono do celular) — `sanearIdentidade` recusa
+papel inventado, mas não tem como saber que um papel **válido** é o errado.
+Veredito: **risco aceito, com a condição de que a API continue sendo a
+fronteira.** Hoje ela é.
+
+## 4. Os 21 testes de `hidratacao.ts` e os dois guardas — ✅ mutados, todos mortos
+
+Copiei `app/src` para fora da árvore (não toquei no repositório, o guardião
+está trabalhando nele) e rodei o vitest contra a cópia mutada. 10 mutantes:
+
+| mutação | morta por |
+| --- | --- |
+| `''` volta a contar como token | `token vazio conta como ausência` |
+| sem validar `role` | `recusa papel inventado` |
+| `Boolean(mustChangePassword)` | `só é verdade se estiver escrito que é` |
+| `mustChangePassword` perdido no disco | `a porta da troca obrigatória atravessa o disco` |
+| ficha sem chaves aceita | `descarta ficha sem chaves` |
+| `nextStep` sem validar | `passo desconhecido vira nulo` |
+| tela protegida liberada sem token | 3 testes |
+| porta da troca obrigatória removida | 2 testes |
+| papel errado não redireciona | **5 testes** |
+| sem sessão fica onde está | 2 testes |
+
+Nenhum mutante sobreviveu. É a melhor rede desta rodada.
+
+## 5. A splash com teto de 2,5 s — 🟡 o teto existe, e tem dois buracos
+
+Na web não há splash nativa: **não verificado** no que interessa. Por leitura
+de código, `esconderSplash()` tem **um único chamador**, o efeito do `Roteador`
+(`app/app/_layout.tsx:46-62`). Daí:
+
+- **Falha antes do `Roteador` montar** (erro em `ProvedorDeAparencia`,
+  `ProvedorDeSessao`, `ProvedorDeLembretes`): a `RedeDeProtecao` mostra a tela
+  de erro, o `Roteador` nunca monta, e **ninguém esconde a splash**. A pessoa
+  fica na marca do app para sempre, com a tela de erro atrás.
+- **Abertura seguinte a um fechamento inesperado:** a `RedeDeProtecao` lê a
+  caixa-preta no `componentDidMount` e troca os filhos pela tela "Da última
+  vez, o app fechou sozinho". Isso **desmonta** o `Roteador`, e o
+  `clearTimeout` do efeito cancela o teto de 2,5 s. Se a sessão ainda estiver
+  carregando nesse instante, a splash **fica presa**.
+- `if (!carregada) return null` (leitura da aparência) também está **acima** do
+  teto: se essa leitura não resolver, não há relógio nenhum.
+
+Nada disso é a situação comum, e o teto cobre o caso que ele desenhou (sessão
+lenta). Mas a frase "ela nunca fica presa" não se sustenta: o lugar certo do
+`hideAsync` é um relógio no escopo do módulo, independente de árvore.
+
+## 6. A fonte embutida no binário — ✅ confirmado, e vale
+
+`app/android/app/src/main/assets/fonts/Ionicons.ttf`, **389.724 B**, gravado
+pelo prebuild (12:29, junto com os commits). E o export do bundle **também**
+carrega `Ionicons.ttf` (390 KB). Então sim: **a fonte passa a existir duas
+vezes** e o APK cresce ~390 KB. Sobre um APK de 35 MB (arm64), é 1,1% para
+tirar o piscar de ícone de toda primeira abertura — **vale**.
+
+**O asterisco que ninguém escreveu:** o embutido só existe em **APK novo**.
+`runtimeVersion` é `appVersion` = `1.0.0`, igual aos APKs instalados, então uma
+atualização pelo ar **vai ser aceita** pelo APK atual e levará o JavaScript
+desta rodada **sem** a fonte embutida — e aí o piscar sem ícone volta a
+existir. O `ROTEIRO_DE_TESTE.md` §19.5 diz ao dono "a fonte deles agora vai
+embutida no app (Android e iPhone)". Para quem receber isto pelo ar, é falso.
+
+## 7. Os tetos de tempo — ✅ verificado
+
+`chamarApi` 20 s → **12 s** (`app/src/api/cliente.ts:71`), confirmação da
+sessão **8 s** (`sessao.tsx:178`), foto **90 s** (inalterada,
+`analisar-foto.tsx`). Concordo com a direção e com o argumento. Observação de
+medição: no caminho offline a sonda viu **dois** `GET /auth/me` seguidos
+(+499 ms e +552 ms) em vez de um; não achei retentativa em `cliente.ts`, pode
+ser remontagem do provedor. Não é defeito visível; fica anotado.
+
+## 8. Os três menores do Portão 6
+
+- **Os 70 px:** ✅ **chegaram nas telas certas.** Ele está certo sobre o
+  componente: as 11 telas usam o `Tela` de `componentes/base.tsx`, não o
+  `Screen` de `src/ui`. `grep` confirma 13 chamadas com `comBarraDeAbas={false}`
+  (5 em `entrada/`, 8 em `paciente/[id]/`), e `respiroDaTela()` tem teste.
+  `<Screen` só aparece em `app/dev/gallery.tsx:819`.
+- **`fontScale` na web:** ✅ escondida só na web, a amostra fica
+  (`seletor.tsx:140-152`). Correto: no RNW `fontScale` é sempre 1.
+- **`semMedidor`:** 🟡 continua **sem chamador**. Ele não ligou e **declarou o
+  motivo** (BOARD, Engenheiro → Designer, item 3), com a razão certa: o único
+  lugar previsto era a galeria, e lá ligar apagaria o diagnóstico. Aceito como
+  escalado, **não** como resolvido. Segue aberto.
+
+## 9. Achados
+
+| # | o quê | onde | dono | prioridade |
+| --- | --- | --- | --- | --- |
+| **P1** | §19.2 do roteiro promete ao dono que, **sem internet**, "a sua tela inicial aparece com o seu nome e o que estava lá na última vez". Medido: aparece um cartão de erro ("Não conseguimos falar com o servidor… Tentar de novo") + barra de abas. "Hoje" não tem cache. Ou o texto muda, ou `(paciente)/index.tsx` passa a usar `useRecursoComCache` | `docs/ROTEIRO_DE_TESTE.md:19.2` | engenheiro | **alta (bloqueia)** |
+| **P2** | §19.5 promete ícones embutidos "Android e iPhone"; pelo ar, no APK instalado, não estão. E `DECISOES.md` chama `primeira-tela` de "o quadro em que há conteúdo" — não é (§1) | `ROTEIRO_DE_TESTE.md`, `DECISOES.md` | engenheiro | **alta (bloqueia)** |
+| P3 | Os 4 APKs da raiz são anteriores a estes commits. Decidir **conscientemente**: atualização pelo ar (só o JS) ou APK novo (fonte embutida + splash + permissões da rodada passada) | raiz do repositório | orquestrador | alta |
+| P4 | `/me/today` sem cache: o conteúdo da primeira tela ainda acompanha a rede (6 s → 6,7 s). É o resto do conserto desta rodada | `app/app/(paciente)/index.tsx:51` | engenheiro | média |
+| P5 | `esconderSplash()` só é chamado de dentro do `Roteador`: falha acima dele, ou a tela "o app fechou sozinho", deixam a splash presa (§5) | `app/app/_layout.tsx:46-62,122-134` | engenheiro | média |
+| P6 | 401 na abertura apaga token e identidade, mas **não** chama `limparTudoDoAparelho()` nem `cancelarTudo()`: o plano em cache e os lembretes agendados do dono anterior ficam no aparelho. É anterior a esta rodada, mas agora há mais coisa em disco. (No meu teste o `/me/today` 401 acabou limpando tudo por outro caminho — não dá para contar com isso) | `app/src/estado/sessao.tsx:190-205` | engenheiro | média |
+| P7 | `"Abrindo…"` escrito à mão, fora do i18n, bem no meio da sequência de abertura. `app:textos` só confere texto de lembrete, não pega isto | `app/app/index.tsx:9` | engenheiro | baixa |
+| P8 | A régua mente por omissão depois da marca: a API de mentira responde o mesmo JSON para toda rota, e a tela de "Hoje" cai na rede de proteção sem que a régua note | `scripts/medir-abertura.mjs` | engenheiro | baixa |
+| A9 | `/dev/gallery` continua viajando no bundle (carregado do Portão 5) | `app/app/dev/gallery.tsx` | engenheiro | baixa |
+| A10 | `semMedidor` sem chamador (carregado, declarado) | `app/src/tema/vidro.tsx:117` | designer | baixa |
+
+Nada de: dependência nova (nenhum `package.json` de app/api mudou — o
+`expo-font` já estava instalado), segredo no código, `console.log` com dado
+pessoal (as marcas só imprimem com `__DEV__` ou
+`EXPO_PUBLIC_MEDIR_ABERTURA=1`, e não carregam nome nem e-mail), teste apagado
+ou desligado, arquivo mexido fora da área do dono.
+
+## 10. O que ainda falta para ficar pronto
+
+1. P1 e P2 (texto), antes de o dono testar no celular.
+2. Decidir ar × APK (P3) e, se for APK, reconstruir: **nada desta rodada está
+   empacotado**.
+3. O cache de "Hoje" (P4) — é o que falta para a frase "não acompanha mais a
+   rede" virar verdade.
+4. Abrir num Android de verdade: splash, piscar de ícone, custo real da fonte,
+   e o §19 inteiro do roteiro. Nada disso é verificável aqui.
+
+---
+
 # PORTÃO 6 — Rodada 10 (30/12/2026) · portão de publicação
 
 Commit auditado: **`4737797`** (34 arquivos, +1.779/−121). A rodada nasceu das

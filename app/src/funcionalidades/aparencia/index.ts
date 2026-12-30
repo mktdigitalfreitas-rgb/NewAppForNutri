@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { gravarGuardado, lerGuardado } from '@/estado/guardado';
+import { saneiaVisao } from '@/tema';
 import type {
   PreferenciaDeMovimento,
   PreferenciaDeTema,
   PreferenciaDeTransparencia,
+  Visao,
 } from '@/tema';
 
 /**
@@ -30,9 +32,27 @@ export interface Aparencia {
   movimento: PreferenciaDeMovimento;
   /** Conforto visual: `'opaco'` desliga o vidro da moldura (Rodada 5). */
   transparencia: PreferenciaDeTransparencia;
+  /**
+   * O leiaute no computador (Rodada 8): o do computador ou a largura de um
+   * telefone. Guardada junto da aparência de propósito — é a MESMA leitura de
+   * disco que a raiz já espera antes de desenhar, então a escolha vale desde o
+   * primeiro pixel e ninguém vê o leiaute piscar de um para o outro.
+   *
+   * Ela é apagada no logout, como o resto desta chave. É uma preferência de
+   * largura, não dado de saúde, e a entrada é justamente a tela em que o
+   * leiaute de computador mais vale — voltar ao padrão ali não machuca
+   * ninguém. Se incomodar, o conserto é uma chave fora de
+   * `limparTudoDoAparelho()`, e não mudar nada aqui.
+   */
+  visao: Visao;
 }
 
-const PADRAO: Aparencia = { tema: 'sistema', movimento: 'sistema', transparencia: 'sistema' };
+const PADRAO: Aparencia = {
+  tema: 'sistema',
+  movimento: 'sistema',
+  transparencia: 'sistema',
+  visao: 'computador',
+};
 
 const TEMAS: PreferenciaDeTema[] = ['sistema', 'claro', 'escuro'];
 const MOVIMENTOS: PreferenciaDeMovimento[] = ['sistema', 'normal', 'reduzido'];
@@ -61,6 +81,7 @@ function sanear(cru: unknown): Aparencia {
         : TRANSPARENCIAS.includes(valor.transparencia as PreferenciaDeTransparencia)
           ? (valor.transparencia as PreferenciaDeTransparencia)
           : 'sistema',
+    visao: saneiaVisao(valor.visao),
   };
 }
 
@@ -70,6 +91,7 @@ export function useAparenciaGuardada(): {
   guardarTema: (valor: PreferenciaDeTema) => void;
   guardarMovimento: (valor: PreferenciaDeMovimento) => void;
   guardarTransparencia: (valor: PreferenciaDeTransparencia) => void;
+  guardarVisao: (valor: Visao) => void;
 } {
   const [carregada, setCarregada] = useState(false);
   const [aparencia, setAparencia] = useState<Aparencia>(PADRAO);
@@ -106,5 +128,9 @@ export function useAparenciaGuardada(): {
       (transparencia: PreferenciaDeTransparencia) => guardar({ ...aparencia, transparencia }),
       [aparencia, guardar],
     ),
+    guardarVisao: useCallback((visao: Visao) => guardar({ ...aparencia, visao }), [
+      aparencia,
+      guardar,
+    ]),
   };
 }

@@ -1,11 +1,13 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import { useMemo } from 'react';
+import { useSessao } from '@/estado/sessao';
 import { t } from '@/i18n';
 import { useCores } from '@/tema';
 import {
-  BarraDeAbasEmPilula,
+  Navegacao,
   ProvedorDeRecolhimento,
   destinoAtivo,
+  useTituloDaPagina,
   type DestinoDeAba,
 } from '@/ui';
 
@@ -25,10 +27,33 @@ import {
  * estar olhando para o mesmo app. Duas navegações diferentes no mesmo binário
  * seriam duas explicações, dois caminhos de acessibilidade e dois lugares para
  * um erro se esconder. O que muda de um lado para o outro são os destinos, não
- * a forma de navegar.
+ * a forma de navegar. **Na Rodada 8 isso vale também para o trilho lateral do
+ * computador e para a engrenagem**: os dois papéis ganham os dois, pelo mesmo
+ * motivo.
+ *
+ * **Três destinos, desde a Rodada 8.** O Perfil saiu da barra e foi para
+ * dentro de Configurações, atrás da engrenagem — do lado do paciente isso foi
+ * o que deixou a Conversa voltar sem a barra chegar a cinco, e aqui é só
+ * coerência: a mesma coisa não pode morar em dois lugares diferentes conforme
+ * o papel. Três itens numa pílula ficam mais calmos, não mais pobres.
  */
 export default function LayoutDoNutricionista() {
   const cores = useCores();
+  const router = useRouter();
+  const { usuario } = useSessao();
+  const segmentos = useSegments() as readonly string[];
+  const nome = usuario?.name ?? '';
+
+  /**
+   * "Pacientes · Ana (nutri) — NutriApp". A marca `(nutri)` existe porque o
+   * dono abre as duas contas no mesmo navegador: sem ela, duas abas do mesmo
+   * app com nomes parecidos são indistinguíveis, e um clique errado é anotar
+   * na pessoa errada.
+   */
+  useTituloDaPagina([
+    tituloDaRotaDoNutricionista(segmentos),
+    nome ? `${nome.split(' ')[0]} (${t('papeis.marcaDaAba')})` : null,
+  ]);
 
   const destinos: DestinoDeAba[] = useMemo(
     () => [
@@ -40,7 +65,6 @@ export default function LayoutDoNutricionista() {
         icone: 'construct-outline',
         iconeAtivo: 'construct',
       },
-      { rota: 'perfil', rotulo: t('abas.perfil'), icone: 'person-outline', iconeAtivo: 'person' },
     ],
     [],
   );
@@ -55,12 +79,18 @@ export default function LayoutDoNutricionista() {
         tabBar={({ state, navigateToTab }) => {
           const rotaEmFoco = state.routes[state.index]?.name ?? '';
           return (
-            <BarraDeAbasEmPilula
+            <Navegacao
               destinos={destinos}
               rotaAtiva={destinoAtivo(destinos, rotaEmFoco)?.rota ?? null}
               onEscolher={(rota) => {
                 const alvo = state.routes.find((r) => r.name === rota);
                 if (alvo) navigateToTab(alvo.key);
+              }}
+              identidade={nome ? { nome, papel: t('papeis.nutricionista') } : null}
+              acao={{
+                rotulo: t('novoPaciente.titulo'),
+                icone: 'person-add-outline',
+                onPress: () => router.push('/(nutricionista)/novo-paciente'),
               }}
             />
           );
@@ -69,7 +99,6 @@ export default function LayoutDoNutricionista() {
         <Tabs.Screen name="index" />
         <Tabs.Screen name="feed" />
         <Tabs.Screen name="ferramentas" />
-        <Tabs.Screen name="perfil" />
         {/*
           Telas que existem mas não são destino: abrem por botão (cadastrar
           paciente, resumo da semana). Elas continuam declaradas — é o que as
@@ -78,9 +107,25 @@ export default function LayoutDoNutricionista() {
           se esconder com `tabBarButton: () => null`: a barra não desenha rota,
           desenha destino.
         */}
+        <Tabs.Screen name="perfil" />
+        <Tabs.Screen name="ajustes" />
         <Tabs.Screen name="novo-paciente" />
         <Tabs.Screen name="resumo-da-semana" />
       </Tabs>
     </ProvedorDeRecolhimento>
   );
+}
+
+/** O nome da tela para o título da aba. Ver `useTituloDaPagina`. */
+function tituloDaRotaDoNutricionista(segmentos: readonly string[]): string | null {
+  const rota = segmentos[segmentos.length - 1] ?? '';
+  const nomes: Record<string, string> = {
+    index: t('abas.pacientes'),
+    feed: t('abas.atividade'),
+    ferramentas: t('abas.ferramentas'),
+    perfil: t('perfil.titulo'),
+    ajustes: t('ajustes.titulo'),
+    'novo-paciente': t('novoPaciente.titulo'),
+  };
+  return nomes[rota] ?? null;
 }

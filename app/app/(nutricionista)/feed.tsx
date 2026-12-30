@@ -11,7 +11,7 @@ import { useToken } from '@/estado/sessao';
 import { EMOJIS_DE_REACAO } from '@/funcionalidades/feed/emojis';
 import { inteiro, quandoFoi } from '@/formato';
 import { t } from '@/i18n';
-import { Button, Chip, tato } from '@/ui';
+import { BotaoDeAjustes, Button, Chip, tato } from '@/ui';
 import { espaco, raio, toque, useCores } from '@/tema';
 
 const ICONES: Record<ItemDoFeed['kind'], keyof typeof Ionicons.glyphMap> = {
@@ -137,7 +137,15 @@ export default function Feed() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        <Txt tipo="titulo">{t('feed.titulo')}</Txt>
+        <Linha style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {t('feed.titulo')}
+          </Txt>
+          <BotaoDeAjustes
+            rotulo={t('ajustes.abrir')}
+            onPress={() => router.push('/(nutricionista)/ajustes')}
+          />
+        </Linha>
         {erro ? <Aviso texto={erro} /> : null}
 
         {itens.length === 0 ? (

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, View, type StyleProp, type ViewStyle } from 'react-native';
+import { RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { espaco, larguraMaxima, respiroDaTela, useCores } from '@/tema';
+import { espaco, respiroDaTela, useCores, useForma } from '@/tema';
 import { Aurora } from './aurora';
 import { useRolagemQueRecolheABarra } from './recolhimento';
 
@@ -12,9 +12,14 @@ import { useRolagemQueRecolheABarra } from './recolhimento';
  * Três coisas que ela resolve de uma vez:
  *
  *  1. Aurora opcional no fundo, atrás do conteúdo, sem capturar toque.
- *  2. Largura máxima de 720 px em tela ampla. O build web é o site publicado,
- *     e um app de saúde lido no notebook continua sendo um app de saúde — não
- *     vira painel largo.
+ *  2. **A largura do conteúdo, nas três formas da janela** (Rodada 8). Até
+ *     1023 px continua tudo como sempre: 720 px de teto, nenhuma linha
+ *     diferente. A partir de 1024 o teto vira o palco de 1120 px e a tela
+ *     reserva à esquerda o espaço do trilho lateral, que flutua por cima do
+ *     conteúdo do mesmo jeito que a pílula flutua embaixo. No modo telefone o
+ *     teto é 412 px — a largura de um celular de verdade. A conta inteira mora
+ *     em `tema/computador.ts`, com teste, e a promessa que o teste trava é:
+ *     **abaixo de 1024 px nada muda**.
  *  3. Área segura embaixo, somada ao respiro da barra de abas — a conta mora em
  *     `tema/respiro.ts` e tem teste, porque ela é a única coisa que impede o
  *     último cartão de toda lista de terminar debaixo da pílula flutuante.
@@ -53,9 +58,32 @@ export function Screen({
   const cores = useCores();
   const insets = useSafeAreaInsets();
   const aoRolar = useRolagemQueRecolheABarra();
+  const forma = useForma();
+
+  /**
+   * `gap` e `alignItems` descem para o invólucro do palco.
+   *
+   * Elas falam dos FILHOS, e os filhos moram aqui dentro desde que existe o
+   * teto de largura. Sem isto, uma tela que passa `style={{ gap }}` não ganha
+   * vão nenhum — o contêiner da rolagem tem um filho só, e `gap` entre um filho
+   * e nenhum outro não espaça coisa alguma. Era um defeito antigo deste
+   * componente, achado ao dar o mesmo invólucro ao `Tela` das 28 telas.
+   */
+  const aplicado: ViewStyle = StyleSheet.flatten(style) ?? {};
 
   const conteudo = (
-    <View style={{ width: '100%', maxWidth: larguraMaxima, alignSelf: 'center', flex: semRolagem ? 1 : 0 }}>
+    <View
+      style={{
+        width: '100%',
+        maxWidth: forma.palco,
+        alignSelf: 'center',
+        flex: semRolagem ? 1 : 0,
+        gap: aplicado.gap ?? espaco.lg,
+        rowGap: aplicado.rowGap,
+        columnGap: aplicado.columnGap,
+        alignItems: aplicado.alignItems,
+      }}
+    >
       {children}
     </View>
   );
@@ -65,18 +93,39 @@ export function Screen({
   const preenchimento: ViewStyle = respiroDaTela({
     areaSeguraEmbaixo: insets.bottom,
     base: espaco.lg,
-    comBarraDeAbas,
+    // Com trilho lateral a barra de baixo não existe, então não há o que
+    // reservar embaixo. Sem este `&&`, toda tela do computador terminaria com
+    // 86 px de vão por causa de uma pílula que ali não está.
+    comBarraDeAbas: comBarraDeAbas && forma.trilho === 'nenhum',
   });
+
+  /**
+   * O que a janela larga acrescenta ao respiro: o trilho à esquerda e a faixa
+   * do topo. Os dois flutuam por cima do conteúdo (como a pílula), então é a
+   * tela que reserva o espaço deles — e é por isso que nenhuma das 31 telas
+   * precisou ser editada para ganhar o leiaute de computador.
+   */
+  const respiroDaJanelaLarga: ViewStyle = {
+    // O trilho só é reservado por quem vive DENTRO das abas. As telas de fora
+    // (entrada, ficha de um paciente) não têm trilho nenhum à esquerda, e
+    // reservar 240 px ali empurraria o formulário de entrada para o meio do
+    // nada. É o mesmo `comBarraDeAbas` que já distinguia as duas famílias.
+    paddingLeft: espaco.lg + (comBarraDeAbas ? forma.larguraDoTrilho : 0),
+    paddingTop: espaco.lg + forma.faixaDoTopo,
+    // No computador o respiro lateral cresce com o palco: 16 px de margem num
+    // monitor de 1440 pareceria conteúdo encostado na borda.
+    paddingRight: forma.computador ? espaco.xxl : espaco.lg,
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
       {aurora ? <Aurora /> : null}
       {semRolagem ? (
-        <View style={[{ flex: 1 }, preenchimento, style]}>{conteudo}</View>
+        <View style={[{ flex: 1 }, preenchimento, respiroDaJanelaLarga, style]}>{conteudo}</View>
       ) : (
         <Animated.ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={[preenchimento, style]}
+          contentContainerStyle={[preenchimento, respiroDaJanelaLarga, style]}
           keyboardShouldPersistTaps="handled"
           onScroll={aoRolar}
           scrollEventThrottle={16}
