@@ -26,10 +26,27 @@
  *   --runtime <versao>  outra versão de runtime (padrão: versão do app.json)
  *   --plataforma <p>    android (padrão) ou ios
  *   --balde <nome>      outro balde do Storage (padrão: atualizacoes)
+ *   --chave <arquivo>   a chave PRIVADA de assinatura (padrão: ~/.chaves-nutriapp/private-key.pem)
+ *   --pacote <arquivo>  grava num arquivo o envelope exato que seria publicado
+ *   --sem-assinatura    só com --seco: mostra o manifesto sem assinar nada
+ *
+ * ASSINATURA: o manifesto é assinado aqui, com RSA PKCS#1 v1.5 SHA-256, e o
+ * aparelho confere a assinatura com o certificado que está GRAVADO no APK
+ * (`app/assinatura-de-atualizacoes/certificate.pem`). Sem isso, quem
+ * conseguisse escrever no balde do Storage executaria código no celular de
+ * todos os pacientes — com câmera, fotos e a sessão deles. A chave privada
+ * NUNCA sobe para o servidor, NUNCA entra no git e NUNCA vai no manifesto.
+ *
+ * A assinatura cobre OS BYTES EXATOS do manifesto. Por isso o texto do
+ * manifesto é serializado UMA vez e, dali em diante, só é copiado: ele vai
+ * assim para o Storage e é assim que a função o devolve ao aparelho. Qualquer
+ * reserialização no caminho (reordenar campos, reescrever `createdAt`) faz o
+ * aparelho recusar a atualização SEM MENSAGEM NENHUMA.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createSign, createVerify, createPublicKey, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
 
@@ -51,7 +68,8 @@ try {
   );
   process.exit(1);
 }
-const { hashDeAtivo, caminhoDoAtivo, caminhoDoManifesto } = nucleo;
+const { hashDeAtivo, caminhoDoAtivo, caminhoDoManifesto, FORMATO_DO_PACOTE, ALGORITMO, cabecalhoDeAssinatura } =
+  nucleo;
 
 // ---------------------------------------------------------------- argumentos
 
@@ -62,6 +80,17 @@ function opcao(nome, padrao) {
 const temFlag = (nome) => process.argv.includes(`--${nome}`);
 
 const SECO = temFlag('seco') || temFlag('dry-run');
+const SEM_ASSINATURA = temFlag('sem-assinatura');
+const ARQUIVO_DO_PACOTE = opcao('pacote', null);
+const CAMINHO_DA_CHAVE = opcao(
+  'chave',
+  process.env.CHAVE_DE_ASSINATURA_DE_ATUALIZACOES ?? join(homedir(), '.chaves-nutriapp', 'private-key.pem'),
+);
+const CAMINHO_DO_CERTIFICADO = opcao(
+  'certificado',
+  join(RAIZ, 'app', 'assinatura-de-atualizacoes', 'certificate.pem'),
+);
+const KEYID = opcao('keyid', 'root');
 const SEM_EXPORT = temFlag('sem-export');
 const PLATAFORMA = opcao('plataforma', 'android');
 const BALDE = opcao('balde', process.env.BALDE_DE_ATUALIZACOES ?? 'atualizacoes');
@@ -203,6 +232,112 @@ export async function montarManifesto(runtime) {
   return { manifesto, arquivos };
 }
 
+// ---------------------------------------------------------------- segredos
+//
+// Trava, não promessa: se houver um segredo nos bytes que iriam para o balde
+// público, nada é publicado. Exigência do guardiao-seguranca (BOARD §12.1).
+// O pacote de JavaScript é PÚBLICO por desenho (o balde é público e o bundle
+// já vai dentro do APK), então um segredo que caia nele está exposto ao mundo
+// e só uma rotação resolve. Por isso isto barra antes de subir, não depois.
+
+const PADROES_DE_SEGREDO = [
+  { nome: 'chave secreta do Supabase (sb_secret_)', re: /sb_secret_[A-Za-z0-9_-]{6,}/ },
+  { nome: 'JWT — pode ser a chave de serviço ou um token de sessão', re: /eyJ[A-Za-z0-9_-]{20,}/ },
+  { nome: 'chave da Anthropic (sk-ant-)', re: /sk-ant-[A-Za-z0-9_-]{6,}/ },
+];
+
+/** Mostra o bastante para achar o segredo, sem imprimir o segredo inteiro. */
+function mascarar(trecho) {
+  return `${trecho.slice(0, 12)}…(${trecho.length} caracteres)`;
+}
+
+function varrerSegredos(arquivos, textoDoManifesto) {
+  const achados = [];
+  const paraVarrer = [
+    ...arquivos.map((a) => ({ onde: a.caminhoRelativo, texto: a.bytes.toString('latin1') })),
+    { onde: 'o próprio manifesto', texto: textoDoManifesto },
+  ];
+  for (const { onde, texto } of paraVarrer) {
+    for (const padrao of PADROES_DE_SEGREDO) {
+      const achado = padrao.re.exec(texto);
+      if (achado) achados.push({ onde, nome: padrao.nome, trecho: achado[0] });
+    }
+  }
+  if (achados.length === 0) return;
+  console.error('\nNADA FOI PUBLICADO: achei segredo nos bytes do pacote.\n');
+  for (const a of achados) {
+    console.error(`  ${a.onde}\n    ${a.nome}: ${mascarar(a.trecho)}`);
+  }
+  console.error(
+    '\nO balde é PÚBLICO e o pacote vai para o celular de todos os pacientes:\n' +
+      'um segredo aqui está exposto. Tire o segredo do código (ele pertence ao\n' +
+      '`.env` do servidor), ROTACIONE a chave que vazou, e publique de novo.\n' +
+      'Não existe opção para ignorar esta conferência, de propósito.',
+  );
+  process.exit(1);
+}
+
+// --------------------------------------------------------------- assinatura
+
+function lerChavePrivada() {
+  if (process.env.CHAVE_DE_ASSINATURA_PEM) return process.env.CHAVE_DE_ASSINATURA_PEM;
+  if (!existsSync(CAMINHO_DA_CHAVE)) {
+    console.error(
+      `Não achei a chave privada de assinatura em ${CAMINHO_DA_CHAVE}.\n\n` +
+        'Ela NÃO fica no repositório e NÃO sobe para o servidor. Opções:\n' +
+        '  --chave <arquivo>                   aponta o arquivo\n' +
+        '  CHAVE_DE_ASSINATURA_DE_ATUALIZACOES caminho do arquivo, pelo ambiente\n' +
+        '  CHAVE_DE_ASSINATURA_PEM             o PEM inteiro, pelo ambiente\n\n' +
+        'Sem assinatura o aparelho RECUSA a atualização (o certificado está\n' +
+        'gravado no APK), então publicar sem assinar não adiantaria nada.',
+    );
+    process.exit(1);
+  }
+  return readFileSync(CAMINHO_DA_CHAVE, 'utf8');
+}
+
+/**
+ * Assina os bytes exatos do manifesto e confere a assinatura contra o
+ * CERTIFICADO que está dentro do APK.
+ *
+ * A conferência não é zelo demais: chave privada trocada por engano produz uma
+ * assinatura perfeitamente válida que o aparelho recusa em silêncio. Melhor
+ * descobrir aqui, com mensagem, do que lá, sem nenhuma.
+ */
+function assinarManifesto(textoDoManifesto) {
+  const chave = lerChavePrivada();
+  const bytes = Buffer.from(textoDoManifesto, 'utf8');
+  let sig;
+  try {
+    sig = createSign('RSA-SHA256').update(bytes).sign(chave, 'base64');
+  } catch (e) {
+    console.error(`A chave privada em ${CAMINHO_DA_CHAVE} não serve para assinar: ${e.message}`);
+    process.exit(1);
+  }
+  if (!existsSync(CAMINHO_DO_CERTIFICADO)) {
+    console.error(
+      `Não achei o certificado em ${CAMINHO_DO_CERTIFICADO}.\n` +
+        'Ele é a metade pública do par e precisa estar no repositório, porque é\n' +
+        'ele que vai gravado no APK (`updates.codeSigningCertificate`).',
+    );
+    process.exit(1);
+  }
+  const certificado = readFileSync(CAMINHO_DO_CERTIFICADO, 'utf8');
+  const publica = createPublicKey({ key: certificado, format: 'pem' });
+  const confere = createVerify('RSA-SHA256').update(bytes).verify(publica, sig, 'base64');
+  if (!confere) {
+    console.error(
+      'A assinatura NÃO confere com o certificado gravado no APK.\n' +
+        `  chave privada: ${CAMINHO_DA_CHAVE}\n` +
+        `  certificado:   ${CAMINHO_DO_CERTIFICADO}\n` +
+        'São de pares diferentes. Publicar assim faria todos os aparelhos\n' +
+        'recusarem a atualização em silêncio. Nada foi publicado.',
+    );
+    process.exit(1);
+  }
+  return { sig, keyid: KEYID, alg: ALGORITMO };
+}
+
 // ------------------------------------------------------------------- storage
 
 function exigirChave() {
@@ -262,13 +397,52 @@ async function principal() {
 
   const { manifesto, arquivos } = await montarManifesto(runtime);
 
+  // OS BYTES. Serializado UMA vez: daqui para a frente este texto só é copiado
+  // — é ele que é assinado, é ele que vai para o Storage e é ele que a função
+  // devolve ao aparelho, byte por byte. Reserializar em qualquer ponto do
+  // caminho invalida a assinatura e o aparelho recusa sem avisar.
+  const textoDoManifesto = JSON.stringify(manifesto);
+
   console.log(`\nruntime ${runtime} · plataforma ${PLATAFORMA} · balde ${BALDE}`);
   console.log(`bundle: ${arquivos[0].caminhoRelativo} (${arquivos[0].bytes.length} bytes)`);
   console.log(`ativos: ${manifesto.assets.length}`);
 
+  // Antes de qualquer envio, e antes até de assinar.
+  varrerSegredos(arquivos, textoDoManifesto);
+
+  if (SEM_ASSINATURA && !SECO) {
+    console.error(
+      '--sem-assinatura só vale junto com --seco. Publicar sem assinar é inútil:\n' +
+        'o aparelho tem o certificado gravado e recusa manifesto sem assinatura.',
+    );
+    process.exit(1);
+  }
+  const assinatura = SEM_ASSINATURA ? null : assinarManifesto(textoDoManifesto);
+  if (assinatura) {
+    console.log(`assinatura: keyid=${assinatura.keyid} alg=${assinatura.alg} (${assinatura.sig.length} caracteres)`);
+  } else {
+    console.log('assinatura: NENHUMA (--sem-assinatura) — o aparelho recusaria este pacote');
+  }
+
+  // O envelope guardado no balde: o TEXTO do manifesto e a assinatura dele,
+  // juntos num objeto só. Juntos de propósito — em dois objetos haveria um
+  // instante, entre um envio e o outro, em que a assinatura antiga encontra o
+  // manifesto novo e todo aparelho recusa a atualização.
+  const pacote = JSON.stringify({
+    formato: FORMATO_DO_PACOTE,
+    manifesto: textoDoManifesto,
+    assinatura,
+  });
+
+  if (ARQUIVO_DO_PACOTE) {
+    writeFileSync(ARQUIVO_DO_PACOTE, Buffer.from(pacote, 'utf8'));
+    console.log(`pacote gravado em ${ARQUIVO_DO_PACOTE}`);
+  }
+
   if (SECO) {
     console.log('\n--seco: nada foi enviado. Manifesto que seria publicado:\n');
-    console.log(JSON.stringify(manifesto, null, 2));
+    console.log(textoDoManifesto);
+    if (assinatura) console.log(`\nexpo-signature: ${cabecalhoDeAssinatura(assinatura)}`);
     return;
   }
 
@@ -292,7 +466,7 @@ async function principal() {
   // atualização de hoje só chega quando a CDN resolver esquecer a de ontem.
   await subir(
     caminhoDoManifesto(runtime, PLATAFORMA),
-    Buffer.from(JSON.stringify(manifesto)),
+    Buffer.from(pacote, 'utf8'),
     'application/json',
     'no-cache, max-age=0',
   );
