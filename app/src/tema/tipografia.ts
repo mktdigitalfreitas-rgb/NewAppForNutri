@@ -8,8 +8,8 @@
  * três pontos: a fonte não está carregada, não está no pacote e a licença citada
  * não se aplica a nada. Texto corrigido em `i18n/pt-BR.ts`. Se um dia uma fonte
  * entrar, ela entra aqui — e o "Sobre nós" muda junto, no mesmo commit.
- * (`@expo-google-fonts/inter` está declarada no `package.json` e não é usada por
- * ninguém: pedido de remoção no BOARD, porque o designer não mexe em dependência.)
+ * (`@expo-google-fonts/inter` estava declarada no `package.json` sem nenhum uso —
+ * foi ela que induziu a frase falsa. Removida na Rodada 10.)
  *
  * Nenhum token tem `height`: fonte ampliada do sistema precisa crescer.
  */
