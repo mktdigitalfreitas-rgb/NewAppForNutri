@@ -190,3 +190,24 @@ Rotação (só se a chave vazar): gerar outro par com
 4. O `hash` bate? Baixe o ativo pela URL do manifesto e compare:
    `sha256sum` não serve — é base64url:
    `openssl dgst -binary -sha256 arquivo | basenc --base64url | tr -d '='`.
+
+## Publicando de dentro de uma sessão de nuvem (proxy que injeta a chave)
+
+Em ambiente onde a credencial do Supabase é injetada por um proxy — como as
+sessões de nuvem do Claude Code — o `fetch` do Node **não passa pelo proxy**,
+ao contrário do `curl`. Sem isso o publicador manda o valor de marcação direto
+ao Supabase e leva `Invalid Compact JWS` (403).
+
+Publique assim:
+
+    NODE_USE_ENV_PROXY=1 SUPABASE_SERVICE_ROLE_KEY=proxy-injected \
+      node scripts/publicar-atualizacao.mjs --dist app/dist-android
+
+`NODE_USE_ENV_PROXY=1` faz o Node honrar `HTTPS_PROXY`; o proxy então
+substitui o cabeçalho pela chave real. Com uma chave de verdade no ambiente,
+nada disso é necessário — é só `npm run publicar:atualizacao`.
+
+**Não "conserte" isso tirando o cabeçalho `authorization` do publicador.** Eu
+tentei, em 30/12/2026: a leitura passa a funcionar e o ENVIO quebra com
+`headers must have required property 'authorization'`. O Storage exige os dois
+no upload. O problema nunca foi o cabeçalho; era o caminho da requisição.

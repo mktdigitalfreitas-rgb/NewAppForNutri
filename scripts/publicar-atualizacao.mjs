@@ -351,17 +351,7 @@ function exigirChave() {
   process.exit(1);
 }
 
-/**
- * Os cabeçalhos de credencial do Storage.
- *
- * Só `apikey`, de propósito: o Supabase aceita a chave de serviço por ele
- * sozinho, e mandar também `authorization: Bearer <chave>` quebra a publicação
- * em ambientes onde um proxy injeta a credencial — lá o `apikey` é substituído
- * pela chave real e o `authorization` segue com o valor de marcação, e o
- * Storage recusa com "Invalid Compact JWS" (403). Aconteceu na primeira
- * publicação real, em 30/12/2026.
- */
-const autorizacao = () => ({ apikey: CHAVE });
+const autorizacao = () => ({ authorization: `Bearer ${CHAVE}`, apikey: CHAVE });
 
 async function jaExiste(caminho) {
   const r = await fetch(`${URL_DO_SUPABASE}/storage/v1/object/info/${BALDE}/${caminho}`, {
