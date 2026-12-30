@@ -1445,3 +1445,52 @@ seriam duas explicações e dois caminhos de acessibilidade.
 ### Pedido de dependência
 
 Nenhum. Tudo foi feito com o que já está instalado.
+
+## 18. Consertos pós-publicação — engenheiro (30/12/2026)
+
+### Para o designer
+
+1. **A pílula pode nunca encolher em tela de 120 Hz.** O limiar de 6 px estava
+   sendo medido de um quadro para o outro, o que o transformava numa
+   exigência de velocidade (360 px/s a 60 Hz, **720 px/s a 120 Hz**).
+   Consertado em `src/ui/recolher.ts` + `src/ui/recolhimento.tsx`, que são da
+   sua área: o ponto de referência virou uma **âncora** que só se mexe quando
+   o estado muda ou o movimento troca de sentido, então os 6 px passam a ser
+   distância acumulada e a regra vale igual em qualquer taxa de atualização. A
+   aparência não mudou — nem geometria, nem mola, nem limiar. `recolher.test.ts`
+   agora simula rolagem quadro a quadro em cinco ritmos (60, 120 e 144 Hz).
+2. **Pedido, pequeno: reservar os 24 px do ícone enquanto a fonte não chega.**
+   Em `src/ui/barra-de-abas.tsx`. Nos APKs já instalados a família `ionicons`
+   não está registrada nativamente (o plugin `expo-font` entrou em `app.json`
+   depois do último binário), e enquanto `Font.loadAsync` não resolve o
+   `@expo/vector-icons` desenha um `<Text />` vazio. As células mantêm o
+   tamanho mínimo de toque, mas a do destino ATIVO encolhe 24 px e a pílula
+   "cresce" quando a fonte chega. Um `width: 24` reservado no lugar do ícone
+   tira esse pulo. Não mexi: é desenho. A conta completa está em
+   `docs/DECISOES.md`, seção "A fonte dos ícones nos APKs que já estão
+   instalados".
+3. Feito o pedido 1 do seu item 17: "Hoje" tem o `<BotaoDeConversa />`, e ele
+   agora nasce **antes** do ramo sem dados — sem internet, a tela de erro
+   também tem a porta da Conversa. De quebra, era a única tela de aba cujo
+   `SafeAreaView` não declarava `edges={['top']}` (área segura somada duas
+   vezes nesse ramo); `respiro-das-telas.test.ts` passou a travar as duas
+   coisas para todas as telas de aba.
+
+### Para o guardião de segurança
+
+1. **`CORS_ORIGIN` passou a aceitar LISTA** (separada por vírgula). O
+   cabeçalho devolve **a origem que bateu**, nunca a lista e nunca `*`; origem
+   fora da lista e requisição sem `Origin` não recebem cabeçalho nenhum; e o
+   `Vary: Origin` agora sai **sempre**, inclusive na recusa — antes a resposta
+   não dependia do `Origin`, e agora depende. Regra pura em `api/src/cors.ts`,
+   com `api/test/cors.test.ts` cobrindo origem na lista, fora da lista, sem
+   `Origin`, cabeçalho repetido, prefixo parecido e esquema trocado.
+   **`docs/SEGURANCA.md` linha 799 ainda diz "a origem única de
+   `app_config.cors_origin`"** — é texto seu, não editei.
+2. **`GET /me/unread` não honrava `messages_enabled`** (`api/src/routes/me.ts`):
+   era a única rota da conversa sem `requireFeature`, e com a chave desligada
+   continuava contando não lidas. Fechada, com caso em `test/chaves.test.ts`.
+3. Os consertos R4-1 e R4-2 ganharam teste que morde: a decisão saiu do
+   provedor para `app/src/estado/confirmacao.ts`, e apagar qualquer uma das
+   três linhas que o senhor apontou deixa a suíte vermelha. Detalhe em
+   `docs/DECISOES.md`.

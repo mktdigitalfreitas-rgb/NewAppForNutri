@@ -38,8 +38,12 @@ dele. Sem o primeiro, recarregar numa tela interna devolve 404; sem o segundo,
 o manifesto é servido com o tipo errado e o site não se oferece para instalar.
 O `vercel.json`, que também vai no pacote, o Netlify ignora.
 
-O endereço acima está registrado em `app_config.cors_origin`. Trocar de
-hospedagem exige trocar esse valor, senão o login para de passar no navegador.
+O endereço acima está registrado em `app_config.cors_origin`, que aceita
+**vários endereços separados por vírgula**. Ao trocar de hospedagem,
+ACRESCENTE o novo em vez de substituir o antigo — foi substituindo que o site
+da Netlify parou de funcionar no instante em que o do GitHub Pages foi
+autorizado. Com os dois na lista, cada um recebe de volta a sua própria origem
+e os dois funcionam; depois é só tirar o que não se usa mais.
 
 ## Entrar
 

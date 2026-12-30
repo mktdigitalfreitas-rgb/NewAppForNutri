@@ -664,3 +664,53 @@ conferência independente: o medidor lê o texto da tela a cada 40 ms e diz
 quando "Seu dia" apareceu. Se as duas discordarem, acredite na sonda.
 `primeira-tela` é outra coisa: é a moldura, que pode ainda estar dizendo
 "Abrindo…". Não é o celular, mas é a mesma régua antes e depois.
+
+## 20. Os consertos de 30/12 (10 minutos, pelo ar)
+
+### 20.1 A pílula encolhe no SEU celular (o conserto mais provável de notar)
+
+1. Abra "Hoje" e role a lista para baixo **devagar**, com o dedo, como você
+   leria uma lista de verdade.
+2. *Tem de acontecer:* a pílula de navegação encolhe depois de uns poucos
+   milímetros de rolagem, e volta a abrir assim que você sobe um pouco.
+3. *O que se consertou:* a conta exigia 6 px **por quadro**, e não 6 px
+   rolados. Num aparelho de 120 Hz — a maioria dos Android novos — isso vira
+   720 px por segundo, e a pílula podia não encolher nunca numa rolagem
+   tranquila. Se o seu celular tem 120 Hz, era este o defeito.
+4. *Também tem de continuar valendo:* segure o dedo parado na tela, só
+   tremendo. A pílula não pode piscar.
+
+### 20.2 "Hoje" sem internet tem porta para a Conversa
+
+1. Ponha o celular em modo avião e abra o app (com a sessão já aberta).
+2. Se a tela "Hoje" vier com o dia guardado, volte um dia para trás até cair
+   no estado **sem nada guardado** — ou limpe os dados do app e entre de novo
+   em modo avião.
+3. *Tem de acontecer:* mesmo na tela de "não conseguimos carregar", o
+   cabeçalho está lá com o seu nome e o **botão de Conversa**. Toque: a
+   Conversa abre com as mensagens guardadas, e o que você escrever fica na
+   fila para sair quando a internet voltar.
+4. *O que se consertou:* esse estado não tinha porta nenhuma para a Conversa,
+   e é justamente quando mais se quer perguntar alguma coisa. O cabeçalho
+   também subiu para o lugar certo — antes, só nesse estado, a área de cima do
+   celular era contada duas vezes e o conteúdo descia um pouco.
+
+### 20.3 O sininho da Conversa com as mensagens desligadas
+
+Precisa da conta da nutricionista.
+
+1. Na ficha do paciente, desligue "Mensagens".
+2. No celular do paciente, puxe para atualizar.
+3. *Tem de acontecer:* o botão de Conversa some. Se você espiar o servidor,
+   `GET /me/unread` agora responde 403 — antes continuava contando mensagens
+   não lidas de uma tela que a conta já não abre.
+
+### 20.4 O site no computador continua entrando (depois de mexer no endereço)
+
+1. Abra o site publicado e entre.
+2. *O que se consertou:* o servidor aceitava **um** endereço de site. Quando o
+   do GitHub Pages foi autorizado, o da Netlify parou de funcionar no mesmo
+   instante — sem erro em lugar nenhum, porque quem recusa é o navegador.
+   Agora `app_config.cors_origin` aceita vários, separados por vírgula: ao
+   mudar de hospedagem, acrescente o novo, confira que o antigo ainda entra, e
+   só então tire o velho.

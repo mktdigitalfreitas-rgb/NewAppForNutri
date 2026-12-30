@@ -717,3 +717,104 @@ de conteúdo, não estica). Para isso não depender de conferência à mão de n
 `app/src/tema/respiro-das-telas.test.ts` varre os arquivos de rota: toda tela
 de aba usa a moldura e nenhuma desliga a reserva, toda tela sem barra desliga,
 e ninguém escreve `paddingBottom` na mão.
+
+## O teste que não mordia, e três consertos que ninguém defendia (30/12/2026)
+
+O fiscal apagou, uma de cada vez, três coisas de `app/src/estado/sessao.tsx` —
+a guarda `aindaVale()` da confirmação (R4-1), o `esvaziarAparelho()` do ramo
+401 (R4-2) e o par `anotarSaida()` + `esvaziarAparelho()` do "Sair" — e os 181
+testes passaram nas três. O motivo é simples e vale como regra: **nenhum teste
+importa `sessao.tsx`**. `vigencia.test.ts` testava o ajudante puro; que o
+provedor o CHAMASSE não era conferido por ninguém. O R4-1, aliás, nasceu como
+regressão da própria rodada que o havia consertado — este é exatamente o
+cenário em que ele volta.
+
+A saída não foi montar a árvore do Expo no executor de testes (caro, frágil,
+cobre pouco). Foi tirar do provedor **a decisão** e **a ordem dos efeitos**,
+que é onde moram os dois defeitos, para `app/src/estado/confirmacao.ts`:
+
+- `decidirConfirmacao` é pura e recebe `aindaVale` **como função**, não como
+  `boolean`. É de propósito: quem chama está logo depois de um `await` de até
+  8 s, e um valor lido antes do `await` congelaria no que valia quando o
+  pedido saiu — que é o defeito R4-1 em pessoa. Sendo função, a leitura
+  acontece no instante da decisão, por construção.
+- `aplicarConfirmacao` e `sairDaSessao` recebem os efeitos por parâmetro, e os
+  testes conferem **quais** foram chamados e **em que ordem**.
+- `sessao.tsx` fica só com a ligação aos `useState`, e uma varredura no
+  arquivo-fonte trava a delegação: se amanhã a regra voltar para dentro do
+  `useEffect`, os mutantes voltariam a sobreviver sem ninguém ver.
+
+Os mutantes foram refeitos à mão depois do conserto, apagando cada linha:
+guarda do `aindaVale` → 4 testes vermelhos; `esvaziarAparelho` do 401 → 1;
+`anotarSaida` do "Sair" → 2; `esvaziarAparelho` do "Sair" → 1.
+
+## O limiar da pílula era velocidade, não distância (30/12/2026)
+
+`recolhimento.tsx` gravava `ultimoY.value = y` em TODO evento de rolagem, então
+o deslocamento comparado com os 6 px era sempre o de um quadro para o outro.
+Isso transforma a histerese numa exigência de velocidade: 360 px/s a 60 Hz e
+**720 px/s a 120 Hz** — e 120 Hz é a tela da maioria dos Android novos. Numa
+rolagem tranquila nesse aparelho, a pílula podia **nunca encolher**, e o
+conserto da aritmética não aparecia em teste nenhum porque todos os casos
+antigos eram saltos grandes de um quadro só.
+
+Agora o ponto de referência é uma **âncora**: ela só se mexe quando o estado
+muda ou quando o movimento troca de sentido, de modo que os 6 px são
+acumulados e a regra vale igual em 60, 120 ou 144 Hz. `recolher.test.ts`
+simula a rolagem quadro a quadro em cinco ritmos; com a âncora antiga, seis
+desses testes ficam vermelhos.
+
+## CORS com lista de endereços (30/12/2026)
+
+`CORS_ORIGIN` aceitava um endereço só. Quando o site passou para o GitHub
+Pages, autorizar o novo endereço derrubou o anterior no mesmo instante — e o
+apagão não aparece em log nenhum, porque quem recusa é o navegador. Passou a
+aceitar lista separada por vírgula (`src/cors.ts`): o cabeçalho
+`Access-Control-Allow-Origin` devolve **a origem que bateu**, nunca a lista e
+nunca `*`; origem fora da lista e requisição sem `Origin` (o app no celular)
+não recebem cabeçalho nenhum; e o `Vary: Origin` passou a sair **sempre**,
+inclusive na recusa, porque agora a resposta depende do cabeçalho `Origin` e
+um cache compartilhado poderia entregar a resposta liberada a quem foi
+recusado.
+
+## A fonte dos ícones nos APKs que já estão instalados (30/12/2026)
+
+Pergunta do dono: o plugin `expo-font` entrou em `app.json` depois do último
+APK, então esta rodada, que vai pelo ar, cai dentro de binários que (em tese)
+não embutem a fonte dos ícones — e a pílula é só ícone nos destinos em
+repouso. Quanto tempo ela fica vazia?
+
+**A fonte já está dentro do APK.** Conferido nos binários que estão publicados
+(`NutriApp.apk`, `NutriApp-atualizavel.apk`): o recurso
+`raw/node_modules_expo_vectoricons_..._ionicons`, de 389.724 B, tem o MESMO
+sha256 (`fa2ab7d2…`) do `Ionicons.ttf` que o plugin embutiria. O que o plugin
+muda é o REGISTRO nativo da família (o arquivo iria para `res/font`, pronto
+desde a partida); o arquivo em si já viaja como recurso, porque o
+`@expo/vector-icons` o pede com `require` e o empacotador o inclui. Ou seja:
+não há download, não há rede no caminho, e a atualização pelo ar não precisa
+baixá-lo (o hash bate com o que já está embutido).
+
+**O que se vê.** `Font.loadAsync` é disparado no efeito da raiz, no primeiro
+instante do app, em paralelo com as leituras de disco da aparência e da
+sessão (o cofre do Android é a mais lenta delas). A pílula só existe depois
+dessas leituras, do roteamento e da primeira tela. Enquanto a família não
+existe, o `@expo/vector-icons` desenha um `<Text />` vazio — espaço em branco,
+nunca quadradinho —, as células da pílula mantêm o tamanho (o mínimo de toque
+é do leiaute, não do ícone) e o destino ativo continua mostrando o rótulo
+escrito. A conta, então: uma leitura local de 390 KB disputando com o cofre +
+navegação + primeira renderização. A leitura ganha com folga em qualquer
+aparelho são; o risco sobra só para o primeiro arranque depois de instalar,
+com o cache de página frio, onde é questão de uns poucos quadros.
+
+**Decisão: não desenhar estado de espera.** Um espaço reservado que aparece
+por um ou dois quadros é, ele mesmo, um piscar — troca um vazio quieto por um
+estorvo visível, e o estorvo é certo enquanto o vazio é improvável. O que
+sobra de real é um detalhe de leiaute: sem o ícone, a célula do destino ativo
+fica 24 px mais estreita e a pílula "cresce" quando a fonte chega. Reservar os
+24 px do ícone enquanto a família não existe custa nada e tira até isso — é
+mudança em `src/ui/barra-de-abas.tsx`, então foi pedida ao designer no BOARD.
+
+**Como medir de verdade, se o dono quiser o número:** um build de pré-visualização
+com `EXPO_PUBLIC_MEDIR_ABERTURA=1` imprime `ABERTURA fontes <ms>` e
+`ABERTURA primeira-tela <ms>` no `adb logcat`. Se `fontes` vier antes de
+`primeira-tela`, o intervalo é zero — a pílula nunca apareceu sem ícone.

@@ -97,6 +97,16 @@ O app no celular não precisa de CORS. O app na web precisa: preencha no `.env`
 Sem isso o navegador recusa a resposta antes de o app vê-la, e a tela mostra
 "Não conseguimos falar com o servidor".
 
+**Aceita vários endereços, separados por vírgula** — o site publicado, o
+ambiente de teste e a máquina de quem desenvolve ao mesmo tempo:
+
+    CORS_ORIGIN=https://dono.github.io/nutriapp,https://nutriapp.netlify.app,http://localhost:8081
+
+A resposta devolve no cabeçalho **a origem que bateu**, uma só, nunca a lista e
+nunca `*`. Quem não está na lista não recebe cabeçalho nenhum e o navegador
+barra. Trocar de hospedagem deixou de derrubar a anterior: acrescente a nova,
+confirme que o site antigo ainda funciona, e só então tire a velha.
+
 As variáveis do `.env` são lidas na subida. Uma variável já definida no
 ambiente vence o arquivo, para o painel do servidor mandar em produção.
 
