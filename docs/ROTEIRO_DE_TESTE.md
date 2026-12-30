@@ -290,6 +290,31 @@ o registro tem de aparecer como **"Jantar"**, não como "Refeição".
 
 ---
 
+## 14. Atualizações pelo ar (depois do APK novo)
+
+Só vale com o **APK novo**, o primeiro que leva dentro o endereço do servidor
+de atualizações e o certificado de assinatura. Instale esse APK uma vez.
+
+**14.1 A atualização chega sem instalar nada.** Peça uma mudança de texto
+visível (por exemplo, o título de uma aba), eu publico com
+`npm run publicar:atualizacao`, e no celular: **feche o app, abra** (a
+atualização baixa em segundo plano), **feche e abra de novo**. O texto novo
+tem de aparecer — sem instalar APK nenhum. São duas aberturas de propósito: o
+app não espera a rede para abrir.
+
+**14.2 A fechadura (o teste que prova a assinatura).** Com a chave privada
+guardada no lugar certo, publicar funciona. Agora peça para eu escrever no
+balde do Storage **um manifesto trocado sem a chave privada** — é o que faria
+quem roubasse a chave de serviço do Supabase. O celular tem de **ignorar** essa
+atualização: o app continua com a versão que já tinha, e o log do aparelho diz
+`Code signing verification failed`. Nada muda na tela, e é esse o sucesso.
+
+**14.3 O que continua exigindo APK novo.** Biblioteca com código nativo,
+permissão nova do Android, ícone, e qualquer mudança da `version` do app. Não
+é limitação desta escolha, é da plataforma.
+
+---
+
 ## O que este roteiro NÃO cobre
 
 - **Push remoto** (notificação enviada pelo servidor): depende de uma conta
@@ -303,6 +328,10 @@ o registro tem de aparecer como **"Jantar"**, não como "Refeição".
 - **Contêiner da API:** o `api/Dockerfile` foi escrito e não foi construído
   — não há Docker na máquina onde ele nasceu.
 - **iPhone**: nunca foi testado em um.
+- **A atualização pelo ar chegando de verdade** (roteiro 14): depende do APK
+  novo, de o balde existir no Storage e da rotação da chave de serviço, que
+  ainda não aconteceu. Tudo que dá para provar sem aparelho — bytes literais,
+  assinatura, recusa de pacote adulterado — está em `npm run check`.
 - **Build de loja**: o APK atual é gerado à mão; a configuração de tela de
   abertura (splash) entrou depois do APK que está instalado e só aparece no
   próximo.

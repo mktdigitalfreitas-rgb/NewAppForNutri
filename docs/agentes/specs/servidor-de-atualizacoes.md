@@ -132,3 +132,70 @@ Não aceite "deve funcionar". A prova é esta, nesta ordem:
 - Chave secreta no app, no `app.json` ou no git.
 - Responder 500 quando não há atualização.
 - Publicar sem antes conferir o endereço gravado no APK.
+
+---
+
+## Assinatura do manifesto (code signing) — acrescentado em 30/12/2026
+
+Desenho do `guardiao-seguranca` (BOARD §12.1), aprovado pelo orquestrador e
+implementado pelo `engenheiro-fullstack`. Escrito a partir da seção "Code
+signing" da especificação do protocolo e da leitura do cliente instalado
+(`expo-updates@58.0.25`, `android/.../codesigning/CodeSigningConfiguration.kt`,
+`CertificateChain.kt`, `loader/FileDownloader.kt`). Não foi escrito de memória.
+
+**O problema:** sem assinatura, quem escreve no balde do Storage executa código
+no celular de todos os pacientes — com câmera, fotos e a sessão deles. O balde
+é escrito com a chave de serviço, e aquela chave foi exposta no chat. Com
+assinatura, escrever no balde vira **atualização recusada**.
+
+**O desenho, em três regras:**
+
+1. **O publicador assina** (RSA PKCS#1 v1.5 SHA-256) e guarda a assinatura
+   junto do manifesto, num envelope só:
+   `{ formato, manifesto: "<texto exato>", assinatura: { sig, keyid, alg } }`.
+   Um objeto só, e não dois, porque em dois haveria um instante entre os envios
+   em que a assinatura velha encontra o manifesto novo e todo aparelho recusa.
+   A chave privada **nunca** sobe para o servidor e **nunca** entra no git.
+2. **A função só repassa** o cabeçalho `expo-signature` já pronto. Ela não
+   assina, não tem chave com que assinar, e confere a forma de `sig`, `keyid` e
+   `alg` antes de pôr qualquer coisa num cabeçalho (senão um `\r\n` guardado no
+   balde viraria injeção de cabeçalho).
+3. **O certificado vai dentro do APK** (`updates.codeSigningCertificate`).
+   Não pode ser trocado pelo ar — e é justamente essa impossibilidade que faz
+   dele uma fechadura.
+
+**A regra que quebra tudo se escorregar:** a assinatura cobre **os bytes
+exatos** do manifesto. O cliente verifica sobre `body.toByteArray()` da parte
+`manifest` (`FileDownloader.kt`). Então o publicador serializa o manifesto uma
+única vez e, dali em diante, só copia aquele texto; e a função serve aquele
+mesmo texto, literalmente. A versão anterior reserializava depois de validar —
+reordenava campos (`validarManifesto` montava o ativo como `{key, contentType,
+url, hash}`) e reescrevia `createdAt` (`+00:00` virava `Z`). Com assinatura,
+isso é atualização recusada no aparelho, sem mensagem na tela e sem log no
+servidor.
+
+**Prova:** `scripts/verifica-atualizacoes.mjs` §7.1 publica um manifesto válido
+mas de propósito torto — campos fora da ordem canônica, espaços e quebras de
+linha no meio, `createdAt` com `+00:00` — e exige que o corpo servido seja byte
+a byte o publicado e que a assinatura confira sobre os bytes servidos. Com o
+servidor reserializando, cinco conferências ficam vermelhas; sem, 208 passam.
+
+**Três condições do guardião, todas implementadas:**
+
+- o publicador **recusa subir** se achar `sb_secret_`, `eyJ[A-Za-z0-9_-]{20,}`
+  ou `sk-ant-` nos bytes do pacote — sem opção de ignorar, de propósito;
+- `vary: expo-platform, expo-runtime-version, accept, expo-expect-signature`
+  em toda resposta (os três pedidos, mais o da assinatura: a resposta também
+  depende dele);
+- cache em memória de 60 s por par (runtime, plataforma), com teto de tamanho,
+  guardando inclusive "sem publicação" e **nunca** guardando erro.
+
+**O que o cliente exige do certificado** (`CertificateChain.kt`): autoassinado,
+dentro da validade, `Key Usage: Digital Signature` e `Extended Key Usage: Code
+Signing`. Gerado com `npx expo-updates codesigning:generate`, 10 anos,
+conferido no `npm run check` (etapa `atualizacoes:apk`).
+
+**Novo motivo de 204:** `sem-assinatura` (cliente exige e a publicação não tem)
+e `keyid-divergente`. 204, e não erro, porque o cliente lança exceção silenciosa
+nesses casos: melhor o app seguir com o pacote que tem e perguntar de novo na
+próxima abertura.

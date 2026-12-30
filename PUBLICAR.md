@@ -93,6 +93,15 @@ Precisa do SDK do Android (plataforma 37, build-tools 37.0.0, NDK
 27.1.12297006, CMake 3.22.1) e de um JDK 17 ao lado do 21 — o Gradle pede o 17
 para compilar os plugins.
 
+A partir da assinatura das atualizações pelo ar, o `prebuild` também grava
+dentro do APK o **endereço do servidor de atualizações** e o **certificado de
+assinatura** (`app/assinatura-de-atualizacoes/certificate.pem`). Os dois não
+podem ser trocados pelo ar: endereço errado custa uma reinstalação em todos os
+aparelhos, certificado errado faz o aparelho recusar toda atualização sem
+mensagem nenhuma. O `npm run check` confere os dois na etapa
+`atualizacoes:apk`, chamando as mesmas funções que o `prebuild` chama — rode-o
+antes de construir.
+
 O `prebuild` refaz a pasta `android/` do zero e, nisso, **apaga o
 `local.properties`** — o arquivo que diz onde o SDK está. Sem repô-lo o Gradle
 para com `SDK location not found`, que parece defeito do projeto e é só isso.

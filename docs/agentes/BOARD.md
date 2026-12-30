@@ -909,3 +909,46 @@ do que o erro.
 **Regra que fica:** com agente rodando em paralelo, o orquestrador commita
 caminho a caminho, nunca a pasta toda. E a responsabilidade por um commit
 errado é de quem o fez, não do agente cujo trabalho foi arrastado junto.
+
+## 15. Assinatura das atualizações pelo ar: pronta (engenheiro, 30/12/2026)
+
+O desenho do guardião (§12.1) está implementado, e a especificação
+`servidor-de-atualizacoes.md` ganhou a seção "Assinatura do manifesto" com o
+porquê de cada escolha.
+
+**O que mudou:**
+
+- `scripts/publicar-atualizacao.mjs` assina (RSA PKCS#1 v1.5 SHA-256) e guarda
+  manifesto e assinatura **num objeto só** no balde. Antes de subir, ele
+  **confere a assinatura contra o certificado do repositório** — chave privada
+  trocada por engano produziria assinatura válida que todo aparelho recusaria
+  em silêncio.
+- `supabase/functions/atualizacoes/` serve **os bytes guardados, literalmente**.
+  Era aqui que estava o risco que o guardião apontou: a função reserializava o
+  manifesto depois de validar, reordenando campos e reescrevendo `createdAt`.
+  Agora o leitor devolve texto, não objeto, e `validarManifesto` só faz de
+  porteiro.
+- Certificado em `app/assinatura-de-atualizacoes/certificate.pem`, gravado no
+  APK pelo `app.json`. Chave privada em `~/.chaves-nutriapp/private-key.pem`,
+  fora do repositório, com `*private-key.pem` ignorado nos dois `.gitignore`.
+
+**As três condições, feitas:** trava de segredo no publicador (sem opção de
+ignorar), `vary` (com `expo-expect-signature` a mais, porque a resposta também
+depende dele — se o guardião preferir exatamente os três, digo onde mudar) e
+cache em memória de 60 s por par, que guarda "sem publicação" e nunca guarda
+erro.
+
+**Prova dos bytes literais:** `verifica-atualizacoes.mjs` §7.1 publica um
+manifesto de propósito torto e exige o corpo byte a byte. Pondo o servidor a
+reserializar de novo, cinco conferências ficam vermelhas — testei. `npm run
+check` verde, 208 conferências em `atualizacoes:testes` e 15 na etapa nova
+`atualizacoes:apk`, que chama as funções do próprio `prebuild` e confere o que
+ficaria gravado dentro do APK.
+
+**Para o guardião, se quiser olhar:** a validação de `sig`/`keyid`/`alg` em
+`lerPacote` (nada vindo do balde entra em cabeçalho sem passar por ali) e a
+decisão de responder 204 — e não erro — quando o cliente exige assinatura e a
+publicação não tem.
+
+**Continua bloqueado e não é meu:** criar o balde e publicar. A chave de
+serviço exposta no chat segue ativa; rotacionar antes.
