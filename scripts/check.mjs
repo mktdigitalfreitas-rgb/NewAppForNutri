@@ -118,6 +118,17 @@ const ETAPAS = [
     cmd: 'npx',
     args: ['tsc', '-p', '../supabase'],
   },
+  // O endereço do servidor e o CERTIFICADO de assinatura ficam gravados dentro
+  // do APK e não podem ser trocados pelo ar: endereço errado custa uma
+  // reinstalação em todos os aparelhos, certificado errado faz o aparelho
+  // recusar toda atualização sem mensagem nenhuma. Esta etapa chama as mesmas
+  // funções que o `expo prebuild` chama e confere o que ficaria no APK.
+  {
+    nome: 'atualizacoes:apk',
+    pasta: '.',
+    cmd: 'node',
+    args: ['scripts/verifica-assinatura-no-apk.mjs'],
+  },
   { nome: 'app:expo-doctor', pasta: 'app', cmd: 'npx', args: ['expo-doctor'], tolerante: true },
   { nome: 'api:auditoria', pasta: 'api', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },
   { nome: 'app:auditoria', pasta: 'app', cmd: 'npm', args: ['audit', '--omit=dev'], tolerante: true },

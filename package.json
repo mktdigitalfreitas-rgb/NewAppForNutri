@@ -17,6 +17,7 @@
     "dev:api": "cd api && npm run dev",
     "dev:app": "cd app && npx expo start",
     "publicar:atualizacao": "node scripts/publicar-atualizacao.mjs",
-    "check:atualizacoes": "node scripts/verifica-atualizacoes.mjs"
+    "check:atualizacoes": "node scripts/verifica-atualizacoes.mjs",
+    "check:assinatura": "node scripts/verifica-assinatura-no-apk.mjs"
   }
 }
