@@ -41,6 +41,25 @@ export type LeitorDeManifesto = (
 export const PLATAFORMAS = ['android', 'ios'] as const;
 
 /**
+ * Forma aceita de `expo-runtime-version`.
+ *
+ * Existe por um motivo de segurança, não de estilo: este valor vem de um
+ * CABEÇALHO do pedido e é concatenado no CAMINHO da URL que o `index.ts` busca
+ * no Storage COM A CHAVE DE SERVIÇO. Sem esta trava, um
+ * `expo-runtime-version: ../../../../rest/v1/pacientes?select=*&a=` fazia a
+ * função pedir `https://<projeto>.supabase.co/rest/v1/pacientes?select=*`
+ * autenticada como service_role — SSRF com a credencial mais poderosa do
+ * projeto, disparada por qualquer pessoa, sem login. Achado do
+ * guardiao-seguranca em 30/12/2026 (BOARD §12.1).
+ *
+ * Sem `/`, sem `?`, sem `#`, sem `%`, sem `..`: só o que uma versão de app é.
+ */
+export const RUNTIME_ACEITO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** Forma aceita de um hash de ativo: base64url e nada mais. Mesmo motivo. */
+export const HASH_ACEITO = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
  * base64url do RFC 4648 §5: `+`→`-`, `/`→`_`, sem `=`.
  *
  * Errar isto é o erro mais caro deste trabalho: o app baixa o ativo, compara o
@@ -268,6 +287,11 @@ export async function responderAtualizacao(
 
   const versaoDeRuntime = (h.get('expo-runtime-version') ?? '').trim();
   if (versaoDeRuntime === '') return erro(400, 'expo-runtime-version é obrigatório');
+  // A trava contra travessia de caminho / SSRF. Veja RUNTIME_ACEITO.
+  if (!RUNTIME_ACEITO.test(versaoDeRuntime)) {
+    registrar('expo-runtime-version fora do formato aceito', { tamanho: versaoDeRuntime.length });
+    return erro(400, 'expo-runtime-version fora do formato aceito');
+  }
 
   const formato = escolherFormato(h.get('accept'));
   if (formato === null) return erro(406, 'formato de resposta não suportado');
@@ -319,9 +343,26 @@ export async function responderAtualizacao(
   });
 }
 
+/**
+ * Segunda tranca, dentro das funções de caminho: mesmo que alguém esqueça a
+ * conferência lá em cima um dia, nenhum caminho sai daqui com `/` ou `?` no
+ * meio. Lançar é seguro: o `index.ts` trata exceção como 204.
+ */
+function exigirRuntime(valor: string): string {
+  if (!RUNTIME_ACEITO.test(valor)) throw new Error('versão de runtime fora do formato aceito');
+  return valor;
+}
+
+function exigirPlataforma(valor: string): string {
+  if (!PLATAFORMAS.includes(valor as (typeof PLATAFORMAS)[number])) {
+    throw new Error('plataforma fora do formato aceito');
+  }
+  return valor;
+}
+
 /** Caminho do manifesto dentro do balde. Igual no servidor e no publicador. */
 export function caminhoDoManifesto(versaoDeRuntime: string, plataforma: string): string {
-  return `${versaoDeRuntime}/${plataforma}/manifest.json`;
+  return `${exigirRuntime(versaoDeRuntime)}/${exigirPlataforma(plataforma)}/manifest.json`;
 }
 
 /** Caminho do ativo: endereçado por conteúdo, então nunca serve coisa velha. */
@@ -330,5 +371,6 @@ export function caminhoDoAtivo(
   plataforma: string,
   hash: string,
 ): string {
-  return `${versaoDeRuntime}/${plataforma}/${hash}`;
+  if (!HASH_ACEITO.test(hash)) throw new Error('hash fora do formato base64url');
+  return `${exigirRuntime(versaoDeRuntime)}/${exigirPlataforma(plataforma)}/${hash}`;
 }

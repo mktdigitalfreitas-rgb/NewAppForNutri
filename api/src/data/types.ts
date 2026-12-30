@@ -75,6 +75,10 @@ export interface DietMealRow {
   position: number;
   /** Tirada do plano pelo nutricionista. Some das listas, fica no histórico. */
   archived_at?: string | null;
+  /** Desde que dia faz parte do plano. NULL = desde sempre. */
+  effective_from?: string | null;
+  /** Até que dia fez parte do plano. NULL = ainda faz. */
+  effective_to?: string | null;
 }
 
 export interface RoutineTaskRow {

@@ -24,10 +24,11 @@ import { deleteIntakeAnswers, listIntakeAnswers, saveIntakeAnswers } from '../da
 import { getSettings } from '../data/patients.js';
 import {
   listDietMeals,
+  listDietMealsOn,
   listMealChecks,
   listRoutineChecks,
   listRoutineTasks,
-  mealsForWeekday,
+  mealsOnDate,
   setMealCheck,
   upsertRoutineCheck,
 } from '../data/plan.js';
@@ -224,7 +225,9 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
 
     const [plan, checks, meals, tasks, routineChecks, totals, weight, streak, week] =
       await Promise.all([
-        listDietMeals(app.db, patient.id),
+        // O plano COMO ELE ERA no dia pedido: ver "Dia anterior" não pode
+        // mostrar uma refeição que naquele dia ainda não existia (N2).
+        listDietMealsOn(app.db, patient.id, query.date),
         listMealChecks(app.db, patient.id, query.date),
         listMealLogs(app.db, patient.id, query.date, query.date),
         listRoutineTasks(app.db, patient.id),
@@ -244,7 +247,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     const response: Record<string, unknown> = {
       date: query.date,
       settings: settingsPublic(settings),
-      plan: mealsForWeekday(plan, weekdayOf(query.date)).map((meal) => ({
+      plan: mealsOnDate(plan, query.date, weekdayOf(query.date)).map((meal) => ({
         id: meal.id,
         name: meal.name,
         time: meal.time,
@@ -330,7 +333,10 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       .parse(request.body);
 
     const patient = await me(request);
-    const plan = await listDietMeals(app.db, patient.id);
+    // Do plano daquele DIA: marcar um dia passado continua valendo para a
+    // refeição que estava no plano naquele dia, e uma refeição que já saiu
+    // não pode mais ser marcada hoje.
+    const plan = await listDietMealsOn(app.db, patient.id, body.date);
     // A refeição tem de ser do plano DESTE paciente.
     if (!plan.some((meal) => meal.id === body.dietMealId)) {
       throw notFound('Refeição do plano não encontrada.');

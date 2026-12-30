@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import type { Db } from '../db/index.js';
 import { addDays, datesBetween, weekdayOf } from '../lib/dates.js';
-import { mealsForWeekday } from './plan.js';
+import { mealsOnDate } from './plan.js';
 import type { DietMealRow } from './types.js';
 
 export type AdherenceState = 'full' | 'partial' | 'missed' | 'no_data';
@@ -50,10 +50,13 @@ export async function adherenceForRange(
   // consulta por dia transformava o calendário de 30 dias em 30 idas ao banco.
   const [plan, checks, logs, weights, measurements, routine] = await Promise.all([
     db.all<DietMealRow>(
-      // Refeição arquivada (tirada do plano) não conta como planejada nem como
-      // cumprida: ela sai da conta dos dois lados, senão o dia apareceria como
-      // "5 de 4 refeições".
-      'SELECT * FROM diet_meals WHERE patient_id = @patientId AND archived_at IS NULL',
+      // TODAS as refeições, inclusive as arquivadas: cada dia é julgado pelo
+      // plano COMO ELE ERA naquele dia (`effective_from`/`effective_to`).
+      // Ler só o plano de hoje fazia o passado ser reescrito a cada edição —
+      // acrescentar uma "Ceia" derrubava dias já cumpridos (achado N2) e
+      // arquivar encolhia o dia. `mealsOnDate` cuida dos dois lados da conta,
+      // e como o cumprido é filtrado pelo planejado, nunca há "5 de 4".
+      'SELECT * FROM diet_meals WHERE patient_id = @patientId',
       { patientId },
     ),
     db.all<{ date: string; diet_meal_id: number }>(
@@ -124,7 +127,7 @@ export async function adherenceForRange(
   ]);
 
   return dates.map((date) => {
-    const planned = mealsForWeekday(plan, weekdayOf(date));
+    const planned = mealsOnDate(plan, date, weekdayOf(date));
     const noPlano = new Set(planned.map((meal) => meal.id));
     const checked = checksByDate.get(date) ?? new Set<number>();
     const day = logsByDate.get(date);
@@ -135,7 +138,7 @@ export async function adherenceForRange(
     );
     const doneMeals = done.size;
     const kcal = Math.round(day?.kcal ?? 0);
-    // A marca de uma refeição arquivada não conta para a nota do dia, mas
+    // A marca de uma refeição fora do plano naquele dia não conta para a nota, mas
     // continua sendo sinal de vida: o dia foi registrado, não é `no_data`.
     const marcouAlgo = checked.size > 0 || (day?.coveredPlanMeals.size ?? 0) > 0;
     const hasAnyRecord = (day?.meals ?? 0) > 0 || marcouAlgo || otherSignals.has(date);

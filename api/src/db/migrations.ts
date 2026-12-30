@@ -608,4 +608,34 @@ CREATE INDEX IF NOT EXISTS idx_routine_tasks_ativas
   ON routine_tasks (patient_id) WHERE archived_at IS NULL;
 `,
   },
+  {
+    version: 8,
+    name: 'validade_por_refeicao',
+    sql: `
+-- VALIDADE POR REFEIÇÃO (achado N2 do testador, irmão do B3).
+--
+-- O denominador da aderência de TODO dia passado era o plano de HOJE. Então
+-- acrescentar uma "Ceia" ao plano reescrevia o passado: dias cumpridos
+-- inteiros viravam "em parte" e a adesão da paciente caía de 79% para 50%
+-- sem ela ter feito nada. Arquivar tinha o efeito espelhado: o dia encolhia.
+--
+-- A cura é a refeição saber DESDE QUANDO e ATÉ QUANDO fez parte do plano.
+-- Com isso o passado fica congelado nos dois sentidos — acrescentar e tirar
+-- — e a aderência só muda quando o paciente faz algo.
+--
+--   effective_from NULL = sempre fez parte (dado anterior a esta migração)
+--   effective_to   NULL = ainda faz parte
+ALTER TABLE diet_meals ADD COLUMN IF NOT EXISTS effective_from text;
+ALTER TABLE diet_meals ADD COLUMN IF NOT EXISTS effective_to   text;
+
+-- O que já estava arquivado valeu até a véspera do arquivamento: sem isto
+-- \`effective_to\` nulo as faria voltar a contar para sempre.
+UPDATE diet_meals
+   SET effective_to = to_char((archived_at AT TIME ZONE 'UTC')::date - 1, 'YYYY-MM-DD')
+ WHERE archived_at IS NOT NULL AND effective_to IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_diet_meals_validade
+  ON diet_meals (patient_id, effective_from, effective_to);
+`,
+  },
 ];

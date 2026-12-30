@@ -1,4 +1,5 @@
 import type { Db } from '../db/index.js';
+import { addDays, todayUtc } from '../lib/dates.js';
 import type { DietMealRow, RoutineTaskRow } from './types.js';
 
 export interface DietMealInput {
@@ -39,6 +40,51 @@ export function mealsForWeekday(meals: DietMealRow[], weekday: number): DietMeal
 }
 
 /**
+ * Uma refeição fazia parte do plano NAQUELE dia? (achado N2)
+ *
+ * Sem esta pergunta o plano de hoje era o plano de todos os dias passados, e
+ * acrescentar uma "Ceia" rebaixava dias que o paciente tinha cumprido
+ * inteiros — a adesão dele caía sozinha enquanto o nutricionista trabalhava.
+ *
+ *   `effective_from` NULL = fez parte desde sempre (dado anterior à migração 8)
+ *   `effective_to`   NULL = ainda faz parte
+ */
+export function mealWasInPlanOn(meal: DietMealRow, date: string): boolean {
+  const desde = meal.effective_from ?? null;
+  const ate = meal.effective_to ?? null;
+  if (desde !== null && date < desde) return false;
+  if (ate !== null && date > ate) return false;
+  return true;
+}
+
+/** O plano COMO ELE ERA num dia: validade por refeição e dia da semana. */
+export function mealsOnDate(meals: DietMealRow[], date: string, weekday: number): DietMealRow[] {
+  return mealsForWeekday(meals, weekday).filter((meal) => mealWasInPlanOn(meal, date));
+}
+
+/**
+ * As refeições que valiam num dia — inclusive as já arquivadas, se naquele
+ * dia ainda faziam parte do plano. É o que a tela "Hoje" de um dia passado e
+ * a aderência precisam ler; a lista do plano ATUAL continua em
+ * `listDietMeals`.
+ */
+export async function listDietMealsOn(
+  db: Db,
+  patientId: number,
+  date: string,
+): Promise<DietMealRow[]> {
+  const todas = await db.all<DietMealRow>(
+    `SELECT * FROM diet_meals
+     WHERE patient_id = @patientId
+       AND (effective_from IS NULL OR effective_from <= @date)
+       AND (effective_to   IS NULL OR effective_to   >= @date)
+     ORDER BY position, id`,
+    { patientId, date },
+  );
+  return todas;
+}
+
+/**
  * Salva o plano inteiro de uma vez, CASANDO com o que já existe.
  *
  * Esta função já apagava tudo e reinseria, e isso destruía dado clínico em
@@ -63,7 +109,18 @@ export async function replaceDietPlan(
   db: Db,
   patientId: number,
   meals: DietMealInput[],
+  opcoes: {
+    /** O dia em que esta edição acontece. Só os testes e o seed informam. */
+    hoje?: string;
+    /** Refeição nova vale desde sempre, não a partir de hoje (seed de demonstração). */
+    novasDesdeSempre?: boolean;
+  } = {},
 ): Promise<DietMealRow[]> {
+  const hoje = opcoes.hoje ?? todayUtc();
+  // Uma refeição nova vale a partir de HOJE, e a que saiu valeu até ONTEM:
+  // assim mexer no plano nunca reescreve um dia que já passou (achado N2).
+  const desde = opcoes.novasDesdeSempre ? null : hoje;
+  const ate = addDays(hoje, -1);
   return db.tx(async (tx) => {
     const existentes = await tx.all<DietMealRow>(
       `SELECT * FROM diet_meals
@@ -83,13 +140,16 @@ export async function replaceDietPlan(
         substitutions: meal.substitutions ?? null,
         weekday: meal.weekday ?? null,
         position: index,
+        desde,
       };
       const existente = casadas.get(index);
       if (existente === undefined) {
         await tx.run(
           `INSERT INTO diet_meals
-             (patient_id, name, time, description, kcal, substitutions, weekday, position)
-           VALUES (@patientId, @name, @time, @description, @kcal, @substitutions, @weekday, @position)`,
+             (patient_id, name, time, description, kcal, substitutions, weekday, position,
+              effective_from)
+           VALUES (@patientId, @name, @time, @description, @kcal, @substitutions, @weekday,
+                   @position, @desde)`,
           campos,
         );
       } else {
@@ -106,9 +166,14 @@ export async function replaceDietPlan(
     const mantidas = new Set(casadas.values());
     for (const existente of existentes) {
       if (mantidas.has(existente.id)) continue;
-      await tx.run('UPDATE diet_meals SET archived_at = now() WHERE id = @id', {
-        id: existente.id,
-      });
+      await tx.run(
+        // Valeu até ONTEM: a partir de hoje não é mais cobrada, e nenhum dia
+        // passado perde a refeição que naquele dia estava mesmo no plano.
+        // Criada e tirada no mesmo dia vira validade vazia (de hoje até
+        // ontem), que é o certo: nunca chegou a valer um dia.
+        `UPDATE diet_meals SET archived_at = now(), effective_to = @ate WHERE id = @id`,
+        { id: existente.id, ate },
+      );
     }
 
     return tx.all<DietMealRow>(

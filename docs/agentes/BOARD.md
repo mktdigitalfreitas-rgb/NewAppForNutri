@@ -838,3 +838,28 @@ versionados).
 - Criar o balde (depois da sua revisão) e publicar a função.
 - **Uma última instalação de APK**, com o endereço do servidor dentro. Daí em
   diante, não mais — para mudança que não mexa em código nativo.
+
+## 12.1 Parecer do guardião sobre as atualizações pelo ar (30/12/2026)
+
+**Achado crítico, corrigido por mim:** travessia de caminho / SSRF com a chave
+de serviço em `supabase/functions/atualizacoes/manifesto.ts:269` (versão
+anterior). O cabeçalho `expo-runtime-version` ia inteiro para dentro do caminho
+da URL que o `index.ts` busca no Storage **autenticado como `service_role`**.
+Como exploração: `expo-runtime-version: ../../../../auth/v1/admin/users?a=`
+fazia a função pedir `https://<projeto>.supabase.co/auth/v1/admin/users` com a
+chave de serviço — de graça, sem login, de qualquer lugar do mundo (a função
+não pede JWT). O corpo não era devolvido ao atacante (o `validarManifesto`
+barra), mas o cabeçalho `x-atualizacoes-motivo` distingue "não existe"
+(`sem-publicacao`) de "existe" (`falha-ao-ler`/`manifesto-invalido`): isso é um
+oráculo de existência sobre QUALQUER objeto privado do projeto, inclusive as
+fotos dos pacientes. Provado localmente antes e depois da correção.
+
+**Correção:** `RUNTIME_ACEITO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/` recusando
+com 400 em `responderAtualizacao`, mais segunda tranca dentro de
+`caminhoDoManifesto`/`caminhoDoAtivo` (lançam, e exceção já vira 204).
+**Teste:** `scripts/verifica-atualizacoes.mjs` §5.1, 17 conferências novas
+(112 no total, todas passando).
+
+**Bloqueio aberto, não é meu:** a chave `service_role` colada no chat continua
+ativa. Quem tem aquela chave escreve no balde, e quem escreve no balde executa
+código no celular de todos os pacientes. **Rotacionar antes de criar o balde.**

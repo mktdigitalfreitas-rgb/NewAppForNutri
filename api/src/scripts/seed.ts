@@ -150,12 +150,20 @@ async function semearPaciente(db: Db, nutricionistaId: number, perfil: Perfil, h
   });
   if (perfil.chaves) await updateSettings(db, patient.id, perfil.chaves);
 
-  const plano = await replaceDietPlan(db, patient.id, [
-    { name: 'Café da manhã', time: '07:30', kcal: 400, description: 'Opção com proteína' },
-    { name: 'Almoço', time: '12:30', kcal: 700, substitutions: 'Trocar o arroz por quinoa ou batata-doce' },
-    { name: 'Café da tarde', time: '16:00', kcal: 200, description: 'Fruta e uma castanha' },
-    { name: 'Jantar', time: '19:30', kcal: 500 },
-  ]);
+  const plano = await replaceDietPlan(
+    db,
+    patient.id,
+    [
+      { name: 'Café da manhã', time: '07:30', kcal: 400, description: 'Opção com proteína' },
+      { name: 'Almoço', time: '12:30', kcal: 700, substitutions: 'Trocar o arroz por quinoa ou batata-doce' },
+      { name: 'Café da tarde', time: '16:00', kcal: 200, description: 'Fruta e uma castanha' },
+      { name: 'Jantar', time: '19:30', kcal: 500 },
+    ],
+    // O plano de demonstração acompanha o paciente desde o começo do
+    // histórico: sem isto as refeições valeriam só a partir de hoje e os 30
+    // dias semeados apareceriam como "sem plano".
+    { novasDesdeSempre: true },
+  );
   await replaceRoutine(db, patient.id, [
     { kind: 'water', label: 'Beber 2 L de água', target: 2000, unit: 'ml' },
     { kind: 'exercise', label: 'Caminhar 30 minutos', target: 30, unit: 'min' },

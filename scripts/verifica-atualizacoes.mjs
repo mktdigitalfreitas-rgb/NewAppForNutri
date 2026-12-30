@@ -349,6 +349,55 @@ await conferir204('plataforma sem publicação (ios)', {
   igual('accept só JSON: corpo é o manifesto', corpo.id, doPublicador?.id);
 }
 
+// --- 5.1 travessia de caminho pelo cabeçalho (achado do guardiao-seguranca) --
+//
+// `expo-runtime-version` vira CAMINHO da URL que o index.ts busca no Storage
+// com a CHAVE DE SERVIÇO. Antes da trava, `../../../../rest/v1/pacientes?a=`
+// fazia a função pedir /rest/v1/pacientes autenticada como service_role, a
+// pedido de qualquer pessoa sem login. Cada valor abaixo tem de morrer em 400,
+// antes de qualquer busca.
+{
+  const hostis = [
+    '../../../../rest/v1/pacientes?select=*&a=',
+    '../../../../auth/v1/admin/users?a=',
+    '../fotos/paciente-123/foto.jpg?x=',
+    '..',
+    '1.0.0/../../outro',
+    'a?b=c',
+    'a#b',
+    'a%2f..%2fb',
+    'a b',
+    '1.0.0\n',
+    'x'.repeat(65),
+  ];
+  for (const valor of hostis) {
+    const r = await fetch(`${BASE}/atualizacoes`, {
+      headers: { ...CABECALHOS_DO_APP, 'expo-runtime-version': encodeURI(valor).replace(/\n/g, '') },
+    }).catch(() => null);
+    conferir(`runtime hostil recusado: ${JSON.stringify(valor)}`, r === null || r.status === 400, r && `status ${r.status}`);
+  }
+  // Segunda tranca: nem chamando as funções de caminho na mão sai um caminho
+  // com `/` ou `?` no meio.
+  for (const valor of ['../x', 'a/b', 'a?b', '']) {
+    let lancou = false;
+    try {
+      caminhoDoAtivo(valor, 'android', 'abc');
+    } catch {
+      lancou = true;
+    }
+    conferir(`caminhoDoAtivo recusa runtime ${JSON.stringify(valor)}`, lancou);
+  }
+  let lancouHash = false;
+  try {
+    caminhoDoAtivo('1.0.0', 'android', '../manifest.json');
+  } catch {
+    lancouHash = true;
+  }
+  conferir('caminhoDoAtivo recusa hash fora do base64url', lancouHash);
+  // E a versão de verdade continua passando.
+  igual('caminho normal intacto', caminhoDoAtivo('1.0.0', 'android', 'aB-_09'), '1.0.0/android/aB-_09');
+}
+
 // ------------------------------------------------- 6. nenhum segredo no git
 
 {
