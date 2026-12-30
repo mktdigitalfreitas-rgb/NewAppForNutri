@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErroDeRede } from '@/api/cliente';
 import { gravarGuardado, lerGuardado } from './guardado';
+import { controleDePrimeiraCarga } from './primeira-carga';
 import { useSessao, useTrataErro } from './sessao';
 
 /**
@@ -39,12 +40,18 @@ export function useRecurso<T>(buscar: () => Promise<T>) {
     [buscar, trataErro],
   );
 
+  // Montar é também receber o foco: sem este controle os dois efeitos abaixo
+  // disparavam juntos e TODO pedido saía em duplicata. Ver `primeira-carga.ts`.
+  const primeiraCarga = useRef(controleDePrimeiraCarga<typeof executar>());
+
   useEffect(() => {
+    primeiraCarga.current.carregou(executar);
     void executar('inicial');
   }, [executar]);
 
   useFocusEffect(
     useCallback(() => {
+      if (!primeiraCarga.current.deveAtualizarAoFocar(executar)) return;
       // Sem `carregando`: voltar o foco não deve apagar a tela que já está
       // desenhada para mostrar um indicador de carregamento.
       void executar('atualizacao');
@@ -130,12 +137,17 @@ export function useRecursoComCache<T>(chave: string, buscar: () => Promise<T>) {
     [buscar, chaveCompleta, trataErro],
   );
 
+  // Mesmo controle do `useRecurso`: o foco da montagem não repete o pedido.
+  const primeiraCarga = useRef(controleDePrimeiraCarga<typeof executar>());
+
   useEffect(() => {
+    primeiraCarga.current.carregou(executar);
     void executar('inicial');
   }, [executar]);
 
   useFocusEffect(
     useCallback(() => {
+      if (!primeiraCarga.current.deveAtualizarAoFocar(executar)) return;
       void executar('atualizacao');
     }, [executar]),
   );
