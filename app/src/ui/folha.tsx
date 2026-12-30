@@ -18,6 +18,7 @@ import {
   fonte,
   molaSuave,
   raio,
+  tetoDeMoldura,
   useCores,
   useMovimento,
 } from '@/tema';
@@ -181,7 +182,7 @@ export function Sheet({
               >
                 <Text
                   accessibilityRole="header"
-                  maxFontSizeMultiplier={1.6}
+                  maxFontSizeMultiplier={tetoDeMoldura.folha}
                   style={[fonte.secao, { color: cores.texto, flex: 1 }]}
                 >
                   {titulo}
@@ -252,11 +253,11 @@ export function ItemDeFolha({
         {icone}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text maxFontSizeMultiplier={1.8} style={[fonte.corpoForte, { color: cores.texto }]}>
+        <Text maxFontSizeMultiplier={tetoDeMoldura.folha} style={[fonte.corpoForte, { color: cores.texto }]}>
           {titulo}
         </Text>
         {descricao ? (
-          <Text maxFontSizeMultiplier={1.8} style={[fonte.legenda, { color: cores.textoFraco }]}>
+          <Text maxFontSizeMultiplier={tetoDeMoldura.folha} style={[fonte.legenda, { color: cores.textoFraco }]}>
             {descricao}
           </Text>
         ) : null}

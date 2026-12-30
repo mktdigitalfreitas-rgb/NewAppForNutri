@@ -14,22 +14,42 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { aparenciaDaAderencia, espaco, fonte, raio, sombra, useCores, type Cores } from '@/tema';
+import {
+  aparenciaDaAderencia,
+  espaco,
+  fonte,
+  raio,
+  sombra,
+  tetoDeFonte,
+  useCores,
+  type Cores,
+} from '@/tema';
 import type { EstadoDeAderencia } from '@/api/tipos';
 
-/** Texto com as cores do tema já aplicadas. */
+/**
+ * Texto com as cores do tema já aplicadas — e com o **teto de ampliação** do
+ * papel (Rodada 6).
+ *
+ * É daqui que o teto chega nas 31 telas sem editar nenhuma: `Txt` é o texto do
+ * app. O teto por papel, com as duas frases da HIG que o justificam, está em
+ * `src/tema/tipografia.ts`. Quem precisar de outro valor passa `tetoDeTexto` —
+ * é para a moldura (aba, alça), não para conteúdo.
+ */
 export function Txt({
   children,
   tipo = 'corpo',
   cor,
   style,
   numberOfLines,
+  tetoDeTexto,
 }: {
   children: ReactNode;
   tipo?: keyof typeof fonte;
   cor?: 'texto' | 'fraco' | 'apagado' | 'principal' | 'alerta' | 'aviso';
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** Só para texto de moldura (`tetoDeMoldura`). Conteúdo usa o teto do papel. */
+  tetoDeTexto?: number;
 }) {
   const cores = useCores();
   const mapa: Record<string, string> = {
@@ -43,6 +63,7 @@ export function Txt({
   return (
     <Text
       numberOfLines={numberOfLines}
+      maxFontSizeMultiplier={tetoDeTexto ?? tetoDeFonte(tipo)}
       style={[fonte[tipo], { color: mapa[cor ?? 'texto'] }, style]}
     >
       {children}

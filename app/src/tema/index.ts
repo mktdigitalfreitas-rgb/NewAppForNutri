@@ -38,10 +38,14 @@ export {
   ProvedorDeVidro,
   useVidro,
   usePreferenciaDeTransparencia,
+  useMotivoDoVidro,
+  superficieOpaca,
   vidro,
+  PISO_DE_FPS,
   type PreferenciaDeTransparencia,
   type CamadaDeVidro,
   type MotivoSemVidro,
+  type MotivoGlobal,
   type EstadoDeSuperficie,
 } from './vidro';
 
@@ -60,10 +64,24 @@ export {
   sombraMediaEscura,
   sombraDoTema,
   brilho,
+  respiroDaTela,
+  useTextoAmpliado,
+  ALTURA_DA_BARRA_DE_ABAS,
+  FOLGA_ACIMA_DA_BARRA,
+  type Respiro,
+  type TextoAmpliado,
 } from './medidas';
 
 // Tipografia
-export { fonte, type NomeDeFonte } from './tipografia';
+export {
+  fonte,
+  tetoDeAmpliacao,
+  tetoDeMoldura,
+  tetoDeFonte,
+  deveEmpilhar,
+  ESCALA_QUE_EMPILHA,
+  type NomeDeFonte,
+} from './tipografia';
 
 // Movimento
 export {

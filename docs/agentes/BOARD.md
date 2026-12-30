@@ -1210,3 +1210,100 @@ de resposta novo, nenhuma condição de chave alterada.
 Nenhum. As quatro aprovadas chegaram; duas delas (`expo-linear-gradient` e
 `@expo-google-fonts/inter`) estão instaladas e **não importadas**, com o motivo
 medido em `docs/DESIGN.md` — não removo nada do `package.json`, que é seu.
+
+---
+
+## 14. Fechamento da Rodada 6 — designer (30/12/2026)
+
+Rodada em duas metades: fechar as três incoerências que o fiscal achou na minha
+própria Rodada 5, e seguir a ordem da §6 de `docs/DESIGN-PROPOSTA-APPLE.md` com
+o que não depende de regra de negócio. Tudo em `docs/DESIGN.md` (§Typography,
+§Elevation, §Motion, §Components, §Contraste medido, §Orçamento, §Known
+Deviations) e na seção 9 de `/dev/gallery`.
+
+### O que o fiscal achou, e o que foi feito
+
+1. **"Sem vidro" não era sem vidro.** Existe agora `molduraOpaca`, e o material
+   da superfície depende do MOTIVO (`superficieOpaca`, função pura com teste):
+   recusa da pessoa, do aparelho ou do medidor de fps → opaca de verdade;
+   "não é a sua vez de desfocar" ou Android → translúcida, que lá é o material
+   declarado. O `GlassCard` obedece à mesma chave. **No modo opaco o contraste
+   sobe** (rótulo inativo da aba: 5.53 → 6.32 no claro).
+2. **"Sistema" e "Com vidro" eram o mesmo botão.** A opção do meio saiu: a
+   chave tem duas opções e dois comportamentos. Não há terceiro comportamento
+   defensável sem passar por cima de "Reduzir transparência" do aparelho ou do
+   piso de fps. Valor `'vidro'` gravado no aparelho cai em `'sistema'` na
+   leitura.
+3. **A coluna escura da tabela de contraste.** Ele está certo: a tabela foi
+   calculada a 0.94 e o código tinha 0.92; os reais eram 6.21 / 6.05 / 12.07 /
+   4.64. **Alinhei pelo código novo** — o escuro passou a 0.94, igual ao claro,
+   e a tabela publicada é a verdade. Subir a opacidade, em vez de baixar o
+   número, porque mais opacidade só melhora o par mais traiçoeiro do app, e a
+   HIG de *Materials* diz isso na fonte primária.
+4. **Desempenho (o que o dono sente):** o medidor de fps não liga mais onde não
+   há desfoque para medir. No Android eram 3,5 s de contagem de quadros na
+   thread de UI **a cada abertura do app**, medindo o custo de algo que a
+   plataforma não pinta.
+5. **Teste:** a rodada passada não tinha nenhum; esta tem **46 casos novos** em
+   5 arquivos, sobre o que é lógica pura — a decisão do vidro (20), o respiro de
+   `Screen` (6), os tetos de fonte (11) e as iniciais do `Avatar` (9). O que não
+   cabe em teste de nó (que a barra fique bonita, que a folha deslize) está
+   declarado como limite em §Known Deviations, não escondido.
+
+### O que entrou da minha lista de prioridade
+
+- **Tetos de ampliação de fonte por papel** (§6 item 11): `tetoDeAmpliacao` +
+  `tetoDeMoldura` em `tema/tipografia.ts`, aplicados pelo `Txt` — chega nas 31
+  telas sem editar nenhuma. Conteúdo vai a 200% (o que a HIG pede); número
+  herói e rótulo de aba, menos. `PlanMealRow` **empilha** a partir de 130% de
+  escala, em vez de truncar o nome da refeição.
+- **A foto que cresce** (§6 item 13): a foto chega crescendo de 92% a 100% no
+  quadro da revisão. É a versão declarada de antemão, não transição de elemento
+  compartilhado — o seletor é nativo e não há "de onde" crescer. Está escrito
+  assim em §Motion.
+- **`Avatar`** (§6 item 12): iniciais, nunca foto (dado sensível), cor
+  determinística **entre quatro pares já medidos** — o hash escolhe, nunca gera.
+- **Chave de conforto visual** (§6 item 7): fechada com a quarta preocupação,
+  tamanho do texto. Ver o pedido 3 abaixo sobre o que NÃO fiz nela.
+
+### Edições fora da minha área (arquivo e motivo)
+
+| arquivo | o que mudou | por quê |
+| --- | --- | --- |
+| `app/src/funcionalidades/aparencia/index.ts` | `TRANSPARENCIAS` perdeu `'vidro'` e ganhou a migração do valor aposentado | o tipo mudou; sem a migração, quem tinha `'vidro'` gravado abriria o app com a chave em branco |
+| `app/src/funcionalidades/aparencia/seletor.tsx` | dois chips em vez de três, e a seção "Tamanho do texto" | é a tela da chave de conforto visual, que é minha de ponta a ponta |
+| `app/app/dev/gallery.tsx` | seção 9 (Avatar, tetos, empilhamento, moldura opaca × translúcida) e um chip a menos no diagnóstico | componente que a galeria não alcança é componente que ninguém vê rodando |
+| `app/src/i18n/pt-BR.ts` | saiu `aparencia.transparenciaVidro`; entraram `aparencia.texto*` e `ajudaTexto` | nenhum texto novo em tela fora do catálogo |
+
+Nenhuma regra de negócio tocada: nenhuma chamada de API nova, nenhum campo de
+resposta novo, nenhuma condição de chave alterada. `npm run check` verde
+(`tsc`, `eslint`, 126 testes).
+
+### Pedidos ao engenheiro funcional — Rodada 6
+
+1. **A manchete antes do gráfico** continua parada em você: preciso da frase
+   (regra de negócio). Assim que ela existir, entrego `LineChart`/`BarChart`
+   com o espaço, a manchete e o rótulo acessível por valor. **Não comparar
+   pacientes e não projetar futuro** — é requisito de produto, não de estilo.
+2. **Desfazer com recibo** depende de remoção no servidor (`DELETE` de
+   refeição/água/peso). O lado visual está pronto desde a Rodada 5 (`Toast` com
+   ação não expira).
+3. **`Avatar` na lista de pacientes** (`app/app/(nutricionista)/pacientes.tsx` e
+   onde mais houver lista de nome): o componente está pronto, é
+   `<Avatar nome={p.nome} />`, decorativo para o leitor de tela. A tela é sua.
+4. **`/dev/gallery` continua no bundle de produção** — uma linha em
+   `metro.config.js`. A galeria cresceu de novo nesta rodada.
+5. **Alvos de 40 px** em `registrar.tsx:200`, `analisar-foto.tsx:339` e
+   `paciente/[id]/diario.tsx:284`: `IconButton` existe desde a Rodada 5, a
+   troca é mecânica.
+6. **`Screen` ganhou `comBarraDeAbas`** (padrão `true`, nada muda). Telas fora
+   das abas — entrada, modais — podem passar `comBarraDeAbas={false}` e ganhar
+   de volta 70 px no fim do conteúdo.
+
+### Pedido de dependência
+
+Nenhuma nova. Continua de pé, em **baixa** prioridade, o pedido da Rodada 2:
+`@testing-library/react-native` + `jest-dom`/equivalente para vitest, para que
+componente visual tenha teste de árvore (hoje a prova de `GlassSurface`,
+`Sheet` e `AdherenceStrip` é a galeria e o roteiro manual). Sem ela, a regra
+que eu sigo é: **a decisão tem teste, o pixel tem a galeria.**

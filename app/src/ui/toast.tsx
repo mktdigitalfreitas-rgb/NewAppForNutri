@@ -9,7 +9,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { curva, duracao, espaco, fonte, mola, raio, sombraMedia, useCores, useMovimento } from '@/tema';
+import { curva, duracao, espaco, fonte, mola, raio, sombraMedia, tetoDeFonte, useCores, useMovimento } from '@/tema';
 import { IconButton } from './botao-de-icone';
 import { tato } from './tato';
 
@@ -123,7 +123,12 @@ export function Toast({
       ]}
     >
       <Ionicons name={icone} size={19} color={cor} />
-      <Text style={[fonte.corpo, { color: cor, flex: 1, lineHeight: 21 }]}>{texto}</Text>
+      <Text
+        maxFontSizeMultiplier={tetoDeFonte('corpo')}
+        style={[fonte.corpo, { color: cor, flex: 1, lineHeight: 21 }]}
+      >
+        {texto}
+      </Text>
       {acao ? (
         <Pressable
           onPress={() => {
@@ -136,7 +141,10 @@ export function Toast({
           hitSlop={12}
           style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: espaco.sm }}
         >
-          <Text style={[fonte.corpoForte, { color: cor, textDecorationLine: 'underline' }]}>
+          <Text
+            maxFontSizeMultiplier={tetoDeFonte('corpoForte')}
+            style={[fonte.corpoForte, { color: cor, textDecorationLine: 'underline' }]}
+          >
             {acao.titulo}
           </Text>
         </Pressable>

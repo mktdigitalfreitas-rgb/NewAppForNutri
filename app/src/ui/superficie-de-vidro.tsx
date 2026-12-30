@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import {
   sombraDoTema,
+  superficieOpaca,
   useCores,
   useNomeDoTema,
   useVidro,
@@ -26,10 +27,14 @@ import {
  *     conteúdo possível. O desfoque só acrescenta o fosco. Sem isso o texto da
  *     moldura dependeria do que está rolando atrás, que é o par de contraste
  *     mais traiçoeiro que existe.
- *  3. **Degradação sem susto.** Sem permissão para desfocar — preferência da
- *     pessoa, "reduzir transparência" do sistema, ou fps abaixo de 55 —, a
- *     mesma caixa aparece opaca, no mesmo lugar e com o mesmo tamanho. Nada
- *     salta.
+ *  3. **Degradação sem susto, e opaca quando foi opaca que pediram.** Sem
+ *     permissão para desfocar, a mesma caixa aparece no mesmo lugar e com o
+ *     mesmo tamanho — nada salta. E a superfície muda de material conforme o
+ *     MOTIVO (`superficieOpaca`, com teste em `tema/decisao-do-vidro.test.ts`):
+ *     recusa da pessoa, do aparelho ou do medidor de fps → `molduraOpaca`, sem
+ *     translucidez nenhuma; apenas "não é a sua vez de desfocar", ou Android →
+ *     segue translúcida, que é o material certo, só sem GPU. Até a Rodada 5
+ *     os dois casos pintavam translúcido, e "Sem vidro" não era sem vidro.
  *
  * **Android.** A versão instalada (`expo-blur@58.0.7`) só desfoca de verdade
  * com `blurMethod` + `blurTarget` apontando para uma `BlurTargetView` que
@@ -56,14 +61,18 @@ export function GlassSurface({
   const estado = useVidro(camada);
 
   const sombra = comSombra ? sombraDoTema(cores, true) : null;
+  const opaca = superficieOpaca(estado.motivo);
   const base: ViewStyle = {
-    backgroundColor: cores.molduraVidro,
-    borderColor: cores.bordaVidro,
+    // Opaca de verdade quando a translucidez foi recusada; a borda luminosa do
+    // vidro também sai, senão sobra um brilho de 85% de branco explicando um
+    // material que não está mais lá.
+    backgroundColor: opaca ? cores.molduraOpaca : cores.molduraVidro,
+    borderColor: opaca ? cores.borda : cores.bordaVidro,
     borderWidth: StyleSheet.hairlineWidth * 2,
     overflow: 'hidden',
   };
 
-  if (!estado.desfocar || !vidro.desfoqueRealNoAndroid) {
+  if (!estado.desfocar) {
     return <View style={[base, sombra, style]}>{children}</View>;
   }
 

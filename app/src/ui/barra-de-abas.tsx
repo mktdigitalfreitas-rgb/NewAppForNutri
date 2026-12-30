@@ -1,5 +1,5 @@
 import { StyleSheet, type ViewStyle } from 'react-native';
-import { raio, type Cores } from '@/tema';
+import { ALTURA_DA_BARRA_DE_ABAS, raio, type Cores } from '@/tema';
 import { GlassSurface } from './superficie-de-vidro';
 
 /**
@@ -25,7 +25,13 @@ import { GlassSurface } from './superficie-de-vidro';
  * navegador NÃO soma a área segura: ela entra na conta aqui.
  */
 
-export const ALTURA_DA_BARRA = 58;
+/**
+ * A altura vem de `tema/respiro.ts`, e não daqui: é o MESMO número que
+ * `Screen` reserva no fim do conteúdo. Dois números separados seriam duas
+ * verdades, e a segunda a divergir seria a que ninguém vê — o último cartão da
+ * lista debaixo da barra.
+ */
+export const ALTURA_DA_BARRA = ALTURA_DA_BARRA_DE_ABAS;
 
 export function estiloDaBarraDeAbas(cores: Cores, areaSeguraEmbaixo: number): ViewStyle {
   return {

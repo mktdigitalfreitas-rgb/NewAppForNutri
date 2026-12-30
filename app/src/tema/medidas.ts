@@ -1,5 +1,6 @@
-import { Platform } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 import { temas } from './cores';
+import { deveEmpilhar } from './tipografia';
 
 /**
  * Espaço, raio e elevação.
@@ -41,6 +42,35 @@ export const toque = { minimo: 44, confortavel: 48, grande: 56 } as const;
 
 /** Largura máxima do conteúdo em tela ampla: o build web não vira painel largo. */
 export const larguraMaxima = 720;
+
+export type TextoAmpliado = {
+  /** Escala de fonte do aparelho. 1 é o padrão; 2 é "texto a 200%". */
+  escala: number;
+  /**
+   * Com o texto grande, leiaute lado a lado vira leiaute empilhado.
+   *
+   * HIG, *Typography*: "When font size increases in a horizontally constrained
+   * context, inline items (like glyphs and timestamps) and container boundaries
+   * can crowd text and cause truncation or overlapping. To improve readability,
+   * consider using a stacked layout where text appears above secondary items."
+   *
+   * Quem usa: `PlanMealRow` (nome + horário + calorias na mesma linha). O
+   * limiar está em `tipografia.ts`.
+   */
+  empilhar: boolean;
+};
+
+/**
+ * Quanto o aparelho está ampliando o texto, e o que o leiaute faz com isso.
+ *
+ * `fontScale` vem do sistema (Ajustes → Acessibilidade → Tamanho do texto, ou
+ * o equivalente do Android). Na web o React Native devolve 1.
+ */
+export function useTextoAmpliado(): TextoAmpliado {
+  const { fontScale } = useWindowDimensions();
+  const escala = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
+  return { escala, empilhar: deveEmpilhar(escala) };
+}
 
 type Elevacao = object;
 
@@ -99,3 +129,12 @@ export function sombraDoTema(cores: { fundo: string }, media = false): Elevacao 
   if (media) return noEscuro ? sombraMediaEscura : sombraMedia;
   return noEscuro ? sombraEscura : sombra;
 }
+
+// O respiro de `Screen` mora em `respiro.ts`, que não importa `react-native` —
+// é o que permite testá-lo no runner de nó.
+export {
+  respiroDaTela,
+  ALTURA_DA_BARRA_DE_ABAS,
+  FOLGA_ACIMA_DA_BARRA,
+  type Respiro,
+} from './respiro';

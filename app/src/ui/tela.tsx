@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { espaco, larguraMaxima, useCores } from '@/tema';
+import { espaco, larguraMaxima, respiroDaTela, useCores } from '@/tema';
 import { Aurora } from './aurora';
 
 /**
@@ -19,7 +19,9 @@ import { Aurora } from './aurora';
  *  2. Largura máxima de 720 px em tela ampla. O build web é o site publicado,
  *     e um app de saúde lido no notebook continua sendo um app de saúde — não
  *     vira painel largo.
- *  3. Área segura embaixo, somada ao respiro da barra de abas.
+ *  3. Área segura embaixo, somada ao respiro da barra de abas — a conta mora em
+ *     `tema/respiro.ts` e tem teste, porque ela é a única coisa que impede o
+ *     último cartão de toda lista de terminar debaixo da barra de vidro.
  *
  * "Puxar para atualizar" NÃO troca o conteúdo por esqueleto: o conteúdo antigo
  * fica na tela até o novo chegar, senão a tela pisca a cada atualização.
@@ -30,6 +32,7 @@ export function Screen({
   atualizando,
   onAtualizar,
   semRolagem = false,
+  comBarraDeAbas = true,
   style,
 }: {
   children: ReactNode;
@@ -39,6 +42,11 @@ export function Screen({
   onAtualizar?: () => void;
   /** Para telas que gerenciam a própria rolagem (conversa, lista virtualizada). */
   semRolagem?: boolean;
+  /**
+   * Reservar espaço para a barra de abas flutuante. Telas fora das abas
+   * (entrada, modal) podem desligar. Padrão: reserva.
+   */
+  comBarraDeAbas?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const cores = useCores();
@@ -50,11 +58,13 @@ export function Screen({
     </View>
   );
 
-  const preenchimento: ViewStyle = {
-    padding: espaco.lg,
-    gap: espaco.lg,
-    paddingBottom: espaco.xxl * 2 + insets.bottom,
-  };
+  // A conta está em `tema/respiro.ts`, com teste: o respiro de baixo nunca
+  // pode ser menor do que a barra de abas, que flutua por cima do conteúdo.
+  const preenchimento: ViewStyle = respiroDaTela({
+    areaSeguraEmbaixo: insets.bottom,
+    base: espaco.lg,
+    comBarraDeAbas,
+  });
 
   return (
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>

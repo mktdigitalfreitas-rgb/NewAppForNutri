@@ -5,7 +5,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { curva, duracao, fonte, useCores, useMovimento, type NomeDeFonte } from '@/tema';
+import { curva, duracao, fonte, tetoDeFonte, useCores, useMovimento, type NomeDeFonte } from '@/tema';
 
 const EntradaAnimada = Animated.createAnimatedComponent(TextInput);
 
@@ -118,7 +118,11 @@ export function AnimatedNumber({
 
   if (naWeb) {
     return (
-      <Text style={estiloBase} accessibilityLabel={`${formatar(valor, casas)}${sufixo ?? ''}`}>
+      <Text
+        maxFontSizeMultiplier={tetoDeFonte(tipo)}
+        accessibilityLabel={`${formatar(valor, casas)}${sufixo ?? ''}`}
+        style={estiloBase}
+      >
         {formatar(exibidoNaWeb, casas)}
         {sufixo}
       </Text>
@@ -135,6 +139,9 @@ export function AnimatedNumber({
       underlineColorAndroid="transparent"
       defaultValue={`${formatar(valor, casas)}${sufixo ?? ''}`}
       animatedProps={props}
+      // O número herói é o texto que mais sofre com ampliação: 56 × 2 não cabe
+      // em 320 px. O teto por papel está em `tema/tipografia.ts`.
+      maxFontSizeMultiplier={tetoDeFonte(tipo)}
       style={[...estiloBase, { padding: 0 }]}
     />
   );

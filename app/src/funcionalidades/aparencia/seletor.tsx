@@ -6,14 +6,15 @@ import {
   usePreferenciaDeMovimento,
   usePreferenciaDeTema,
   usePreferenciaDeTransparencia,
+  useTextoAmpliado,
 } from '@/tema';
 import { Chip } from '@/ui';
 
 /**
- * Ajuste de aparência, para a tela de Perfil.
+ * Aparência e conforto visual, para a tela de Perfil.
  *
- * Duas escolhas, três opções cada, com "Sistema" como padrão em ambas: o
- * aparelho manda até a pessoa dizer o contrário. "Reduzir movimento" é
+ * Quatro assuntos: tema, movimento, transparência e tamanho do texto. "Sistema"
+ * é o padrão em todos: o aparelho manda até a pessoa dizer o contrário. "Reduzir movimento" é
  * acessibilidade (WCAG 2.3.3) e precisa estar visível no app, não só nas
  * configurações do Android — muita gente não sabe que a opção do sistema
  * existe.
@@ -83,16 +84,21 @@ export function AjusteDeAparencia() {
       */}
       <View style={{ gap: espaco.sm }}>
         <Txt tipo="legenda" cor="fraco">{t('aparencia.transparencia')}</Txt>
+        {/*
+          DUAS opções, e não três (Rodada 6).
+
+          Eram Sistema / Com vidro / Sem vidro, e as duas primeiras faziam a
+          mesma coisa: a preferência só era consultada para "Sem vidro". Três
+          rótulos com dois comportamentos é pior do que dois rótulos honestos —
+          e não há um terceiro comportamento defensável, porque ele teria de
+          passar por cima de "Reduzir transparência" do aparelho ou do piso de
+          fps. O porquê está em `src/tema/decisao-do-vidro.ts`.
+        */}
         <Linha gap={espaco.sm} style={{ flexWrap: 'wrap' }}>
           <Chip
             texto={t('aparencia.sistema')}
             selecionado={transparencia.preferencia === 'sistema'}
             onPress={() => transparencia.definirPreferencia('sistema')}
-          />
-          <Chip
-            texto={t('aparencia.transparenciaVidro')}
-            selecionado={transparencia.preferencia === 'vidro'}
-            onPress={() => transparencia.definirPreferencia('vidro')}
           />
           <Chip
             texto={t('aparencia.transparenciaOpaca')}
@@ -105,6 +111,45 @@ export function AjusteDeAparencia() {
           <Txt tipo="legenda" cor="apagado">{t('aparencia.vidroDesligadoPorFps')}</Txt>
         ) : null}
       </View>
+
+      <TamanhoDoTexto />
     </Cartao>
+  );
+}
+
+/**
+ * Tamanho do texto — a terceira preocupação de conforto visual.
+ *
+ * **Por que não há chave aqui.** A proposta previa uma chave de "texto maior"
+ * no app. Ela não entra, e o motivo é técnico e honesto: multiplicar a escala
+ * do aparelho pela escala do app soma duas ampliações, e é assim que leiaute
+ * quebra — a pessoa que já pôs 200% no sistema receberia 260% e perderia
+ * conteúdo em vez de ganhar. O que o app deve fazer é ACOMPANHAR o aparelho, e
+ * isso agora tem teto por papel de texto (`src/tema/tipografia.ts`).
+ *
+ * Então esta seção faz três coisas, todas verificáveis: diz em que escala o
+ * aparelho está, mostra uma amostra no tamanho real, e diz onde se muda.
+ */
+function TamanhoDoTexto() {
+  const { escala } = useTextoAmpliado();
+  const porcentagem = `${Math.round(escala * 100)}%`;
+
+  return (
+    <View style={{ gap: espaco.sm }}>
+      <Txt tipo="legenda" cor="fraco">{t('aparencia.texto')}</Txt>
+      <Txt tipo="legenda" cor="apagado">
+        {t('aparencia.textoEscalaAtual', { escala: porcentagem })}
+      </Txt>
+      {/*
+        A amostra é o próprio texto do app, nos papéis que mais aparecem: quem
+        aumentou a fonte vê aqui, sem sair da tela, o que vai encontrar nas
+        outras. Sem `tetoDeTexto`: a amostra tem de mostrar o teto de verdade.
+      */}
+      <View style={{ gap: espaco.hair }}>
+        <Txt tipo="secao">{t('aparencia.textoAmostraTitulo')}</Txt>
+        <Txt tipo="corpo" cor="fraco">{t('aparencia.textoAmostraCorpo')}</Txt>
+      </View>
+      <Txt tipo="legenda" cor="apagado">{t('aparencia.ajudaTexto')}</Txt>
+    </View>
   );
 }

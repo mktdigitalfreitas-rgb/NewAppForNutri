@@ -1,4 +1,5 @@
 import { Text, type ColorValue } from 'react-native';
+import { tetoDeMoldura } from '@/tema';
 
 /**
  * O rótulo de uma aba, desenhado por nós.
@@ -33,7 +34,7 @@ export function rotuloDeAba(texto: string) {
     return (
       <Text
         numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
+        maxFontSizeMultiplier={tetoDeMoldura.aba}
         style={{
           color,
           textAlign: 'center',

@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Image, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { curva, espaco, raio, toque, useCores, useMovimento } from '@/tema';
+import { curva, duracao, espaco, molaSuave, raio, toque, useCores, useMovimento } from '@/tema';
 import { Txt } from '@/componentes/base';
 import { Button } from './botao';
 import { Card } from './cartao';
@@ -122,6 +124,60 @@ function EtiquetasSobreAFoto({ itens }: { itens: ItemAnalisado[] }) {
       ) : null}
     </View>
   );
+}
+
+/**
+ * A foto que CRESCE para a revisão — Rodada 6.
+ *
+ * **O problema que ela resolve.** A pergunta de quem acabou de fotografar o
+ * prato é "será que pegou?". Quando a tela troca e a foto reaparece do nada, a
+ * pessoa não tem como saber se é *aquela* foto — e a resposta dela a essa
+ * dúvida é fotografar de novo, o que vira registro duplicado no diário do
+ * nutricionista. Crescer no lugar é a forma mais barata de dizer "é esta, e ela
+ * chegou aqui".
+ *
+ * **O que isto é, com honestidade.** Não é transição de elemento compartilhado:
+ * a foto vem de um seletor nativo em tela cheia, que não é um elemento desta
+ * árvore, então não existe um "de onde" para crescer. O que existe é a chegada
+ * da foto no quadro onde ela vai viver — escala de 92% a 100% com mola suave e
+ * a opacidade junto. É a "versão barata declarada de antemão" da proposta §5.4,
+ * e é a que cabe no orçamento de 60 fps: `transform` e `opacity` na thread de
+ * UI, sem animar leiaute, sem animar a imagem por quadro.
+ *
+ * **Movimento reduzido**: sem escala nenhuma, só um aparecimento de 140 ms.
+ * HIG, *Accessibility*: "Replacing transitions in x-, y-, and z-axes with fades
+ * to avoid motion". Com o movimento reduzido do Reanimated, `molaSuave` já salta
+ * para o valor final — a escala é aplicada em um quadro, sem salto visível.
+ *
+ * Anima uma vez por foto: trocar de item na lista não faz a foto pular.
+ */
+function FotoQueChega({
+  uri,
+  children,
+}: {
+  uri: string;
+  children?: ReactNode;
+}) {
+  const movimento = useMovimento();
+  const escala = useSharedValue(movimento.reduzido ? 1 : 0.92);
+  const opacidade = useSharedValue(0);
+  const jaAnimou = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (jaAnimou.current === uri) return;
+    jaAnimou.current = uri;
+    opacidade.value = 0;
+    escala.value = movimento.reduzido ? 1 : 0.92;
+    opacidade.value = withTiming(1, movimento.tempo(duracao.rapido, curva.saida));
+    escala.value = withSpring(1, movimento.mola(molaSuave));
+  }, [uri, escala, opacidade, movimento]);
+
+  const animado = useAnimatedStyle(() => ({
+    opacity: opacidade.value,
+    transform: [{ scale: escala.value }],
+  }));
+
+  return <Animated.View style={animado}>{children}</Animated.View>;
 }
 
 /** Foto em análise: respiro lento na própria foto, nada de varredura de ficção científica. */
@@ -286,17 +342,19 @@ export function PhotoReview({
         estado === 'analisando' ? (
           <FotoEmAnalise uri={fotoUri} />
         ) : (
-          <View>
-            <Image
-              source={{ uri: fotoUri }}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-              style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: raio.xl, backgroundColor: cores.neutroFraco }}
-            />
-            {estado === 'pronto' && itens.length > 0 ? (
-              <EtiquetasSobreAFoto itens={itens} />
-            ) : null}
-          </View>
+          <FotoQueChega uri={fotoUri}>
+            <View>
+              <Image
+                source={{ uri: fotoUri }}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: raio.xl, backgroundColor: cores.neutroFraco }}
+              />
+              {estado === 'pronto' && itens.length > 0 ? (
+                <EtiquetasSobreAFoto itens={itens} />
+              ) : null}
+            </View>
+          </FotoQueChega>
         )
       ) : null}
 

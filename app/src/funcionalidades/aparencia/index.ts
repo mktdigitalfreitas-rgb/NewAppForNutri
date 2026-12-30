@@ -36,7 +36,16 @@ const PADRAO: Aparencia = { tema: 'sistema', movimento: 'sistema', transparencia
 
 const TEMAS: PreferenciaDeTema[] = ['sistema', 'claro', 'escuro'];
 const MOVIMENTOS: PreferenciaDeMovimento[] = ['sistema', 'normal', 'reduzido'];
-const TRANSPARENCIAS: PreferenciaDeTransparencia[] = ['sistema', 'vidro', 'opaco'];
+const TRANSPARENCIAS: PreferenciaDeTransparencia[] = ['sistema', 'opaco'];
+
+/**
+ * Até a Rodada 5 havia uma terceira opção, `'vidro'`, que na prática fazia o
+ * mesmo que `'sistema'` (o código só consultava a preferência para `'opaco'`).
+ * Ela saiu; quem já tinha esse valor gravado no aparelho cai em `'sistema'`,
+ * que é o que ele sempre significou. Sem isto, a pessoa abriria o app com a
+ * chave aparentemente em branco.
+ */
+const TRANSPARENCIA_APOSENTADA = 'vidro';
 
 /** Nunca confiamos no que está em disco: arquivo editado à mão não derruba o app. */
 function sanear(cru: unknown): Aparencia {
@@ -46,9 +55,12 @@ function sanear(cru: unknown): Aparencia {
     movimento: MOVIMENTOS.includes(valor.movimento as PreferenciaDeMovimento)
       ? (valor.movimento as PreferenciaDeMovimento)
       : 'sistema',
-    transparencia: TRANSPARENCIAS.includes(valor.transparencia as PreferenciaDeTransparencia)
-      ? (valor.transparencia as PreferenciaDeTransparencia)
-      : 'sistema',
+    transparencia:
+      (valor.transparencia as string) === TRANSPARENCIA_APOSENTADA
+        ? 'sistema'
+        : TRANSPARENCIAS.includes(valor.transparencia as PreferenciaDeTransparencia)
+          ? (valor.transparencia as PreferenciaDeTransparencia)
+          : 'sistema',
   };
 }
 

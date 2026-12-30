@@ -36,6 +36,8 @@ export { Skeleton, SkeletonCartao } from './esqueleto';
 export { EmptyState, type Figura } from './vazio';
 export { Toast, AncoraDeToast, type TomDeToast } from './toast';
 export { Badge, type TomDeBadge } from './badge';
+export { Avatar } from './avatar';
+export { iniciaisDoNome, tintaDoNome, TINTAS, type Tinta } from './iniciais';
 export { LogoMarca } from './logo-marca';
 export {
   MealCard,

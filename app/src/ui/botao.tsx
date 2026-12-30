@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { espaco, fonte, molaPressao, raio, toque, useCores, useMovimento } from '@/tema';
+import { espaco, fonte, molaPressao, raio, tetoDeFonte, toque, useCores, useMovimento } from '@/tema';
 import { tato } from './tato';
 
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
@@ -130,14 +130,23 @@ export function Button({
               <ActivityIndicator color={corDoTexto} />
             </View>
           </View>
-          <Text style={[fonte.corpoForte, { color: 'transparent' }]} importantForAccessibility="no">
+          <Text
+            maxFontSizeMultiplier={tetoDeFonte('corpoForte')}
+            style={[fonte.corpoForte, { color: 'transparent' }]}
+            importantForAccessibility="no"
+          >
             {titulo}
           </Text>
         </>
       ) : (
         <>
           {icone ? <Ionicons name={icone} size={19} color={corDoTexto} /> : null}
-          <Text style={[fonte.corpoForte, { color: corDoTexto }]}>{titulo}</Text>
+          <Text
+            maxFontSizeMultiplier={tetoDeFonte('corpoForte')}
+            style={[fonte.corpoForte, { color: corDoTexto }]}
+          >
+            {titulo}
+          </Text>
         </>
       )}
     </Pressionavel>

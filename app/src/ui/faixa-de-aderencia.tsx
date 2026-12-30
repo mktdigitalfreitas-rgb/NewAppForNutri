@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { EstadoDeAderencia } from '@/api/tipos';
-import { espaco, fonte, raio, toque, useCores } from '@/tema';
+import { espaco, fonte, raio, tetoDeMoldura, toque, useCores } from '@/tema';
 import { tato } from './tato';
 
 export type DiaDaFaixa = {
@@ -67,7 +67,7 @@ export function AdherenceStrip({
             <Marca estado={dia.estado} hoje={dia.hoje ?? false} cores={cores} />
             {dia.inicial ? (
               <Text
-                maxFontSizeMultiplier={1.4}
+                maxFontSizeMultiplier={tetoDeMoldura.faixa}
                 numberOfLines={1}
                 style={[fonte.legenda, { color: cores.textoApagado, fontSize: 11 }]}
               >

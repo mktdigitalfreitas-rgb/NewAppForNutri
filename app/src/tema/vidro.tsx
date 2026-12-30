@@ -25,37 +25,53 @@ import { runOnJS, useFrameCallback, useSharedValue } from 'react-native-reanimat
  * custar quadro, então ele vive sob condição e não sob promessa:
  *
  *  1. **Uma superfície desfocada por vez.** Quem registra primeiro na camada
- *     ganha; as outras caem para a camada translúcida opaca, que não custa
- *     nada. Uma folha aberta toma o desfoque da moldura — a moldura está atrás
+ *     ganha; as outras seguem translúcidas, sem desfoque, o que não custa
+ *     GPU nenhuma. Uma folha aberta toma o desfoque da moldura — a moldura está atrás
  *     do escurecimento, ninguém a vê.
  *  2. **Medição, não estimativa.** Enquanto houver vidro desfocado na tela, o
  *     provedor conta quadros na thread de UI por ~3 s. Abaixo de **55 fps** o
  *     desfoque sai do app inteiro pelo resto da sessão e o app fica opaco. O
- *     número medido fica visível na galeria.
+ *     número medido fica visível na galeria. **Rodada 6:** o medidor só liga
+ *     onde existe desfoque para medir. No Android, que não pinta desfoque, ele
+ *     não liga — eram 3,5 s de contagem de quadros a cada abertura do app
+ *     medindo o custo de uma coisa que não existe.
  *  3. **A pessoa manda.** "Reduzir transparência" do sistema (iOS) desliga o
  *     desfoque, e a chave de conforto visual do app desliga também, em
- *     qualquer plataforma.
+ *     qualquer plataforma — e aí a superfície fica **opaca de verdade**
+ *     (`molduraOpaca`), não translúcida a 94%.
  *
  * **O que este arquivo NÃO faz:** desenhar. Quem desenha é
  * `src/ui/superficie-de-vidro.tsx`. Aqui só mora a decisão, para que ela seja
  * uma só no app inteiro.
  */
 
-/** `'sistema'` segue o aparelho; os outros dois são escolha da pessoa. */
-export type PreferenciaDeTransparencia = 'sistema' | 'vidro' | 'opaco';
+import {
+  deveMedirFps,
+  ehASuperficieDaVez,
+  motivoGlobalDoVidro,
+  FIM_DA_MEDIDA,
+  INICIO_DA_MEDIDA,
+  PISO_DE_FPS,
+  type CamadaDeVidro,
+  type MotivoGlobal,
+  type MotivoSemVidro,
+  type PreferenciaDeTransparencia,
+  type Registro,
+} from './decisao-do-vidro';
 
-/** Em que camada a superfície está. Só a moldura e a folha levam vidro. */
-export type CamadaDeVidro = 'moldura' | 'folha';
-
-/** Por que o desfoque não está pintado agora. Aparece na galeria. */
-export type MotivoSemVidro = 'pintando' | 'preferencia' | 'sistema' | 'fps' | 'ocupado';
-
-type Registro = { id: number; camada: CamadaDeVidro };
+export {
+  superficieOpaca,
+  PISO_DE_FPS,
+  type CamadaDeVidro,
+  type MotivoGlobal,
+  type MotivoSemVidro,
+  type PreferenciaDeTransparencia,
+} from './decisao-do-vidro';
 
 type ContextoDoVidro = {
   /** O desfoque é permitido no app agora? (preferência + sistema + fps) */
   permitido: boolean;
-  motivoGlobal: Exclude<MotivoSemVidro, 'ocupado' | 'pintando'> | null;
+  motivoGlobal: MotivoGlobal | null;
   /** fps medido com vidro na tela. `null` enquanto ninguém mediu. */
   fpsMedido: number | null;
   reservar: (registro: Registro) => void;
@@ -91,12 +107,6 @@ let proximoId = 1;
 export function idDeSuperficie(): number {
   return proximoId++;
 }
-
-/** Abaixo disto o desfoque sai. É o piso do orçamento de desempenho. */
-const PISO_DE_FPS = 55;
-/** Ignora o primeiro meio segundo: montar a tela sempre custa quadros. */
-const INICIO_DA_MEDIDA = 500;
-const FIM_DA_MEDIDA = 3500;
 
 export function ProvedorDeVidro({
   children,
@@ -147,8 +157,12 @@ export function ProvedorDeVidro({
     [aoMudar],
   );
 
-  const motivoGlobal: ContextoDoVidro['motivoGlobal'] =
-    atual === 'opaco' ? 'preferencia' : reduzirDoSistema ? 'sistema' : travadoPorFps ? 'fps' : null;
+  const motivoGlobal = motivoGlobalDoVidro({
+    preferencia: atual,
+    reduzirDoSistema,
+    travadoPorFps,
+    plataformaDesfoca: vidro.desfoqueRealNoAndroid,
+  });
 
   const permitido = motivoGlobal === null;
 
@@ -170,16 +184,19 @@ export function ProvedorDeVidro({
   const ehODaVez = useCallback(
     (id: number, camada: CamadaDeVidro) => {
       if (!permitido) return false;
-      const folhas = registros.filter((r) => r.camada === 'folha');
-      const fila = folhas.length > 0 ? folhas : registros;
-      const primeira = fila[0];
-      return primeira !== undefined && primeira.id === id && camada === primeira.camada;
+      return ehASuperficieDaVez(registros, id, camada);
     },
     [permitido, registros],
   );
 
   // ----- o medidor -----
-  const alguemDesfocando = permitido && registros.length > 0 && !semMedidor;
+  const medir = deveMedirFps({
+    permitido,
+    superficies: registros.length,
+    jaMediu: fpsMedido !== null,
+    travadoPorFps,
+    semMedidor,
+  });
   const quadros = useSharedValue(0);
   const relatado = useSharedValue(false);
 
@@ -207,14 +224,15 @@ export function ProvedorDeVidro({
   medidorRef.current = medidor;
 
   useEffect(() => {
-    // Mede UMA vez por sessão: o veredito é do aparelho, não da tela.
-    if (!alguemDesfocando || fpsMedido !== null || travadoPorFps) return;
+    // Mede UMA vez por sessão: o veredito é do aparelho, não da tela. E só
+    // mede onde há desfoque de verdade para medir — no Android não há.
+    if (!medir) return;
     quadros.value = 0;
     relatado.value = false;
     const m = medidorRef.current;
     m.setActive(true);
     return () => m.setActive(false);
-  }, [alguemDesfocando, fpsMedido, travadoPorFps, quadros, relatado]);
+  }, [medir, quadros, relatado]);
 
   const valor = useMemo<ContextoDoVidro>(
     () => ({ permitido, motivoGlobal, fpsMedido, reservar, liberar, ehODaVez }),
@@ -267,6 +285,21 @@ export function useVidro(camada: CamadaDeVidro): EstadoDeSuperficie {
   const daVez = contexto.ehODaVez(id, camada);
   if (daVez) return { desfocar: true, motivo: 'pintando' };
   return { desfocar: false, motivo: contexto.motivoGlobal ?? 'ocupado' };
+}
+
+/**
+ * O motivo global, **sem reservar superfície nenhuma**.
+ *
+ * Para quem é translúcido mas nunca desfoca — hoje só o `GlassCard`, o cartão
+ * herói sobre a aurora. Ele precisa saber que a pessoa pediu menos
+ * transparência (e aí fica sólido), mas chamar `useVidro()` o poria na fila do
+ * desfoque e tomaria a vez da barra de abas.
+ *
+ * Sem provedor devolve `null` (segue de vidro), que é o padrão de hoje: um
+ * componente de `ui/` não pode quebrar por causa de um provedor ausente.
+ */
+export function useMotivoDoVidro(): MotivoGlobal | null {
+  return useContext(Contexto).motivoGlobal;
 }
 
 /**

@@ -95,11 +95,24 @@ export const ptBR = {
     ajudaMovimento:
       'Com o movimento reduzido, as animações do app acontecem sem deslocamento. “Sistema” segue a configuração de acessibilidade do seu aparelho.',
     transparencia: 'Transparência',
-    transparenciaVidro: 'Com vidro',
     transparenciaOpaca: 'Sem vidro',
     ajudaTransparencia:
-      'Sem vidro, a barra de baixo e as folhas ficam opacas. Ajuda em aparelhos mais simples e em quem prefere menos camadas na tela. O app também desliga o vidro sozinho se perceber que o seu aparelho está perdendo quadros.',
+      'Sem vidro, a barra de baixo e as folhas ficam opacas, sem deixar o conteúdo passar por trás. Ajuda em aparelhos mais simples e em quem prefere menos camadas na tela. O app também desliga o vidro sozinho se perceber que o seu aparelho está perdendo quadros.',
     vidroDesligadoPorFps: 'O app desligou o vidro para manter a rolagem fluida neste aparelho.',
+
+    /**
+     * Tamanho do texto. O app NÃO tem uma chave própria de ampliação, e isso é
+     * deliberado: duas escalas somadas (a do aparelho e a do app) é
+     * exatamente o que quebra leiaute. O que cabe aqui é dizer em que escala o
+     * aparelho está e garantir que o app acompanha — com os tetos por papel de
+     * texto de `src/tema/tipografia.ts`.
+     */
+    texto: 'Tamanho do texto',
+    textoEscalaAtual: 'Seu aparelho está com o texto em {escala}.',
+    ajudaTexto:
+      'O app acompanha o tamanho de texto do seu aparelho. Para mudar, procure por “Tamanho do texto” ou “Fonte” nos ajustes de acessibilidade do celular.',
+    textoAmostraTitulo: 'Café da manhã',
+    textoAmostraCorpo: 'Assim o texto do app fica no tamanho que você escolheu.',
   },
 
   comum: {

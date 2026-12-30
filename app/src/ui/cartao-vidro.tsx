@@ -1,7 +1,16 @@
 import type { ReactNode } from 'react';
 import { Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { espaco, molaPressao, raio, sombraDoTema, useCores, useMovimento } from '@/tema';
+import {
+  espaco,
+  molaPressao,
+  raio,
+  sombraDoTema,
+  superficieOpaca,
+  useCores,
+  useMotivoDoVidro,
+  useMovimento,
+} from '@/tema';
 import { tato } from './tato';
 
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
@@ -23,6 +32,13 @@ const Pressionavel = Animated.createAnimatedComponent(Pressable);
  * barra de abas, onde há conteúdo de verdade passando por baixo.
  *
  * Use SÓ sobre `<Aurora/>`: sobre fundo liso isto vira um cartão desbotado.
+ *
+ * **A chave de conforto visual também vale aqui** (Rodada 6). Quem escolhe
+ * "Sem vidro", ou liga "Reduzir transparência" no aparelho, recebe este cartão
+ * **sólido** — mesma forma, mesma sombra, cor de cartão. Seria estranho a barra
+ * de abas obedecer à chave e o cartão herói da primeira tela ignorá-la. Ele não
+ * entra na fila do desfoque para descobrir isso (`useMotivoDoVidro`): o desfoque
+ * é um só no app e vale mais na barra, onde há conteúdo passando por baixo.
  */
 export function GlassCard({
   children,
@@ -37,16 +53,20 @@ export function GlassCard({
 }) {
   const cores = useCores();
   const movimento = useMovimento();
+  const motivo = useMotivoDoVidro();
   const escala = useSharedValue(1);
 
+  // `?? 'ocupado'` = sem provedor, segue de vidro, que é o padrão de hoje.
+  const opaco = superficieOpaca(motivo ?? 'ocupado');
+
   const desfoqueNaWeb =
-    Platform.OS === 'web'
+    Platform.OS === 'web' && !opaco
       ? ({ backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)' } as unknown as ViewStyle)
       : null;
 
   const base: ViewStyle = {
-    backgroundColor: cores.cartaoVidro,
-    borderColor: cores.bordaVidro,
+    backgroundColor: opaco ? cores.cartao : cores.cartaoVidro,
+    borderColor: opaco ? cores.borda : cores.bordaVidro,
     borderWidth: 1,
     borderRadius: raio.xl,
     padding: espaco.lg,

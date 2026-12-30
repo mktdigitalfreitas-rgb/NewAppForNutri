@@ -10,8 +10,11 @@ source:
   - app/src/tema/marca.ts
   - app/src/tema/contexto.ts
   - app/src/tema/provedor.tsx
+  - app/src/tema/vidro.tsx
+  - app/src/tema/decisao-do-vidro.ts
+  - app/src/tema/respiro.ts
 generatedAt: "2026-12-28"
-updatedAt: "2026-12-28 (Rodada 2)"
+updatedAt: "2026-12-30 (Rodada 6)"
 
 marca:
   arquivo: app/src/tema/marca.ts
@@ -25,6 +28,8 @@ colors:
     fundoAurora: "#EAF4EE"
     cartao: "#FFFFFF"
     cartaoVidro: "rgba(255,255,255,0.72)"
+    molduraVidro: "rgba(255,255,255,0.94)"
+    molduraOpaca: "#FFFFFF"
     borda: "#E3E8E4"
     bordaForte: "#7E8C85"
     bordaVidro: "rgba(255,255,255,0.85)"
@@ -52,6 +57,8 @@ colors:
     fundoAurora: "#101A16"
     cartao: "#151B18"
     cartaoVidro: "rgba(32,41,36,0.72)"
+    molduraVidro: "rgba(21,27,24,0.94)"
+    molduraOpaca: "#151B18"
     borda: "#28302C"
     bordaForte: "#5F6D65"
     bordaVidro: "rgba(118,150,132,0.28)"
@@ -86,6 +93,13 @@ typography:
   corpoForte:   { fontSize: 16, fontWeight: 600 }
   legenda:      { fontSize: 13, fontWeight: 400 }
   micro:        { fontSize: 11, fontWeight: 600, letterSpacing: 0.6 }
+  # Teto de ampliação por papel (Rodada 6). Vira `maxFontSizeMultiplier`.
+  tetoDeAmpliacao:
+    { heroi: 1.4, numeroGrande: 1.5, numero: 1.7, titulo: 1.8, secao: 1.9,
+      corpo: 2.0, corpoForte: 2.0, legenda: 2.0, micro: 1.7 }
+  # Teto de texto de MOLDURA, que vive em caixa de tamanho fixo.
+  tetoDeMoldura: { aba: 1.3, faixa: 1.4, folha: 1.8 }
+  escalaQueEmpilha: 1.3
 
 spacing: { hair: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48, enorme: 64 }
 
@@ -141,9 +155,38 @@ components:
   GlassCard:
     source: "app/src/ui/cartao-vidro.tsx"
     backgroundColor: "{colors.cartaoVidro}"
+    backgroundColorOpaco: "{colors.cartao}"
     borderColor: "{colors.bordaVidro}"
     radius: "{radius.xl}"
-    states: [padrao, pressionado]
+    states: [padrao, pressionado, opaco]
+  GlassSurface:
+    source: "app/src/ui/superficie-de-vidro.tsx"
+    backgroundColor: "{colors.molduraVidro}"
+    backgroundColorOpaco: "{colors.molduraOpaca}"
+    borderColor: "{colors.bordaVidro}"
+    camadas: [moldura, folha]
+    intensidadeDoDesfoque: { moldura: 28, folha: 42 }
+    states: [desfocada, translucida, opaca]
+  Sheet:
+    source: "app/src/ui/folha.tsx"
+    radius: "{radius.xl}"
+    states: [oculta, visivel, arrastando, confirmandoFechamento]
+  AdherenceStrip:
+    source: "app/src/ui/faixa-de-aderencia.tsx"
+    dias: 14
+    formaPorEstado: { full: "disco cheio", partial: "meio disco", missed: "contorno", no_data: "traço" }
+    states: [padrao, comHoje, tocavel]
+  IconButton:
+    source: "app/src/ui/botao-de-icone.tsx"
+    minHeight: 48
+    variants: [suave, contorno, fantasma, principal]
+    states: [padrao, pressionado, desabilitado]
+  Avatar:
+    source: "app/src/ui/avatar.tsx"
+    tintas: [principal, acento, aviso, neutro]
+    tamanhoPadrao: 48
+    foto: false
+    states: [padrao]
   Button:
     source: "app/src/ui/botao.tsx"
     radius: "{radius.md}"
@@ -222,9 +265,15 @@ providers:
     source: "app/src/tema/provedor.tsx"
     preferencias: [sistema, normal, reduzido]
     padrao: sistema
+  ProvedorDeVidro:
+    source: "app/src/tema/vidro.tsx"
+    preferencias: [sistema, opaco]
+    padrao: sistema
+    pisoDeFps: 55
+    decisao: "app/src/tema/decisao-do-vidro.ts (pura, com teste)"
   ProvedorDeAparencia:
     source: "app/src/tema/provedor.tsx"
-    uso: "os dois juntos, para a raiz do app"
+    uso: "os três juntos, para a raiz do app"
 ---
 
 # Design System: NutriApp
@@ -391,12 +440,56 @@ fórmula de contraste:
 | `bordaForte` / `cartao` — contorno "fora do plano" e traço "sem registro" (1.4.11) | 3.51 | 3.21 |
 | `borda` / `cartao` — **reprovado (1.24:1), por isso a faixa usa `bordaForte`** | 1.24 | 1.29 |
 
+**Correção da Rodada 6 — a coluna escura estava medida num valor que o código
+não tinha.** A tabela acima foi calculada com a moldura a **0.94** nos dois
+temas; o código tinha `rgba(21,27,24,0.92)` no escuro. Recalculado a 0.92, o
+escuro real era 12.07 / 6.21 / 6.05 / 4.64 — **nada reprovava no AA**, mas o
+documento prometia uma margem que o código não entregava, e isso é pior do que
+um número ruim: é um número em que ninguém pode confiar. **Alinhei pelo código
+novo:** o escuro passou a 0.94, igual ao claro, e a tabela acima é a verdade.
+Escolhi subir a opacidade, e não baixar o número da tabela, por três razões —
+a tabela publicada já afirmava isso; mais opacidade só melhora o par mais
+traiçoeiro do app (texto de moldura sobre o conteúdo que rola por baixo); e a
+HIG de *Materials* diz, na fonte primária, que "thicker materials, which are
+more opaque, can provide better contrast for text and other elements with fine
+features". Claro e escuro passam a ter a mesma espessura de material, que é uma
+frase a menos para explicar.
+
+**A moldura OPACA (`molduraOpaca`, Rodada 6).** É o material que a chave de
+conforto visual entrega. Aqui não há composição: a superfície é sólida, então o
+contraste não depende do que passa por baixo — que é justamente a vantagem para
+quem pediu menos transparência.
+
+| par (fundo = `molduraOpaca`) | claro | escuro |
+| --- | --- | --- |
+| `texto` / moldura opaca | 17.80 | 15.08 |
+| `textoFraco` / moldura opaca — rótulo inativo da aba | 6.32 | 7.76 |
+| `principal` / moldura opaca — rótulo ativo da aba | 5.32 | 7.57 |
+| `textoApagado` / moldura opaca | 4.99 | 5.80 |
+
+Nenhum par piora: quem escolhe "Sem vidro" ganha contraste, não perde. É a
+prova de que a chave não é uma degradação — é um material diferente.
+
+**As quatro tintas do `Avatar` (Rodada 6).** O hash do nome escolhe **entre
+estas quatro**, e não gera cor: cor gerada por algoritmo é a forma clássica de
+furar o AA sem perceber. O pior caso do Avatar é 4.67:1, no claro.
+
+| par (inicial sobre o disco) | claro | escuro |
+| --- | --- | --- |
+| `principal` / `principalFraco` | 4.67 | 6.62 |
+| `acento` / `acentoFraco` | 5.03 | 7.49 |
+| `aviso` / `avisoFraco` | 5.63 | 8.66 |
+| `texto` / `neutroFraco` | 16.10 | 13.65 |
+
+`alerta` fica de fora de propósito: vermelho não identifica pessoa (The
+No-Blame Red Rule).
+
 Foi essa medição que mudou duas coisas no código, e vale registrar o antes:
 
 | o que | era | virou | por quê |
 | --- | --- | --- | --- |
 | `tabBarInactiveTintColor` | `textoApagado` | `textoFraco` | 4.37:1 sobre o pior conteúdo reprovava no AA; 5.53:1 passa |
-| superfície da moldura | 0.82 (desenho inicial) | **0.94 claro / 0.92 escuro** | a 0.82 o rótulo inativo dava 3.27:1 e o ativo 3.49:1 |
+| superfície da moldura | 0.82 (desenho inicial) | **0.94 nos dois temas** (o escuro era 0.92 até a Rodada 6; ver a correção abaixo) | a 0.82 o rótulo inativo dava 3.27:1 e o ativo 3.49:1 |
 
 **Três correções em relação ao tema publicado hoje**, todas invisíveis para as
 telas (só mudam valores de token):
@@ -453,6 +546,70 @@ e com `AnimatedNumber` ele muda dezenas de vezes por segundo.
 
 **The No Fixed Height Rule.** Nenhum container de texto tem `height`. Botões e
 campos usam `minHeight`. Fonte ampliada do sistema cresce sem cortar nada.
+
+### The Ceiling Per Role Rule (Rodada 6)
+
+Cada papel de texto declara **até onde pode crescer** quando a pessoa amplia a
+fonte do aparelho. Até a Rodada 5 todos cresciam igual, e a 200% o número herói
+virava 112 px — sozinho ele ocupa a tela e empurra para fora justamente o texto
+que a pessoa ampliou a fonte para ler. (56 × 2 não cabe em 320 px de largura sem
+quebrar em duas linhas.)
+
+Duas frases da fonte primária, lidas na HIG *Typography* nesta rodada:
+
+> "Be sure to maintain the relative hierarchy and visual distinction of text
+> elements when people adjust text sizes."
+
+> "Not all content is equally important. When someone chooses a larger text
+> size, they typically want to make the content they care about easier to read;
+> they don't always want to increase the size of every word on the screen. For
+> example, when people increase text size to read the content in a tabbed
+> window, they don't expect the tab titles to increase in size."
+
+E a HIG *Accessibility*: "Ideally, give people the option to enlarge text by at
+least 200 percent". Por isso **o conteúdo vai a 200%** e o que é moldura, não.
+
+| papel | teto | no teto | por quê |
+| --- | --- | --- | --- |
+| `heroi` | 1.4 | 78 px | acima disso o número sozinho é a tela |
+| `numeroGrande` | 1.5 | 60 px | já é enorme em repouso; é lido de relance |
+| `numero` | 1.7 | 51 px | |
+| `titulo` | 1.8 | 50 px | |
+| `secao` | 1.9 | 36 px | |
+| `corpo` · `corpoForte` · `legenda` | **2.0** | 32 / 32 / 26 px | é onde o conteúdo mora: os 200% da HIG |
+| `micro` | 1.7 | 19 px | caixa alta ampliada vira grito, e nunca carrega conteúdo |
+| moldura: `aba` | 1.3 | — | o exemplo da própria HIG |
+| moldura: `faixa` | 1.4 | — | inicial do dia, em 14 colunas |
+| moldura: `folha` | 1.8 | — | é conteúdo, mas a folha tem teto de altura |
+
+**A regra que o teste trava:** a ordem de tamanho dos papéis no teto é a mesma
+da ordem em repouso. Um teto baixo demais no herói faria o corpo ampliado
+ultrapassá-lo, e a hierarquia inverteria — exatamente o defeito contra o qual a
+HIG avisa. Ver `app/src/tema/tipografia.test.ts`.
+
+**Como isto chega às 31 telas sem editar nenhuma:** `Txt` (em
+`src/componentes/base.tsx`) passa o teto do papel para
+`maxFontSizeMultiplier`. Os quatro valores que estavam escritos à mão em
+componentes (`1.3`, `1.4`, `1.6`, `1.8`) viraram `tetoDeMoldura`.
+
+**The Stack Before Truncate Rule (Rodada 6).** HIG *Typography*: "When font size
+increases in a horizontally constrained context, inline items (like glyphs and
+timestamps) and container boundaries can crowd text and cause truncation or
+overlapping. To improve readability, consider using a stacked layout where text
+appears above secondary items." A partir de **130%** de escala de fonte
+(`ESCALA_QUE_EMPILHA`), `PlanMealRow` deixa de ser linha: o nome da refeição
+ganha a largura inteira e duas linhas, e horário e calorias descem. A 130%, num
+celular de 360 px, "Lanche da tarde" virava "Lanche da…".
+
+**O que NÃO entrou: uma chave de "texto maior" dentro do app.** A proposta
+previa uma. Ela não entra, e o motivo é honesto: multiplicar a escala do
+aparelho pela escala do app soma duas ampliações — quem já pôs 200% no sistema
+receberia 260% e perderia conteúdo em vez de ganhar. Além disso, `fonte` é um
+objeto estático importado por 31 telas; torná-lo reativo cobriria `Txt` e
+deixaria de fora todo `<Text>` que usa o token direto, e meia escala é pior que
+nenhuma. O app **acompanha** o aparelho, com teto por papel, e a tela de
+Aparência mostra em que escala o aparelho está, com amostra no tamanho real e a
+indicação de onde se muda.
 
 `micro` é o único token em caixa alta, e só até 3 palavras — além disso a
 legibilidade cai e vira grito.
@@ -525,6 +682,35 @@ continua valendo.
 5. "reduzir transparência" do sistema (iOS) e a chave de conforto visual do app
    (Perfil → Aparência → Transparência) desligam o vidro em qualquer
    plataforma.
+
+**The Opaque Means Opaque Rule (Rodada 6).** "Sem vidro" tem de ser **sem
+vidro**. Até a Rodada 5 o ramo sem desfoque pintava `molduraVidro` — que é
+translúcido a 94% —, então quem escolhia "Sem vidro" no app, ou ligava "Reduzir
+transparência" no aparelho, continuava com a barra deixando o conteúdo passar.
+O documento prometia opaca e o código entregava translúcida. Agora o material
+depende do **motivo**, e a escolha é uma função pura com teste
+(`superficieOpaca`, em `app/src/tema/decisao-do-vidro.ts`):
+
+| motivo | material | por quê |
+| --- | --- | --- |
+| a pessoa escolheu "Sem vidro" | `molduraOpaca` | foi isso que ela pediu |
+| "Reduzir transparência" do aparelho | `molduraOpaca` | ajuste de acessibilidade, não sugestão |
+| o medidor reprovou o aparelho (< 55 fps) | `molduraOpaca` | o app fica opaco pelo resto da sessão, como o documento sempre disse |
+| outra superfície tem o desfoque (`ocupado`) | `molduraVidro` | continua sendo vidro: só não é a que desfoca |
+| plataforma que não pinta desfoque (Android) | `molduraVidro` | lá a moldura é translúcida e fosca **por cor**; é escolha declarada, não degradação |
+
+O `GlassCard` (o cartão herói sobre a aurora) obedece à mesma chave: com menos
+transparência ele fica sólido, e o `backdrop-filter` da web sai junto. Seria
+estranho a barra de abas obedecer e o cartão da primeira tela ignorar.
+
+**A chave tem DUAS opções, e não três (Rodada 6).** Eram Sistema / Com vidro /
+Sem vidro, e as duas primeiras eram o mesmo botão: a preferência só era
+consultada para `'opaco'`. Três rótulos com dois comportamentos ensinam a
+pessoa a desconfiar da tela. E não existe um terceiro comportamento defensável:
+"Com vidro" só teria sentido se ignorasse "Reduzir transparência" do aparelho
+(passar por cima de um ajuste de acessibilidade) ou o piso de fps (deixar o app
+travar a pedido). Nenhum dos dois entra. Quem tinha `'vidro'` gravado no
+aparelho cai em `'sistema'`, que é o que o valor sempre significou na prática.
 
 **O vidro do NutriApp é fosco, não cristalino, e isso é contraste medido, não
 gosto.** A superfície da moldura é `molduraVidro` — 94% no claro, 92% no
@@ -635,6 +821,25 @@ de teste, e trazer um (`jest-expo` ou `vitest` + `@testing-library/react-native`
 é uma dependência de peso que eu não instalo por conta própria. Ficou como
 pedido de baixa prioridade no BOARD §6; até lá, a prova é visual e
 reproduzível em dois segundos.
+
+### The Photo Arrives Rule (Rodada 6)
+
+A foto do prato **cresce** no quadro onde vai viver, em vez de aparecer do nada:
+escala de 92% a 100% com `molaSuave`, opacidade junto, uma vez por foto.
+
+**O problema é de produto, não de enfeite.** A pergunta de quem acabou de
+fotografar é "será que pegou?". Quando a imagem reaparece sem transição, a
+pessoa não tem como saber se é *aquela* foto — e a resposta dela a essa dúvida é
+fotografar de novo, o que vira registro duplicado no diário da nutricionista.
+
+**O que isto não é, dito com todas as letras:** não é transição de elemento
+compartilhado. A foto vem de um seletor nativo em tela cheia, que não é um
+elemento desta árvore — não existe um "de onde" para crescer. Esta é a "versão
+barata declarada de antemão" da proposta §5.4, e é a que cabe no orçamento:
+`transform` e `opacity` na thread de UI, sem animar leiaute e sem animar a
+imagem por quadro. Com movimento reduzido não há escala nenhuma, só um
+aparecimento de 140 ms — HIG *Accessibility*: "Replacing transitions in x-, y-,
+and z-axes with fades to avoid motion".
 
 ### The Nothing Important Expires Rule (Rodada 5)
 
@@ -970,7 +1175,7 @@ muda mais percepção por menos trabalho para a mais cara.
 | Barra de abas de vidro | `app/src/ui/barra-de-abas.tsx` + os dois `_layout.tsx` | a barra flutua (`position: absolute`) e o conteúdo desliza por baixo. É a maior mudança de percepção da rodada |
 | `Sheet` + `ItemDeFolha` | `app/src/ui/folha.tsx` | folha com arrasto (`react-native-gesture-handler`, já instalado), alça, botão de fechar visível, toque fora e confirmação opcional quando há alteração não salva |
 | `AdherenceStrip` | `app/src/ui/faixa-de-aderencia.tsx` | catorze dias, quatro estados por **forma** antes de cor, sem contagem de sequência |
-| Chave de conforto visual | `app/src/tema/vidro.tsx` + Perfil → Aparência | terceira chave, ao lado de tema e movimento: Sistema / Com vidro / Sem vidro |
+| Chave de conforto visual | `app/src/tema/vidro.tsx` + Perfil → Aparência | terceira chave, ao lado de tema e movimento. Nasceu com três opções; virou duas na Rodada 6, porque duas delas faziam o mesmo |
 
 ### O botão "+" central: descartado, e o que entrou no lugar
 
@@ -988,12 +1193,28 @@ acionamento. O que ficou no lugar:
 - **a água não entrou na folha**: ela já tem toque direto no cartão de água da
   mesma tela, e esconder um toque atrás de dois seria piorar o que estava bom.
 
-### Ainda não entregues (Rodada 6 em diante)
+### Entregues na Rodada 6
+
+| peça | arquivo | o que mudou |
+| --- | --- | --- |
+| `molduraOpaca` e a regra do material por motivo | `app/src/tema/cores.ts`, `app/src/ui/superficie-de-vidro.tsx`, `app/src/ui/cartao-vidro.tsx` | "Sem vidro" passou a ser sem vidro (The Opaque Means Opaque Rule). O contraste **sobe** nesse modo |
+| a chave de transparência com duas opções | `app/src/tema/decisao-do-vidro.ts` + Perfil → Aparência | três rótulos com dois comportamentos viraram dois rótulos honestos |
+| a decisão do vidro em função pura, **com teste** | `app/src/tema/decisao-do-vidro.ts` + `.test.ts` | 20 casos: quem manda no desfoque, qual superfície pinta, quando a superfície fica opaca, quando o medidor liga |
+| o medidor de fps não roda onde não há desfoque | `app/src/tema/vidro.tsx` | no Android eram 3,5 s de contagem de quadros a cada abertura do app, medindo o custo de algo que a plataforma não pinta |
+| tetos de ampliação de fonte por papel | `app/src/tema/tipografia.ts` + `.test.ts`, `app/src/componentes/base.tsx` | The Ceiling Per Role Rule, acima. Chega nas 31 telas por `Txt`, sem editar nenhuma |
+| leiaute que empilha com texto grande | `app/src/ui/linha-de-refeicao.tsx` | The Stack Before Truncate Rule |
+| o respiro de `Screen` em função pura, **com teste** | `app/src/tema/respiro.ts` + `.test.ts`, `app/src/ui/tela.tsx` | o respiro de baixo deixou de ser `espaco.xxl * 2` e passou a referenciar a altura da barra de abas, que é quem o exige |
+| a foto que chega crescendo | `app/src/ui/revisao-foto.tsx` | escala de 92% a 100% com mola suave quando a foto entra na revisão (ver §Motion) |
+| `Avatar` | `app/src/ui/avatar.tsx` + `iniciais.ts` + `.test.ts` | iniciais, nunca foto; cor determinística **entre quatro pares medidos** |
+| seção 9 da galeria | `app/app/dev/gallery.tsx` | os quatro itens acima, lado a lado, nos dois temas |
+
+### Ainda não entregues (Rodada 7 em diante)
 
 `LineChart`/`BarChart` com a manchete em texto (depende da frase, que é regra
-de negócio do agente funcional), `Avatar` na lista da nutricionista, Desfazer
-de verdade (depende de remoção no servidor), tetos de ampliação de fonte por
-papel, transição compartilhada da foto, e a fonte própria (ver §Typography).
+de negócio do agente funcional), Desfazer de verdade (depende de remoção no
+servidor), transição de elemento compartilhado de verdade entre telas, e a
+fonte própria (ver §Typography). O `Avatar` existe, mas ainda não aparece na
+lista de pacientes: a tela é do agente funcional (pedido no BOARD).
 
 ---
 
@@ -1212,6 +1433,14 @@ Dois detalhes de implementação que valem registro:
   `useAnimatedProps` em texto não é suportado lá.
 - `ProgressRing` anima `strokeDashoffset`, um atributo, e não o `d` do caminho:
   recalcular geometria por quadro é o que derruba fps em SVG.
+- **O medidor de fps só roda onde há desfoque para medir (Rodada 6).** Ele
+  existe para decidir se o desfoque cabe neste aparelho; no Android o desfoque
+  **nunca** é pintado (ver §Elevation), e mesmo assim o `useFrameCallback`
+  contava quadros por 3,5 s a cada abertura do app — custo na thread de UI
+  exatamente no momento mais sensível do app, a partida, para medir uma coisa
+  que não existe. A condição virou função pura com teste (`deveMedirFps`), e o
+  Android não entra nela. Isto não torna a partida rápida sozinho, mas tira um
+  trabalho que era inteiramente inútil de cima dela.
 
 **Como medir** (roteiro, a executar na passada de design da Rodada 3, quando a
 galeria existir):
@@ -1307,7 +1536,8 @@ importados**: custam 0 B, o que este número confirma. O build exportou com
 *2. Contraste.* Calculado, não estimado: composição alfa seguida da fórmula
 WCAG 2.1, sobre os valores exatos dos tokens. Números na tabela §Contraste
 medido. Foi a medição que trocou o rótulo inativo da aba de `textoApagado` para
-`textoFraco` e a superfície da moldura de 0.82 para 0.94/0.92.
+`textoFraco` e a superfície da moldura de 0.82 para 0.94 (nos dois temas, desde
+a correção da Rodada 6).
 
 *3. fps: o que existe e o que não existe.* **Continua não havendo aparelho
 Android em nenhuma rodada deste projeto, e esta não é exceção.** Em vez de
@@ -1375,6 +1605,12 @@ literais no próprio arquivo.
    `LogoMarca`.
 7. **Os cinco estados de tela**, cada um numa moldura de 320×480.
 8. **Botão "Repetir animações"** no rodapé, que remonta a árvore por `key`.
+9. **Seção 9 (Rodada 6):** `Avatar` nas quatro tintas, a tabela de tetos de
+   ampliação com a escala de fonte do aparelho em tempo real, `PlanMealRow`
+   lado a lado × empilhado, e as duas molduras — translúcida e opaca — uma ao
+   lado da outra, para que "Sem vidro" seja uma coisa que se vê e não uma frase
+   que se promete. O diagnóstico do vidro (preferência, motivo, fps medido)
+   continua no cabeçalho.
 
 **Os dois overrides que faltavam estão entregues (Rodada 2):** `ProvedorDeTema`
 e `ProvedorDeMovimento`, em `app/src/tema/provedor.tsx`, exportados por
@@ -1513,3 +1749,27 @@ Nome por estrutura, nunca por conteúdo: `Card`, não `CartaoDeRefeicao`;
 literal (hex, `rgb`, `hsl`) fora de `tema.ts` em 35 arquivos, e **zero**
 `borderRadius` cru. Disciplina rara, e é o que permitiu que esta rodada mudasse
 raio e paleta sem tocar numa única tela.
+
+### Acrescentado na Rodada 6
+
+- **O que é desenho continua sem teste automatizado** (regra: mudança que toca
+  todas as telas tem rede — real: 5 arquivos de teste novos, todos de lógica
+  pura / classificação: parcial, e é o teto do método). O fiscal apontou com
+  razão que a Rodada 5 inteira não tinha um teste. Nesta rodada ganharam teste
+  as decisões que **são** lógica: a do vidro (`decisao-do-vidro.test.ts`, 20
+  casos), o respiro de `Screen` (`respiro.test.ts`, 6), os tetos de fonte
+  (`tipografia.test.ts`, 11) e as iniciais do `Avatar` (`iniciais.test.ts`, 9).
+  O que **não** ganhou, e não vai ganhar por este caminho: que a barra fique
+  bonita, que a folha deslize, que o contraste seja confortável. Montar a árvore
+  do Expo num runner de nó custa caro e cobre pouco (o motivo está em
+  `app/vitest.config.ts`), e um teste de renderização que afirma "a cor é
+  `#FFFFFF`" só repete o token. A estratégia é: **a decisão tem teste, o pixel
+  tem a galeria e o roteiro manual.** Um teste de árvore (`@testing-library/
+  react-native`) continua pedido de baixa prioridade no BOARD §6.
+- **Nenhum número de fps medido em aparelho, ainda** (vem da Rodada 5). Mudou
+  uma coisa: o medidor deixou de cobrar 3,5 s de contagem de quadros na partida
+  do Android, onde não havia desfoque para medir. O roteiro em aparelho real
+  continua dependendo de o dono ter um aparelho.
+- **O `Avatar` está entregue e não está em tela nenhuma** (regra: componente
+  entregue é componente em uso — real: só a galeria o monta / classificação:
+  corrigir, dono: funcional). A lista de pacientes é dele; pedido no BOARD.

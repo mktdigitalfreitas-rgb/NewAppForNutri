@@ -90,6 +90,19 @@ const claro = {
    * não de transparecer.
    */
   molduraVidro: 'rgba(255,255,255,0.94)',
+  /**
+   * A MESMA moldura, sem translucidez nenhuma — Rodada 6.
+   *
+   * "Sem vidro" tem de ser sem vidro. Até a rodada passada o ramo sem desfoque
+   * pintava `molduraVidro`, que é translúcido: quem escolhia "Sem vidro" no
+   * app, ou ligava "Reduzir transparência" do aparelho, continuava com a barra
+   * deixando o conteúdo passar a 6%. O token opaco faltava, e o fiscal achou.
+   *
+   * Contraste sobe, nunca desce: `textoFraco` vai de 5.53 para 6.32 e
+   * `principal` de 4.65 para 5.32 (tabela em `docs/DESIGN.md`). Quem pediu
+   * menos transparência não paga por isso com legibilidade.
+   */
+  molduraOpaca: paleta.neve,
   borda: paleta.linha,
   /** Borda de CONTROLE (campo, chip): 1.4.11 exige 3:1, e `borda` dá 1.24:1. */
   bordaForte: paleta.linhaForte,
@@ -123,7 +136,20 @@ const escuro: typeof claro = {
   fundoAurora: paleta.breuVerde,
   cartao: paleta.grafite,
   cartaoVidro: 'rgba(32,41,36,0.72)',
-  molduraVidro: 'rgba(21,27,24,0.92)',
+  /**
+   * 0.94, e não 0.92 — Rodada 6.
+   *
+   * O código dizia 0.92 e a tabela de contraste do `DESIGN.md` estava
+   * calculada a 0.94: o documento prometia uma margem que o código não tinha
+   * (6.21 em vez de 6.60 no rótulo inativo da aba; nada reprovava no AA, mas a
+   * promessa era falsa). Alinhei pelo valor MAIS OPACO, por duas razões: é o
+   * que a tabela publicada já afirmava, e mais opacidade só melhora o par mais
+   * traiçoeiro do app — texto de moldura sobre o conteúdo que passa por baixo.
+   * O claro e o escuro passam a ter a mesma espessura de material, o que é uma
+   * frase a menos para explicar.
+   */
+  molduraVidro: 'rgba(21,27,24,0.94)',
+  molduraOpaca: paleta.grafite,
   borda: paleta.linhaEscura,
   bordaForte: paleta.linhaForteEscura,
   bordaVidro: 'rgba(118,150,132,0.28)',

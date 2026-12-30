@@ -1,5 +1,5 @@
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { espaco, fonte, raio, useCores } from '@/tema';
+import { espaco, fonte, raio, tetoDeFonte, useCores } from '@/tema';
 
 export type TomDeBadge = 'neutro' | 'principal' | 'aviso' | 'alerta';
 
@@ -45,7 +45,12 @@ export function Badge({
         style,
       ]}
     >
-      <Text style={[fonte.legenda, { color: cor, fontWeight: '600' }]}>{texto}</Text>
+      <Text
+        maxFontSizeMultiplier={tetoDeFonte('legenda')}
+        style={[fonte.legenda, { color: cor, fontWeight: '600' }]}
+      >
+        {texto}
+      </Text>
     </View>
   );
 }

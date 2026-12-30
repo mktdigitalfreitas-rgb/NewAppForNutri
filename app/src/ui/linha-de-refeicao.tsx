@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { espaco, raio, toque, useCores } from '@/tema';
+import { espaco, raio, toque, useCores, useTextoAmpliado } from '@/tema';
 import { Txt } from '@/componentes/base';
 import { tato } from './tato';
 
@@ -24,6 +24,11 @@ import { tato } from './tato';
  *     erro — é o resto do dia.
  *  4. O detalhe (descrição, substituição) entra por `children`, para a linha
  *     continuar sendo linha quando não há nada a dizer.
+ *  5. **Com o texto do aparelho em 130% ou mais, a linha deixa de ser linha**
+ *     (Rodada 6): o nome ganha a largura inteira e duas linhas, e horário e
+ *     calorias descem. Truncar o nome da refeição é perder exatamente a
+ *     informação que a pessoa ampliou a fonte para ler. Ver
+ *     `tema/tipografia.ts` e The Stack Before Truncate Rule em DESIGN.md.
  */
 export function PlanMealRow({
   nome,
@@ -53,6 +58,7 @@ export function PlanMealRow({
   style?: StyleProp<ViewStyle>;
 }) {
   const cores = useCores();
+  const { empilhar } = useTextoAmpliado();
 
   const corpo = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.md }}>
@@ -71,14 +77,40 @@ export function PlanMealRow({
         {feita ? <Ionicons name="checkmark" size={18} color={cores.principalTexto} /> : null}
       </View>
 
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
-        <Txt tipo="corpoForte" style={{ flexShrink: 1 }} numberOfLines={1}>
-          {nome}
-        </Txt>
-        {horario ? <Txt tipo="legenda" cor="apagado">{horario}</Txt> : null}
+      {/*
+        Com texto ampliado, a linha deixa de ser linha (Rodada 6).
+
+        HIG, *Typography*: itens em linha (horário, calorias) espremem o texto
+        em contexto estreito e causam truncamento; a saída é empilhar, com o
+        texto acima dos itens secundários. Aqui o nome da refeição vinha com
+        `numberOfLines={1}` entre um horário e um valor de calorias — a 130% de
+        fonte, "Lanche da tarde" virava "Lanche da…" num celular de 360 px.
+        Empilhado, o nome ganha a largura inteira e duas linhas, e horário e
+        calorias descem para a linha de baixo, na mesma ordem de leitura.
+      */}
+      <View style={{ flex: 1, gap: espaco.hair }}>
+        <View
+          style={{
+            flexDirection: empilhar ? 'column' : 'row',
+            alignItems: empilhar ? 'flex-start' : 'center',
+            gap: empilhar ? espaco.hair : espaco.sm,
+          }}
+        >
+          <Txt
+            tipo="corpoForte"
+            style={{ flexShrink: 1 }}
+            numberOfLines={empilhar ? 2 : 1}
+          >
+            {nome}
+          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaco.sm }}>
+            {horario ? <Txt tipo="legenda" cor="apagado">{horario}</Txt> : null}
+            {empilhar && kcal ? <Txt tipo="legenda" cor="fraco">{kcal}</Txt> : null}
+          </View>
+        </View>
       </View>
 
-      {kcal ? <Txt tipo="legenda" cor="fraco">{kcal}</Txt> : null}
+      {!empilhar && kcal ? <Txt tipo="legenda" cor="fraco">{kcal}</Txt> : null}
     </View>
   );
 

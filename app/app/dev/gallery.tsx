@@ -5,6 +5,7 @@ import {
   AdherenceStrip,
   AnimatedNumber,
   Aurora,
+  Avatar,
   Badge,
   Button,
   Card,
@@ -49,6 +50,9 @@ import {
   usePreferenciaDeMovimento,
   usePreferenciaDeTema,
   usePreferenciaDeTransparencia,
+  useTextoAmpliado,
+  tetoDeAmpliacao,
+  tetoDeMoldura,
   type Cores,
   type NomeDeFonte,
 } from '@/tema';
@@ -864,6 +868,10 @@ export default function Galeria() {
         <Secao numero={8} titulo="Componentes da Rodada 2">
           <ComponentesDaRodada2 />
         </Secao>
+
+        <Secao numero={9} titulo="Rodada 6: opaco de verdade, tetos de fonte, avatar">
+          <ComponentesDaRodada6 />
+        </Secao>
       </View>
 
       <Pressable
@@ -898,6 +906,104 @@ const FAIXA_DE_EXEMPLO = [
   hoje: i === 13,
 }));
 
+/**
+ * O que entrou na Rodada 6, lado a lado — inclusive as três incoerências que o
+ * fiscal achou na rodada passada, agora visíveis em vez de prometidas.
+ */
+function ComponentesDaRodada6() {
+  const { escala, empilhar } = useTextoAmpliado();
+
+  return (
+    <View style={{ gap: espaco.xl }}>
+      <Bloco nome="Avatar — iniciais, nunca foto">
+        <Rotulo texto="Quatro tintas medidas; o nome escolhe entre elas, nunca inventa uma cor." />
+        <Fila>
+          {['Ana Nogueira', 'Bruno Lima', 'Carla Souza', 'Diego Alves', 'érica Álvares', 'Zuleica'].map(
+            (nome) => (
+              <View key={nome} style={{ alignItems: 'center', gap: espaco.xs, width: 92 }}>
+                <Avatar nome={nome} />
+                <Txt tipo="legenda" cor="apagado" numberOfLines={1}>
+                  {nome}
+                </Txt>
+              </View>
+            ),
+          )}
+        </Fila>
+        <Fila>
+          <Avatar nome="Ana Nogueira" tamanho={32} />
+          <Avatar nome="Ana Nogueira" tamanho={48} />
+          <Avatar nome="Ana Nogueira" tamanho={64} />
+          <Rotulo texto="32 · 48 (padrão) · 64" />
+        </Fila>
+      </Bloco>
+
+      <Bloco nome="Tetos de ampliação de fonte, por papel">
+        <Rotulo
+          texto={`Texto do aparelho agora: ${Math.round(escala * 100)}% · leiaute ${
+            empilhar ? 'EMPILHADO' : 'lado a lado'
+          }`}
+        />
+        <Rotulo texto="Conteúdo (corpo, legenda) vai a 200%; número herói e rótulo de aba, menos — e a ordem de tamanho nunca inverte." />
+        <View style={{ gap: espaco.xs }}>
+          {(Object.keys(tetoDeAmpliacao) as NomeDeFonte[]).map((papel) => (
+            <Txt key={papel} tipo="legenda" cor="fraco">
+              {papel}: {fonte[papel].fontSize} px × {tetoDeAmpliacao[papel]} ={' '}
+              {Math.round(fonte[papel].fontSize * tetoDeAmpliacao[papel])} px no teto
+            </Txt>
+          ))}
+          <Txt tipo="legenda" cor="apagado">
+            moldura — aba: {tetoDeMoldura.aba} · faixa: {tetoDeMoldura.faixa} · folha:{' '}
+            {tetoDeMoldura.folha}
+          </Txt>
+        </View>
+      </Bloco>
+
+      <Bloco nome="PlanMealRow empilha com texto grande">
+        <Rotulo texto="Aumente o tamanho do texto no aparelho (130% ou mais) e a linha vira duas." />
+        <Card>
+          <PlanMealRow nome="Lanche da tarde" horario="16:00" kcal="320 kcal" proxima />
+          <PlanMealRow nome="Jantar" horario="20:00" kcal="480 kcal" />
+        </Card>
+      </Bloco>
+
+      <Bloco nome='"Sem vidro" agora é sem vidro'>
+        <Rotulo texto="À esquerda, a moldura translúcida (94%); à direita, a opaca que a chave de conforto entrega. Troque a preferência no topo da galeria e veja a barra de abas mudar de material." />
+        <Fila>
+          <View style={{ gap: espaco.xs }}>
+            <GlassSurface style={{ padding: espaco.md, borderRadius: raio.lg, width: 150 }}>
+              <Txt tipo="legenda">molduraVidro</Txt>
+            </GlassSurface>
+            <Rotulo texto="translúcida" />
+          </View>
+          <View style={{ gap: espaco.xs }}>
+            <MolduraOpacaDeDemonstracao />
+            <Rotulo texto="molduraOpaca" />
+          </View>
+        </Fila>
+      </Bloco>
+    </View>
+  );
+}
+
+/** A mesma caixa da `GlassSurface`, com o material opaco, para comparar. */
+function MolduraOpacaDeDemonstracao() {
+  const cores = useCores();
+  return (
+    <View
+      style={{
+        padding: espaco.md,
+        borderRadius: raio.lg,
+        width: 150,
+        backgroundColor: cores.molduraOpaca,
+        borderColor: cores.borda,
+        borderWidth: StyleSheet.hairlineWidth * 2,
+      }}
+    >
+      <Txt tipo="legenda">molduraOpaca</Txt>
+    </View>
+  );
+}
+
 /** O veredito do cinto de segurança do vidro, em tela. */
 function DiagnosticoDoVidro() {
   const vidro = usePreferenciaDeTransparencia();
@@ -916,11 +1022,6 @@ function DiagnosticoDoVidro() {
           texto="Sistema"
           selecionado={vidro.preferencia === 'sistema'}
           onPress={() => vidro.definirPreferencia('sistema')}
-        />
-        <Chip
-          texto="Com vidro"
-          selecionado={vidro.preferencia === 'vidro'}
-          onPress={() => vidro.definirPreferencia('vidro')}
         />
         <Chip
           texto="Sem vidro"
