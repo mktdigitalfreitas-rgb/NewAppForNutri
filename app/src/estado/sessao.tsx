@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -14,6 +15,7 @@ import { Platform } from 'react-native';
 import { chamarApi, ErroDaApi } from '@/api/cliente';
 import { apagarGuardado, gravarGuardado, lerGuardado, limparTudoDoAparelho } from './guardado';
 import { decidirHidratacao, sanearIdentidade } from './hidratacao';
+import { controleDeVigencia } from './vigencia';
 import { marcar } from './abertura';
 import { cancelarTudo } from '@/funcionalidades/lembretes/servico';
 import type { Chaves, FichaDoPaciente, RespostaDeEntrada, Usuario } from '@/api/tipos';
@@ -123,6 +125,30 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   const [paciente, setPaciente] = useState<DadosDoPaciente>({ ficha: null, proximoPasso: null });
 
   /**
+   * Vale ainda aplicar o que a confirmação da abertura trouxer?
+   *
+   * Em `ref` porque é lido DEPOIS de um `await` dentro do efeito: uma variável
+   * do escopo do efeito congelaria no valor que tinha quando o pedido saiu, e
+   * é exatamente isso que deixava o logout ser desfeito.
+   */
+  const vigencia = useRef(controleDeVigencia());
+
+  /**
+   * Apaga do aparelho tudo o que era do dono da sessão.
+   *
+   * Um lugar só, porque são dois caminhos que precisam dela e um deles
+   * esquecia metade: o "Sair" limpava, e a sessão recusada na abertura (401 —
+   * conta removida pela nutricionista) deixava para trás plano em cache, fila
+   * de envios e **lembretes já agendados no aparelho**, que continuariam
+   * tocando (achado R4-2). Plano, preferências e fila são dado de saúde, e o
+   * celular pode ser emprestado ou vendido (specs 01, 02 e 03).
+   */
+  const esvaziarAparelho = useCallback(async () => {
+    await cancelarTudo();
+    await limparTudoDoAparelho();
+  }, []);
+
+  /**
    * O que fica guardado no aparelho para a próxima abertura.
    *
    * Vai em `guardado` (sistema de arquivos do app), e não no cofre: o cofre é
@@ -171,7 +197,7 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
    * realmente não sabe quem é a pessoa e não pode adivinhar o papel.
    */
   useEffect(() => {
-    let vivo = true;
+    const atual = vigencia.current;
 
     /** A confirmação. Roda com a tela já na frente da pessoa (ou antes dela). */
     const confirmar = async (tokenGuardado: string, jaMostrando: boolean) => {
@@ -184,7 +210,10 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
           // ninguém pediu nada, e ninguém espera por uma confirmação.
           tempoLimite: 8,
         });
-        if (!vivo) return;
+        // `aindaVale()` é consultado AQUI, depois do `await`, e não antes:
+        // entre o pedido e a resposta cabem 8 s em que a pessoa pode ter saído
+        // da conta. Aplicar agora ressuscitaria a sessão dela.
+        if (!vigencia.current.aindaVale()) return;
         setToken(tokenGuardado);
         setUsuario(resposta.user);
         const dados = dadosDoPaciente(resposta);
@@ -196,20 +225,22 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
         // outro erro (rede, servidor fora) NÃO apaga o token — seria tirar a
         // sessão de quem só está sem internet.
         if (erro instanceof ErroDaApi && erro.sessaoExpirou) {
+          // Sessão recusada é o MESMO desfecho de "Sair": o aparelho não pode
+          // ficar com o cache, a fila e os lembretes de quem não entra mais.
+          vigencia.current.anotarSaida();
+          await esvaziarAparelho();
           await guardar(null);
           await apagarGuardado(CHAVE_DA_IDENTIDADE);
-          if (vivo) {
-            setToken(null);
-            setUsuario(null);
-            setPaciente({ ficha: null, proximoPasso: null });
-          }
+          setToken(null);
+          setUsuario(null);
+          setPaciente({ ficha: null, proximoPasso: null });
           marcar('sessao-confirmada', 'recusada (401)');
         } else {
-          if (!jaMostrando && vivo) setToken(tokenGuardado);
+          if (!jaMostrando && vigencia.current.aindaVale()) setToken(tokenGuardado);
           marcar('sessao-confirmada', 'sem resposta: segue com o guardado');
         }
       } finally {
-        if (vivo) setCarregando(false);
+        setCarregando(false);
       }
     };
 
@@ -229,12 +260,12 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
         // sessão nenhuma. Nos dois casos o aparelho não guarda nada de quem
         // não está mais aqui.
         if (cru) await apagarGuardado(CHAVE_DA_IDENTIDADE);
-        if (vivo) setCarregando(false);
+        setCarregando(false);
         return;
       }
 
       if (decisao.tipo === 'mostrarEConfirmar') {
-        if (vivo) {
+        if (atual.aindaVale()) {
           setToken(decisao.token);
           setUsuario(decisao.identidade.user);
           setPaciente({
@@ -252,9 +283,9 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
     })();
 
     return () => {
-      vivo = false;
+      atual.desmontou();
     };
-  }, [anotarIdentidade]);
+  }, [anotarIdentidade, esvaziarAparelho]);
 
   const aceitarResposta = useCallback(
     async (resposta: RespostaDeEntrada) => {
@@ -276,13 +307,12 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
   );
 
   const sair = useCallback(async () => {
-    // Antes de soltar a sessão: nada do dono anterior pode sobrar no aparelho.
-    // Plano em cache, preferências e fila de envios são dado de saúde, e o
-    // celular pode ser emprestado ou vendido (specs 01, 02 e 03).
-    await cancelarTudo();
-    await limparTudoDoAparelho();
+    // A confirmação da abertura pode estar em viagem: o que voltar dela
+    // depois disto não vale mais (ver `vigencia.ts`, achado R4-1).
+    vigencia.current.anotarSaida();
+    await esvaziarAparelho();
     await aplicar(null, null);
-  }, [aplicar]);
+  }, [aplicar, esvaziarAparelho]);
 
   const trocarToken = useCallback(
     async (novoToken: string) => {
