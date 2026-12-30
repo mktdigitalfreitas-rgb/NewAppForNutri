@@ -34,6 +34,8 @@ export { useTituloDaPagina } from './titulo-da-pagina';
 export { destinoAtivo, type DestinoDeAba } from './destinos';
 export { ProvedorDeRecolhimento, useRecolhimentoDaBarra } from './recolhimento';
 export { Segmento, type OpcaoDeSegmento } from './segmento';
+export { Gaveta } from './gaveta';
+export { useAnelDeFoco, ESPESSURA_DO_FOCO, AFASTAMENTO_DO_FOCO, type AnelDeFoco } from './foco';
 export { Sheet, ItemDeFolha } from './folha';
 export { AdherenceStrip, type DiaDaFaixa } from './faixa-de-aderencia';
 export { Chip } from './chip';

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { withSpring } from 'react-native-reanimated';
 import { Txt } from '@/componentes/base';
+import { AjusteDeAcessibilidade } from '@/funcionalidades/acessibilidade/seletor';
 import {
   AdherenceStrip,
   AnimatedNumber,
@@ -17,6 +18,7 @@ import {
   DemoDeMovimento,
   DuasColunas,
   EmptyState,
+  Gaveta,
   GlassCard,
   GlassSurface,
   IconButton,
@@ -49,10 +51,12 @@ import {
   type VarianteDeBotao,
 } from '@/ui';
 import {
+  PIOR_ROTULO,
   coresDoTema,
   espaco,
   fonte,
   molaDaBarra,
+  planoDaPilula,
   raio,
   sombra,
   sombraMedia,
@@ -62,6 +66,7 @@ import {
   useCores,
   useForma,
   useMovimento,
+  useTamanhoDeIcone,
   usePreferenciaDeMovimento,
   usePreferenciaDeTema,
   usePreferenciaDeTransparencia,
@@ -1083,6 +1088,10 @@ export default function Galeria() {
         <Secao numero={11} titulo="Rodada 8: o app no computador">
           <OComputadorDaRodada8 />
         </Secao>
+
+        <Secao numero={12} titulo="Rodada 9: barra em larguras reais, gavetas e acessibilidade">
+          <ARodada9 />
+        </Secao>
       </View>
 
       <Pressable
@@ -1123,6 +1132,18 @@ const DESTINOS_DE_EXEMPLO: DestinoDeAba[] = [
   { rota: 'perfil', rotulo: 'Perfil', icone: 'person-outline', iconeAtivo: 'person' },
 ];
 
+/** Os três destinos do profissional, com o rótulo mais largo do app. */
+const DESTINOS_DO_NUTRI_DE_EXEMPLO: DestinoDeAba[] = [
+  { rota: 'index', rotulo: 'Pacientes', icone: 'people-outline', iconeAtivo: 'people' },
+  { rota: 'feed', rotulo: 'Atividade', icone: 'pulse-outline', iconeAtivo: 'pulse' },
+  {
+    rota: 'ferramentas',
+    rotulo: 'Ferramentas',
+    icone: 'construct-outline',
+    iconeAtivo: 'construct',
+  },
+];
+
 const FAIXA_DE_EXEMPLO = [
   'full', 'full', 'partial', 'no_data', 'full', 'missed', 'partial',
   'full', 'full', 'no_data', 'partial', 'full', 'full', 'partial',
@@ -1138,6 +1159,137 @@ const FAIXA_DE_EXEMPLO = [
  * O que entrou na Rodada 6, lado a lado — inclusive as três incoerências que o
  * fiscal achou na rodada passada, agora visíveis em vez de prometidas.
  */
+/**
+ * Rodada 9: a barra em larguras reais, as gavetas e a acessibilidade.
+ *
+ * O primeiro bloco é o motivo desta seção existir. O defeito que o dono
+ * fotografou (o rótulo vazando da bolha, o ícone do vizinho por baixo da
+ * cápsula) só aparecia em certas larguras e com certa ordem de carregamento, e
+ * não havia lugar nenhum no app onde ver as duas barras em três larguras ao
+ * mesmo tempo. Agora há — e ao lado de cada uma está a CONTA que decidiu o
+ * desenho, vinda da mesma função pura que o componente usa.
+ */
+function ARodada9() {
+  const [rotaPac, setRotaPac] = useState('progresso');
+  const [rotaNutri, setRotaNutri] = useState('ferramentas');
+  const [gaveta, setGaveta] = useState<string | null>('aparencia');
+  const { escala } = useTextoAmpliado();
+  const tamanhoDoIcone = useTamanhoDeIcone();
+
+  const papeis = [
+    {
+      nome: 'paciente (4 destinos)',
+      destinos: DESTINOS_DE_EXEMPLO,
+      rota: rotaPac,
+      escolher: setRotaPac,
+      pior: PIOR_ROTULO.paciente,
+    },
+    {
+      nome: 'nutricionista (3 destinos)',
+      destinos: DESTINOS_DO_NUTRI_DE_EXEMPLO,
+      rota: rotaNutri,
+      escolher: setRotaNutri,
+      pior: PIOR_ROTULO.nutricionista,
+    },
+  ];
+
+  return (
+    <View style={{ gap: espaco.xl }}>
+      {papeis.map((papel) => (
+        <Bloco key={papel.nome} nome={`A pílula do ${papel.nome}, em 320 / 360 / 390 px`}>
+          {[320, 360, 390].map((largura) => {
+            const plano = planoDaPilula({
+              larguraUtil: largura,
+              destinos: papel.destinos.length,
+              rotuloMedido: papel.pior,
+              escala,
+              icone: tamanhoDoIcone,
+            });
+            return (
+              <View key={largura} style={{ gap: espaco.sm }}>
+                <Rotulo
+                  texto={`${largura} px · pílula ${plano.larguraAberta} · espaço do rótulo ${
+                    plano.espacoParaORotulo
+                  } · ${
+                    plano.soIcones
+                      ? 'só ícones'
+                      : plano.rotuloInteiroCabe
+                        ? 'rótulo inteiro'
+                        : 'rótulo com reticências'
+                  }`}
+                />
+                <View
+                  style={{
+                    width: largura,
+                    height: 92,
+                    maxWidth: '100%',
+                    borderRadius: raio.lg,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: coresDoTema('claro').borda,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <BarraDeAbasEmPilula
+                    destinos={papel.destinos}
+                    rotaAtiva={papel.rota}
+                    onEscolher={papel.escolher}
+                    larguraDisponivel={largura}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </Bloco>
+      ))}
+
+      {/*
+        Os controles de verdade, e não uma imitação: mexer aqui muda a galeria
+        inteira na hora — a letra dos blocos acima, o ícone da pílula ao lado, o
+        contraste de tudo. É o jeito mais rápido de ver se um componente aguenta
+        os quatro ajustes ligados ao mesmo tempo.
+      */}
+      <Bloco nome="Os controles de Acessibilidade (ligados de verdade)">
+        <AjusteDeAcessibilidade />
+      </Bloco>
+
+      <Bloco nome="Gaveta (a engrenagem)">
+        <View style={{ gap: espaco.md }}>
+          {[
+            { chave: 'conta', titulo: 'Sua conta', resumo: 'Nome, e-mail, senha e sair.', icone: 'person-circle-outline' as const },
+            { chave: 'aparencia', titulo: 'Aparência', resumo: 'Tema, movimento e transparência.', icone: 'color-palette-outline' as const },
+            { chave: 'acesso', titulo: 'Acessibilidade', resumo: 'Letras, ícones, contraste e foco.', icone: 'accessibility-outline' as const },
+            { chave: 'sobre', titulo: 'Sobre nós', resumo: 'O que é o app e qual versão.', icone: 'information-circle-outline' as const },
+          ].map((item) => (
+            <Gaveta
+              key={item.chave}
+              titulo={item.titulo}
+              resumo={item.resumo}
+              icone={item.icone}
+              aberta={gaveta === item.chave}
+              onAlternar={() => setGaveta(gaveta === item.chave ? null : item.chave)}
+            >
+              <Txt tipo="legenda" cor="fraco">
+                Conteúdo da gaveta “{item.titulo}”. Na tela de verdade entram os controles.
+              </Txt>
+            </Gaveta>
+          ))}
+        </View>
+      </Bloco>
+
+      <Bloco nome="Alto contraste: as duas paletas, lado a lado">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco.lg }}>
+          <GradeDeCor nome="claro + alto contraste" paleta={coresDoTema('claro', true)} />
+          <GradeDeCor nome="escuro + alto contraste" paleta={coresDoTema('escuro', true)} />
+        </View>
+        <Txt tipo="legenda" cor="apagado">
+          O modo troca a paleta inteira — texto puro, borda em tudo, vidro e aurora fora —, e não
+          mexe em tamanho, posição nem espaçamento.
+        </Txt>
+      </Bloco>
+    </View>
+  );
+}
+
 function ComponentesDaRodada6() {
   const { escala, empilhar } = useTextoAmpliado();
 

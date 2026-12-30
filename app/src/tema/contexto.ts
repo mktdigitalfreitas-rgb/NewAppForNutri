@@ -26,3 +26,16 @@ export type PreferenciaDeMovimento = 'sistema' | 'normal' | 'reduzido';
 
 /** Flag de movimento reduzido imposta. `null` = seguir o sistema. */
 export const ContextoDeMovimento = createContext<boolean | null>(null);
+
+/**
+ * Alto contraste imposto pelas Configurações → Acessibilidade.
+ *
+ * Mora aqui pelo mesmo motivo dos outros dois: `cores.ts` precisa LER (é ele
+ * que troca a paleta inteira) e o provedor de acessibilidade precisa ESCREVER,
+ * e o provedor importa `cores`. Com o contexto neste arquivo sem dependência, a
+ * relação é uma árvore em vez de um ciclo.
+ *
+ * `null` = não há provedor: a galeria e qualquer tela montada solta caem na
+ * paleta normal.
+ */
+export const ContextoDeAltoContraste = createContext<boolean | null>(null);

@@ -1,4 +1,4 @@
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Cartao, Linha, Txt } from '@/componentes/base';
 import { t } from '@/i18n';
 import {
@@ -6,7 +6,6 @@ import {
   usePreferenciaDeMovimento,
   usePreferenciaDeTema,
   usePreferenciaDeTransparencia,
-  useTextoAmpliado,
 } from '@/tema';
 import { Chip } from '@/ui';
 
@@ -21,14 +20,22 @@ import { Chip } from '@/ui';
  *
  * Os `<Chip/>` são do designer e já nascem com 44 px de alvo de toque.
  */
-export function AjusteDeAparencia() {
+export function AjusteDeAparencia({ comMoldura = true }: { comMoldura?: boolean } = {}) {
   const tema = usePreferenciaDeTema();
   const movimento = usePreferenciaDeMovimento();
   const transparencia = usePreferenciaDeTransparencia();
 
+  /*
+    `comMoldura` existe por causa das gavetas (Rodada 9): dentro de uma
+    `<Gaveta/>` o cartão e o título seriam uma moldura dentro da outra, com o
+    mesmo texto escrito duas vezes. Fora dela — na galeria, ou em qualquer tela
+    que ainda queira a seção solta — nada muda.
+  */
+  const Moldura = comMoldura ? Cartao : View;
+
   return (
-    <Cartao style={{ gap: espaco.md }}>
-      <Txt tipo="secao">{t('aparencia.titulo')}</Txt>
+    <Moldura style={{ gap: espaco.md }}>
+      {comMoldura ? <Txt tipo="secao">{t('aparencia.titulo')}</Txt> : null}
 
       <View style={{ gap: espaco.sm }}>
         <Txt tipo="legenda" cor="fraco">{t('aparencia.tema')}</Txt>
@@ -112,54 +119,18 @@ export function AjusteDeAparencia() {
         ) : null}
       </View>
 
-      <TamanhoDoTexto />
-    </Cartao>
+    </Moldura>
   );
 }
 
-/**
- * Tamanho do texto — a terceira preocupação de conforto visual.
- *
- * **Por que não há chave aqui.** A proposta previa uma chave de "texto maior"
- * no app. Ela não entra, e o motivo é técnico e honesto: multiplicar a escala
- * do aparelho pela escala do app soma duas ampliações, e é assim que leiaute
- * quebra — a pessoa que já pôs 200% no sistema receberia 260% e perderia
- * conteúdo em vez de ganhar. O que o app deve fazer é ACOMPANHAR o aparelho, e
- * isso agora tem teto por papel de texto (`src/tema/tipografia.ts`).
- *
- * Então esta seção faz três coisas, todas verificáveis: diz em que escala o
- * aparelho está, mostra uma amostra no tamanho real, e diz onde se muda.
- */
-function TamanhoDoTexto() {
-  const { escala } = useTextoAmpliado();
-  const porcentagem = `${Math.round(escala * 100)}%`;
+/*
+  **A seção "Tamanho do texto" saiu daqui (Rodada 9).**
 
-  return (
-    <View style={{ gap: espaco.sm }}>
-      <Txt tipo="legenda" cor="fraco">{t('aparencia.texto')}</Txt>
-      {/*
-        Na web o React Native devolve `fontScale` sempre 1 (ver
-        `useTextoAmpliado`). A linha afirmaria "o seu aparelho está com o texto
-        em 100%" para quem está com 150% no navegador — e uma informação de
-        acessibilidade que mente é pior do que a ausência dela. A amostra
-        abaixo continua: ela mostra o tamanho real, que no navegador é o único
-        jeito honesto de responder à mesma pergunta.
-      */}
-      {Platform.OS === 'web' ? null : (
-        <Txt tipo="legenda" cor="apagado">
-          {t('aparencia.textoEscalaAtual', { escala: porcentagem })}
-        </Txt>
-      )}
-      {/*
-        A amostra é o próprio texto do app, nos papéis que mais aparecem: quem
-        aumentou a fonte vê aqui, sem sair da tela, o que vai encontrar nas
-        outras. Sem `tetoDeTexto`: a amostra tem de mostrar o teto de verdade.
-      */}
-      <View style={{ gap: espaco.hair }}>
-        <Txt tipo="secao">{t('aparencia.textoAmostraTitulo')}</Txt>
-        <Txt tipo="corpo" cor="fraco">{t('aparencia.textoAmostraCorpo')}</Txt>
-      </View>
-      <Txt tipo="legenda" cor="apagado">{t('aparencia.ajudaTexto')}</Txt>
-    </View>
-  );
-}
+  Ela existia para DIZER em que escala o aparelho estava e onde mudar, já que o
+  app não tinha chave própria. Agora tem: o dono pediu, e a chave está na gaveta
+  de Acessibilidade, junto com o tamanho dos ícones, o alto contraste e o
+  destaque de foco — com a conta que impede a soma de duas ampliações
+  (`src/tema/acessibilidade.ts`). Deixar a informação nos dois lugares seria a
+  mesma coisa em duas casas, que é o erro que esta tela nasceu corrigindo: uma
+  das duas sempre fica para trás quando muda.
+*/

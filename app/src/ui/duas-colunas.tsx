@@ -18,7 +18,25 @@ import { MEDIDA_DO_TEXTO, espaco, useForma, useTextoAmpliado } from '@/tema';
  *
  * **Empilha também com fonte ampliada**, não só em tela estreita: com o texto
  * a 200% duas colunas de 360 px viram duas colunas de reticências (HIG,
- * *Typography*). O limiar é o mesmo do resto do app (`useTextoAmpliado`).
+ * *Typography*). O limiar é o mesmo do resto do app (`useTextoAmpliado`) — e
+ * desde a Rodada 9 ele conta a escala COMBINADA, então quem escolheu letra
+ * grande dentro do app recebe o leiaute empilhado junto, e não texto grande com
+ * leiaute de texto pequeno.
+ *
+ * **Por que 1024, e não 1200 (divergência julgada na Rodada 9).** A proposta
+ * falava em "uma coluna abaixo de 1200". 1200 é o limiar do RÓTULO NO TRILHO
+ * (`LIMIAR_DO_ROTULO`), que é outro assunto. O que decide a segunda coluna é
+ * nenhuma das duas cair abaixo de 360 px — a largura de um celular —, e a conta
+ * fecha desde 1024, justamente porque ali o trilho é o estreito, de 76 px:
+ *
+ * | janela | trilho | conteúdo | lateral | principal |
+ * | --- | --- | --- | --- | --- |
+ * | 1024 | 76 | 900 | 420 | **456** |
+ * | 1200 | 240 | 912 | 420 | **468** |
+ * | 1440 | 240 | 1120 (palco) | 420 | **676** |
+ *
+ * Empilhar entre 1024 e 1199 desperdiçaria 400 px de tela por causa de um
+ * limiar que fala de outra coisa. Fica em 1024, com a conta escrita.
  */
 export function DuasColunas({
   principal,

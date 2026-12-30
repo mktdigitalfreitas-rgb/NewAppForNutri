@@ -1,7 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { espaco, molaPressao, raio, sombraDoTema, toque, useCores, useMovimento } from '@/tema';
+import {
+  ICONE_DA_ABA,
+  espaco,
+  molaPressao,
+  raio,
+  sombraDoTema,
+  toque,
+  useCores,
+  useMovimento,
+  useTamanhoDeIcone,
+} from '@/tema';
+import { useAnelDeFoco } from './foco';
 import { tato } from './tato';
 
 const Pressionavel = Animated.createAnimatedComponent(Pressable);
@@ -69,9 +80,17 @@ export function IconButton({
   const escala = useSharedValue(1);
 
   const animado = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
+  const foco = useAnelDeFoco();
 
   const alvo = tamanho === 'grande' ? toque.grande : toque.confortavel;
-  const tamanhoDoIcone = tamanho === 'grande' ? 24 : 20;
+  /*
+    O ícone acompanha a escolha de Acessibilidade (Rodada 9): 24/20 em repouso,
+    e proporcionalmente maior em "Ícones grandes". O ALVO não muda com ele — já
+    era 48/56, folgado em relação ao piso de 44 —, então aumentar o desenho não
+    aproxima um botão do outro.
+  */
+  const fator = useTamanhoDeIcone() / ICONE_DA_ABA;
+  const tamanhoDoIcone = Math.round((tamanho === 'grande' ? 24 : 20) * fator);
 
   const corDoIcone = desabilitado
     ? cores.textoApagado
@@ -99,6 +118,8 @@ export function IconButton({
       accessibilityLabel={rotulo}
       accessibilityState={{ disabled: desabilitado }}
       disabled={desabilitado}
+      onFocus={foco.props.onFocus}
+      onBlur={foco.props.onBlur}
       onPressIn={() => {
         escala.value = withSpring(0.96, movimento.mola(molaPressao));
       }}
@@ -124,6 +145,7 @@ export function IconButton({
         },
         variante === 'moldura' ? sombraDoTema(cores) : null,
         animado,
+        foco.estilo,
         style,
       ]}
     >

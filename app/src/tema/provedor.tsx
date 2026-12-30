@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useColorScheme } from 'react-native';
+import { ProvedorDeAcessibilidade } from './provedor-de-acessibilidade';
+import type { Acessibilidade } from './acessibilidade';
 import { ProvedorDeVidro, type PreferenciaDeTransparencia } from './vidro';
 import { ProvedorDeVisao } from './visao';
 import type { Visao } from './computador';
@@ -200,10 +202,12 @@ export function ProvedorDeAparencia({
   movimento,
   transparencia,
   visao,
+  acessibilidade,
   aoMudarTema,
   aoMudarMovimento,
   aoMudarTransparencia,
   aoMudarVisao,
+  aoMudarAcessibilidade,
 }: {
   children: ReactNode;
   tema?: PreferenciaDeTema;
@@ -212,10 +216,13 @@ export function ProvedorDeAparencia({
   transparencia?: PreferenciaDeTransparencia;
   /** O leiaute do computador ou a largura de um telefone (Rodada 8). */
   visao?: Visao;
+  /** Letra, ícone, alto contraste e destaque de foco (Rodada 9). */
+  acessibilidade?: Acessibilidade;
   aoMudarTema?: (valor: PreferenciaDeTema) => void;
   aoMudarMovimento?: (valor: PreferenciaDeMovimento) => void;
   aoMudarTransparencia?: (valor: PreferenciaDeTransparencia) => void;
   aoMudarVisao?: (valor: Visao) => void;
+  aoMudarAcessibilidade?: (valor: Acessibilidade) => void;
 }) {
   return (
     <ProvedorDeTema preferenciaInicial={tema ?? 'sistema'} aoMudar={aoMudarTema}>
@@ -225,7 +232,18 @@ export function ProvedorDeAparencia({
           aoMudar={aoMudarTransparencia}
         >
           <ProvedorDeVisao preferenciaInicial={visao ?? 'computador'} aoMudar={aoMudarVisao}>
-            {children}
+            {/*
+              A acessibilidade fica por DENTRO, e não por fora: ela é a camada
+              que mais gente consulta (`useCores` lê o alto contraste, `Txt` lê
+              o fator do texto, a barra lê o tamanho do ícone), e pô-la aqui
+              deixa claro que ela pode depender das outras — nunca o contrário.
+            */}
+            <ProvedorDeAcessibilidade
+              preferenciaInicial={acessibilidade}
+              aoMudar={aoMudarAcessibilidade}
+            >
+              {children}
+            </ProvedorDeAcessibilidade>
           </ProvedorDeVisao>
         </ProvedorDeVidro>
       </ProvedorDeMovimento>

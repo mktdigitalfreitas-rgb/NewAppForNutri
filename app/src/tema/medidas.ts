@@ -1,5 +1,7 @@
 import { Platform, useWindowDimensions } from 'react-native';
+import { escalaCombinada } from './acessibilidade';
 import { temas } from './cores';
+import { useAcessibilidade } from './provedor-de-acessibilidade';
 import { deveEmpilhar } from './tipografia';
 
 /**
@@ -68,7 +70,18 @@ export type TextoAmpliado = {
  */
 export function useTextoAmpliado(): TextoAmpliado {
   const { fontScale } = useWindowDimensions();
-  const escala = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
+  const doAparelho = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
+  const { texto } = useAcessibilidade();
+  /*
+    A escala COMBINADA, e não a do aparelho (Rodada 9).
+
+    Desde que o app tem chave própria de tamanho de letra, quem decide se o
+    leiaute empilha é o resultado das duas — senão a pessoa que escolheu "Letra
+    grande" dentro do app receberia texto maior e leiaute de texto pequeno, que
+    é exatamente a combinação que trunca. A conta (piso do app, teto combinado
+    de 2,0) está em `acessibilidade.ts`, com teste.
+  */
+  const escala = escalaCombinada({ escalaDoSistema: doAparelho, escolha: texto });
   return { escala, empilhar: deveEmpilhar(escala) };
 }
 

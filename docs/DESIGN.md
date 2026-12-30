@@ -13,8 +13,11 @@ source:
   - app/src/tema/vidro.tsx
   - app/src/tema/decisao-do-vidro.ts
   - app/src/tema/respiro.ts
+  - app/src/tema/pilula.ts
+  - app/src/tema/acessibilidade.ts
+  - app/src/tema/provedor-de-acessibilidade.tsx
 generatedAt: "2026-12-28"
-updatedAt: "2026-12-30 (Rodada 6)"
+updatedAt: "2026-12-30 (Rodada 9)"
 
 marca:
   arquivo: app/src/tema/marca.ts
@@ -1994,7 +1997,7 @@ mudar de forma, o teste quebra antes da tela.
 | corte do computador | 1024 px | `LIMIAR_DO_COMPUTADOR` |
 | corte do rótulo no trilho | 1200 px | `LIMIAR_DO_ROTULO` |
 | palco de conteúdo | **1120 px** | `PALCO` |
-| exceção: gráfico e calendário | 1320 px | `PALCO_LARGO` |
+| ~~exceção: gráfico e calendário~~ | ~~1320 px~~ | apagada na Rodada 9 — ver abaixo |
 | texto corrido | **620 px** (≈ 68 caracteres no corpo de 16) | `MEDIDA_DO_TEXTO` |
 | largura do modo telefone | 412 px (referência Android) | `LARGURA_DE_TELEFONE` |
 | faixa do topo | 48 px | `FAIXA_DO_TOPO` |
@@ -2226,3 +2229,294 @@ acrescentou animação nenhuma.
 - **A engrenagem na tela "Hoje" do paciente**, que ainda mostra o botão de
   Conversa no cabeçalho: `app/app/(paciente)/index.tsx` está sob cerca.
 - **Troca de conta no mesmo navegador** (camada 3 de `papeis`).
+
+---
+
+## Rodada 9 — a pílula consertada, as gavetas e a acessibilidade de verdade
+
+Três assuntos, nesta ordem de urgência: um defeito que estava **no ar**, as
+quatro gavetas que o dono pediu na engrenagem, e as quatro chaves de
+acessibilidade que ele listou — incluindo uma que este documento tinha
+recusado.
+
+### 1. O defeito da barra: não era largura, era uma catraca
+
+O dono fotografou a barra da nutricionista no Android dele: o ícone de
+"Atividade" aparecendo **por baixo** da cápsula verde de "Ferramentas", ícone e
+rótulo vazando da bolha. *"Os nomes ficaram saindo da bolha."*
+
+A primeira hipótese — barra estreita demais — está **errada**, e o fiscal
+mediu o componente de verdade, dentro de um iframe da largura exata, lendo o
+DOM do build publicado:
+
+| em 390 px | valor |
+| --- | --- |
+| pílula | 350 px |
+| item ativo | 125 px |
+| cada um dos outros dois | 104,5 px |
+| sobra | zero negativo — **cabia com folga** |
+
+A causa real estava em `ItemDaPilula` (`app/src/ui/barra-de-abas.tsx`):
+`larguraDoRotulo` era medido **uma vez** pelo `onLayout` do `<Text>` e usado
+como `width` fixa do invólucro — `interpolate(r, [0, 1], [larguraDoRotulo, 0])`.
+A partir daí o `onLayout` só podia reportar o número já pregado, e a guarda
+`if (medida !== larguraDoRotulo)` nunca mais disparava. **O que foi medido
+errado na primeira vez ficava errado para sempre:**
+
+- **medido pequeno** (o caso comum) → rótulo cortado: o fiscal leu
+  **"Pacient…"** no build publicado, em 320 *e* em 390 px. Era o que estava no
+  ar para todo mundo;
+- **medido grande** → a foto: primeira medição numa largura maior (rotação,
+  tela dividida, o modo telefone do computador) ou **no quadro em que a fonte
+  de ícones ainda não carregou** — aí o ícone mede 0 e o rótulo mede solto. O
+  invólucro ficava pregado maior do que a caixa comporta e, com `flexShrink: 0`
+  em todo o caminho, nada encolhia: a sobra virava transbordo para os dois
+  lados.
+
+Duas defesas que existiam **não defendiam nada**: `larguraMaximaDoAtivo` limita
+a *caixa*, não o conteúdo; e `numberOfLines={1}` não corta coisa alguma quando
+o invólucro tem largura fixa maior que o espaço.
+
+#### O conserto, em quatro partes
+
+1. **A medida deixou de ser `width` de leiaute e virou `maxWidth`.** Teto maior
+   que o conteúdo não estica nada; teto menor produz reticências. Nos dois
+   casos quem decide o leiaute volta a ser o conteúdo.
+2. **`flexShrink: 1` e `minWidth: 0` no caminho inteiro** — item, `Pressable`,
+   cápsula e invólucro do rótulo. É o que faz o aperto CHEGAR ao texto, que é o
+   único elemento capaz de responder a ele.
+3. **O espaço do rótulo passou a ser calculado, e não descoberto**, por
+   `planoDaPilula()` em `app/src/tema/pilula.ts` — função pura, sem React.
+4. **Abaixo de um piso de rótulo, só ícones**, nos dois papéis. E re-medição
+   quando o mundo muda (rótulo, escala de fonte, tamanho do ícone, espaço
+   disponível): sem isso a catraca continuaria, só que mais discreta.
+
+#### A conta, escrita
+
+```
+largura de janela necessária = rótulo + 44 × (destinos − 1) + 111
+111 = 2×20 (margem lateral) + 2×6 (respiro da pílula)
+    + 2×14 (respiro da cápsula) + 7 (vão) + 24 (ícone)
+```
+
+Com os piores rótulos de cada papel, medidos no DOM do build publicado
+(`PIOR_ROTULO`: "Ferramentas" = 85 px, "Progresso" = 69 px):
+
+| papel | escala 1,0 | escala 1,3 |
+| --- | --- | --- |
+| nutricionista (3 destinos) | 284 px | **310 px** |
+| paciente (4 destinos) | 312 px | **333 px** |
+
+E é aqui que aparece **o segundo defeito, que não era bug nenhum**: num Android
+em "tamanho de exibição: maior" a largura útil é 320 dp, e o paciente precisa de
+333. Sem o modo só-ícones a barra dele simplesmente não cabia naquele aparelho,
+com ou sem catraca.
+
+O que o app faz em cada largura (ícone de 24 px):
+
+| papel | 320 px | 360 px | 390 px | 412 px |
+| --- | --- | --- | --- | --- |
+| nutricionista, escala 1,0 | rótulo inteiro | inteiro | inteiro | inteiro |
+| nutricionista, escala 1,3 | inteiro | inteiro | inteiro | inteiro |
+| paciente, escala 1,0 | inteiro | inteiro | inteiro | inteiro |
+| paciente, escala 1,3 | **reticências** (77 px de espaço) | inteiro | inteiro | inteiro |
+
+Com o ícone em 32 px (acessibilidade no máximo) e a escala em 1,3, o paciente
+em 320 px passa de reticências para **só ícones** — 69 px de espaço contra um
+piso de 72,8. É o pior caso real, e ele degrada por etapas em vez de
+transbordar.
+
+#### Os testes que faltavam
+
+Nenhum dos 25 arquivos de teste do app renderiza componente, e a conta "o que o
+leiaute precisa × o que a pílula tem" não existia em lugar nenhum — foi por aí
+que o defeito chegou ao ar e lá ficou. `app/src/tema/pilula.test.ts` são 73
+casos: as quatro larguras × dois papéis × duas escalas, cada combinação
+afirmando que (a) a largura pregada nunca passa do espaço disponível —
+inclusive com uma medição absurda de 600 px entrando de propósito, que é a
+catraca simulada; (b) o conteúdo somado nunca é maior do que a caixa; (c)
+faltando espaço, a saída é reticências dentro da bolha; (d) cada vizinho mantém
+os 44 px de alvo. Mais o piso de rótulo e o pior caso real (ícone grande + letra
+grande juntos).
+
+### 2. As quatro gavetas da engrenagem
+
+*"Na engrenagem quero gavetas: Sua conta, Aparência, Acessibilidade, sobre
+nós."* Era uma lista corrida de cartões; viraram quatro `<Gaveta/>`
+(`app/src/ui/gaveta.tsx`), com título, uma linha de resumo visível com a gaveta
+fechada, e seta que diz o estado por **forma** (deitada/em pé), não por cor.
+
+Decisões que valem registro:
+
+- **Gaveta só serve aqui.** Esconder conteúdo atrás de um toque é quase sempre
+  ruim. Em Configurações o balanço se inverte: as seções são independentes
+  (quem veio trocar o tema não quer rolar por cinco controles de
+  acessibilidade) e cada uma é uma pergunta inteira, não um item. Fechadas, as
+  quatro cabem na primeira tela sem rolagem — inclusive com a letra em "muito
+  maior".
+- **Abrem independentes, não em acordeão.** Comparar Aparência com
+  Acessibilidade é a coisa mais provável de se querer fazer, e fechar a
+  anterior viraria vaivém.
+- **Sem animação de altura.** A seta gira com mola e o conteúdo aparece. Animar
+  altura exigiria medir conteúdo que cresce com a fonte do sistema — exatamente
+  o tipo de medição que produziu o defeito da barra nesta mesma rodada.
+- **Uma tela para os dois papéis**
+  (`app/src/funcionalidades/ajustes/tela-de-ajustes.tsx`): as duas rotas de
+  Configurações são cascas de três linhas, e a única diferença é para onde "Sua
+  conta" leva.
+- **"Sobre nós" não existia.** Entrou com o que se procura numa tela dessas: o
+  que é o app (nome vindo da marca, white-label), a ressalva de que ele não
+  diagnostica nem substitui a consulta, a versão instalada, a citação da TACO
+  (exigência da licença: "é permitida a reprodução desde que citada a fonte"),
+  as licenças do software livre que usamos (MIT e SIL OFL) e o caminho real de
+  suporte — a nutricionista. **Nenhuma marca de terceiro na tela, nenhum e-mail
+  inventado.**
+
+### 3. Acessibilidade: quatro chaves que mudam o app, não quatro frases
+
+#### Tamanho das letras — a recusa, e como ela foi resolvida
+
+Este documento tinha **recusado** a chave de texto maior, na Rodada 6, com o
+argumento certo: multiplicar a escala do app pela do aparelho soma duas
+ampliações, e quem já está em 200% chegaria a 260%, perdendo conteúdo
+justamente por ter pedido para ler melhor. O dono pediu assim mesmo. A saída
+não foi ignorar a soma, foi **mudar a operação**:
+
+> O controle do app é um **piso** da escala combinada, nunca um fator.
+> `combinada = min(2,0 ; max(escalaDoAparelho ; escalaEscolhida))`
+
+| aparelho | escolha no app | combinada | o app acrescenta |
+| --- | --- | --- | --- |
+| 1,0 | Maior (1,15) | 1,15 | +15% |
+| 1,0 | Muito maior (1,3) | 1,3 | +30% |
+| 1,3 | Muito maior (1,3) | 1,3 | nada — já estava lá |
+| 2,0 | Muito maior (1,3) | 2,0 | nada |
+| 2,4 | qualquer | 2,0 (teto por papel de texto) | nada |
+
+Ninguém passa do teto combinado e ninguém **encolhe** por mexer aqui. Os dois
+valores oferecidos (1,15 e 1,3) não são arbitrários: 1,3 é o mesmo ponto em que
+o leiaute já empilha (`ESCALA_QUE_EMPILHA`) e o teto do texto de moldura
+(`tetoDeMoldura.aba`) — é a maior ampliação que o leiaute inteiro já sabe
+absorver, com teste. Oferecer 1,6 no app seria oferecer um tamanho que só a
+configuração do sistema sustenta.
+
+O fator chega às 31 telas por `Txt` (o mesmo caminho dos tetos por papel) e a
+tela de Acessibilidade mostra **os dois números** — "em vigor" e "no aparelho"
+—, porque "mexi e não mudou nada" é a pergunta que esta chave inevitavelmente
+cria.
+
+#### Tamanho dos ícones — e por que ele entra na conta da barra
+
+24 → 28 → 32 px. O teto não é estético: **32 é o maior ícone com que a barra
+ainda cabe no aparelho mais estreito com a letra grande junto**, e é isso que o
+teste "o pior caso real" verifica, nos dois papéis e nas quatro larguras. O
+alvo de toque não muda com o ícone (já era 44/48/56); aumentar o desenho não
+aproxima um botão do outro.
+
+#### Alto contraste — paleta inteira, não enfeite
+
+`temasDeAltoContraste` em `app/src/tema/cores.ts`. O que ele muda, medido pela
+fórmula da WCAG sobre os hex (não estimado a olho):
+
+Todos os valores abaixo são sobre o `fundo` do próprio tema:
+
+| papel | claro normal | claro em alto contraste | escuro em alto contraste |
+| --- | --- | --- | --- |
+| `texto` | 16,5:1 | **21:1** (#000000) | **21:1** (#FFFFFF) |
+| `textoFraco` | 5,9:1 | **14,8:1** | **17,9:1** |
+| `textoApagado` | 4,6:1 | **11,7:1** | 13,8:1 (12,1:1 sobre `cartao`) |
+| `principal` | 4,9:1 | **8,1:1** | **13,8:1** |
+| `borda` | 1,2:1 | **6,0:1** | 13,8:1 |
+| `alerta` | 5,1:1 | **8,7:1** | 10,4:1 |
+| `aviso` | 5,7:1 | **8,6:1** | 13,6:1 |
+| `acento` | 5,2:1 | **8,3:1** | 11,5:1 |
+
+Mais três coisas: **nada translúcido** (vidro vira opaco e as três faixas da
+aurora viram a cor do fundo, então o gradiente desaparece em vez de variar o
+contraste do que está por cima — era a única parte do app em que o contraste
+dependia do pixel de baixo); **borda desenhada em tudo** (cartão, campo e
+pílula ganham limite, e não só sombra); e **nenhuma mudança de matiz** — o
+verde continua verde, porque alto contraste não é trocar a marca.
+
+O que ele **não** muda: tamanho, posição, espaçamento e movimento. É só cor, de
+propósito, para quem liga e desliga não precisar reaprender a tela.
+
+#### Destacar o foco
+
+Contorno de 3 px na cor `foco`, com 2 px de afastamento, em botões, chips, abas
+e gavetas (`app/src/ui/foco.ts`). Três detalhes que fazem diferença:
+
+- é `outline`, e não borda: **ligar o modo não desloca um pixel**. De quebra,
+  isso conserta um defeito antigo — `botao.tsx` e `trilho.tsx` usavam
+  `borderWidth: 2` sobre `borderWidth: 0`, então focar um botão empurrava o
+  conteúdo dele;
+- com o modo **desligado**, o anel continua fino e só na web, como sempre foi;
+  com o modo **ligado**, ele vale também no celular, onde o Acesso por Switch e
+  um teclado Bluetooth movem foco de verdade;
+- é uma chave, e não sempre ligado, porque um anel permanente em volta de cada
+  chip deixa a interface nervosa para quem não precisa dele. Quem precisa, liga
+  uma vez — e aí ele é grosso de propósito.
+
+O **assistente por voz** da lista do dono não é desta entrega: é do agente
+funcional, e a decisão dele (ler só o que a pessoa tocar) entra na mesma
+gaveta.
+
+### 4. As duas sobras do fiscal, decididas
+
+**`PALCO_LARGO` foi apagado.** Era exportado, testado e **usado por nenhuma
+tela** — uma promessa que o app nunca cumpriu. Entre aplicar e apagar, apaguei:
+(a) o gráfico não mora sozinho no palco, mora num cartão dentro de uma das duas
+colunas, e alargar o palco para 1320 alargaria a coluna da ação junto, quebrando
+a leitura "causa à esquerda, efeito à direita"; (b) "mais dias visíveis" não é
+a mesma coisa que "mais pixels" — quem precisa de mais dias precisa de outra
+janela de tempo, que é um controle, não 200 px. Se um dia existir um gráfico de
+tela cheia, ele volta como prop de `Screen`, com a tela que o usa no mesmo
+commit.
+
+**`DuasColunas` em 1024, e não em 1200: fica como está, e aqui está o porquê.**
+A proposta falava em "uma coluna abaixo de 1200", mas 1200 é o limiar do
+**rótulo no trilho**, não o da segunda coluna. O que importa é nenhuma das duas
+colunas cair abaixo de 360 px (a largura de um celular), e a conta fecha desde
+1024:
+
+| janela | trilho | respiro | conteúdo | lateral | principal |
+| --- | --- | --- | --- | --- | --- |
+| 1024 px | 76 (só ícone) | 16 + 32 | 900 | 420 | **456** |
+| 1200 px | 240 (com rótulo) | 16 + 32 | 912 | 420 | **468** |
+| 1440 px | 240 | 16 + 32 | 1120 (palco) | 420 | **676** |
+
+Entre 1024 e 1199 o trilho é estreito justamente porque ali a largura é
+disputada, e é isso que mantém a coluna principal em 456 px — mais folgada do
+que a de um celular. Empilhar nessa faixa desperdiçaria 400 px de tela por um
+limiar que fala de outra coisa. (A segunda condição de empilhamento continua
+sendo a fonte ampliada, que agora conta a escala **combinada**: quem escolheu
+letra grande dentro do app recebe o leiaute empilhado junto, e não texto grande
+com leiaute de texto pequeno.)
+
+### Orçamento de desempenho desta rodada
+
+- **Nenhuma animação nova em tela cheia.** A gaveta anima rotação e opacidade,
+  duas propriedades que não disparam leiaute, e fica parada com "reduzir
+  movimento".
+- **A barra ficou mais barata, não mais cara:** saiu uma animação de `width`
+  (que recalcula leiaute a cada quadro) e entrou uma de `maxWidth` sobre
+  conteúdo que já tem tamanho próprio, mais opacidade. O cálculo que decide o
+  desenho virou função pura, chamada uma vez por render, e não um `onLayout`
+  disparando `setState` em cadeia.
+- **O alto contraste custa zero por quadro:** é outra tabela de cores, escolhida
+  na renderização; não há filtro, camada nem recomposição.
+- **Como foi medido:** contraste pela fórmula da WCAG sobre os hex dos tokens; a
+  geometria da barra por 86 casos de teste puro em 320/360/390/412. Quadro por
+  segundo em aparelho continua sem número medido — é a mesma lacuna das rodadas
+  anteriores, e ela não aumentou aqui.
+
+### O que ficou de fora, de propósito
+
+- **Preferência de acessibilidade some no logout.** Ela é guardada na mesma
+  chave da aparência, que `limparTudoDoAparelho()` apaga. Para tema e
+  transparência isso é inofensivo; para quem depende de alto contraste,
+  incomoda. O conserto é uma linha em `estado/`, que é do agente funcional —
+  registrado, não feito aqui.
+- **Nenhum teste renderiza componente, ainda.** O conserto da barra é testado
+  pela conta pura e visto na galeria (seção 12, as duas barras em 320/360/390 na
+  mesma tela); um teste de árvore continua pedido no BOARD.

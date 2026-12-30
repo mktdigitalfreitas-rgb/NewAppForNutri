@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -17,9 +17,12 @@ import {
   ALTURA_DA_PILULA_ENCOLHIDA,
   FOLGA_ABAIXO_DA_PILULA,
   RESPIRO_DA_PILULA,
-  larguraDaPilula,
+  GAP_DO_ROTULO,
+  RESPIRO_DO_ATIVO,
   larguraEncolhidaDaPilula,
+  larguraDoRotuloNaCaixa,
   molaPressao,
+  planoDaPilula,
   raio,
   sombraDoTema,
   tetoDeMoldura,
@@ -27,9 +30,13 @@ import {
   useCores,
   useForma,
   useMovimento,
+  useFonteEscalada,
+  useTamanhoDeIcone,
+  useTextoAmpliado,
 } from '@/tema';
 import type { DestinoDeAba } from './destinos';
 import { PontoDeAviso } from './ponto-de-aviso';
+import { useAnelDeFoco } from './foco';
 import { useBarraParada, useRecolhimentoDaBarra } from './recolhimento';
 import { tato } from './tato';
 
@@ -75,18 +82,29 @@ export function BarraDeAbasEmPilula({
   destinos,
   rotaAtiva,
   onEscolher,
+  larguraDisponivel,
 }: {
   destinos: readonly DestinoDeAba[];
   /** A rota do destino aceso, ou `null` numa tela de dentro. */
   rotaAtiva: string | null;
   onEscolher: (rota: string) => void;
+  /**
+   * A largura em que desenhar, para quem não é a janela inteira.
+   *
+   * Só a galeria passa isto, e é o que torna o defeito desta rodada
+   * VERIFICÁVEL a olho: a barra dos dois papéis desenhada lado a lado em 320,
+   * 360 e 390 px, na mesma tela, sem redimensionar janela nenhuma. Era
+   * exatamente a comparação que ninguém conseguia fazer quando a foto chegou.
+   */
+  larguraDisponivel?: number;
 }) {
   const cores = useCores();
   const areaSegura = useSafeAreaInsets();
   // A largura ÚTIL, e não a da janela: no modo telefone do computador a janela
   // tem 1440 px mas o app tem 412, e uma pílula dimensionada pela janela
   // sairia pelas bordas do aparelho desenhado.
-  const { larguraUtil } = useForma();
+  const { larguraUtil: larguraDaJanela } = useForma();
+  const larguraUtil = larguraDisponivel ?? larguraDaJanela;
   const parada = useBarraParada();
 
   const compartilhado = useRecolhimentoDaBarra();
@@ -95,7 +113,35 @@ export function BarraDeAbasEmPilula({
   const proprio = useSharedValue(0);
   const recolhida = compartilhado ?? proprio;
 
-  const larguraAberta = larguraDaPilula(larguraUtil);
+  // Quanto o texto e o ícone estão ampliados AGORA. Os dois entram na conta da
+  // pílula: letra grande e ícone grande ao mesmo tempo é o pior caso real, e
+  // tem teste (`pilula.test.ts`).
+  const { escala } = useTextoAmpliado();
+  const tamanhoDoIcone = useTamanhoDeIcone();
+
+  /**
+   * O PLANO da pílula, calculado antes de desenhar.
+   *
+   * Aqui estava o defeito que o dono fotografou: o espaço do rótulo não era
+   * calculado, era DESCOBERTO por medição — e a primeira medição virava
+   * largura fixa para sempre. Agora a conta vem pronta de `tema/pilula.ts`,
+   * que é pura e testada em 320/360/390/412, nos dois papéis e nas duas
+   * escalas. O componente não decide mais nada: aplica.
+   *
+   * `rotuloMedido: 0` de propósito — as três respostas que o desenho precisa
+   * (quanto sobra para o rótulo, se vale a pena ter rótulo, qual o teto do
+   * item ativo) não dependem do texto, só da geometria. Cortar a medição pelo
+   * espaço é trabalho do item, logo abaixo.
+   */
+  const plano = planoDaPilula({
+    larguraUtil,
+    destinos: destinos.length,
+    rotuloMedido: 0,
+    escala,
+    icone: tamanhoDoIcone,
+  });
+
+  const larguraAberta = plano.larguraAberta;
   // Encolhida cresce se houver mais destinos: nenhum alvo cai abaixo de 44.
   const larguraEncolhida = larguraEncolhidaDaPilula(destinos.length);
 
@@ -128,16 +174,6 @@ export function BarraDeAbasEmPilula({
       height: interpolate(r, [0, 1], [ALTURA_DA_PILULA, ALTURA_DA_PILULA_ENCOLHIDA]),
     };
   }, [larguraAberta, larguraEncolhida, parada]);
-
-  /**
-   * Teto de largura do item ativo.
-   *
-   * O item ativo tem a largura do seu conteúdo (ícone + rótulo), o que o deixa
-   * crescer junto com a fonte do sistema. O teto existe para que esse
-   * crescimento nunca espreme os outros três abaixo do alvo mínimo de toque.
-   */
-  const larguraMaximaDoAtivo =
-    larguraAberta - RESPIRO_DA_PILULA * 2 - (destinos.length - 1) * toque.minimo;
 
   return (
     <View
@@ -188,7 +224,10 @@ export function BarraDeAbasEmPilula({
               encolhida={encolhida}
               recolhida={recolhida}
               parada={parada}
-              larguraMaxima={larguraMaximaDoAtivo}
+              larguraMaxima={plano.larguraMaximaDoAtivo}
+              espacoParaORotulo={plano.espacoParaORotulo}
+              soIcones={plano.soIcones}
+              tamanhoDoIcone={tamanhoDoIcone}
               onPress={() => onEscolher(destino.rota)}
             />
           ))}
@@ -205,6 +244,9 @@ function ItemDaPilula({
   recolhida,
   parada,
   larguraMaxima,
+  espacoParaORotulo,
+  soIcones,
+  tamanhoDoIcone,
   onPress,
 }: {
   destino: DestinoDeAba;
@@ -213,21 +255,63 @@ function ItemDaPilula({
   recolhida: SharedValue<number>;
   parada: boolean;
   larguraMaxima: number;
+  /** O espaço real que sobra para o rótulo. Nenhuma medição passa disto. */
+  espacoParaORotulo: number;
+  /** Abaixo do piso de rótulo a barra inteira fica só com ícones. */
+  soIcones: boolean;
+  tamanhoDoIcone: number;
   onPress: () => void;
 }) {
   const cores = useCores();
   const movimento = useMovimento();
+  const foco = useAnelDeFoco();
   const escala = useSharedValue(1);
+  // 14 px, ampliados pela chave do app até o teto do rótulo de moldura — o
+  // mesmo teto que `maxFontSizeMultiplier` aplica à escala do aparelho, para
+  // que os dois caminhos parem no mesmo lugar e a conta da pílula continue
+  // valendo.
+  const tamanhoDoRotulo = useFonteEscalada(14, tetoDeMoldura.aba);
 
   /**
    * A largura que o rótulo TEM quando desenhado por inteiro.
    *
-   * Medida uma vez (e de novo se a fonte do sistema mudar) para que o recolher
-   * anime a largura dele até zero. A alternativa — deixar o texto ser espremido
-   * — produz reticências no meio da animação, que é feio e ainda por cima
-   * pisca.
+   * **Aqui morava a catraca.** Este número era usado como `width` de leiaute do
+   * invólucro do rótulo; a partir da primeira medição, o `onLayout` do texto só
+   * podia reportar o número já pregado, e a guarda `if (medida !== largura)`
+   * nunca mais disparava. Medido pequeno (ícone sem fonte ainda, primeiro
+   * quadro) → "Pacient…" para sempre, que é o que está no ar. Medido grande
+   * (janela maior, rotação, tela dividida) → o rótulo vazando da bolha por cima
+   * do vizinho, que é a foto do dono.
+   *
+   * Duas mudanças desfazem isso:
+   *
+   *  1. **A medida não é mais largura de leiaute**, é `maxWidth` — um TETO.
+   *     Teto maior do que o conteúdo não estica nada; teto cortado pelo espaço
+   *     real produz reticências dentro da bolha. Nos dois casos o leiaute
+   *     continua sendo decidido pelo conteúdo, que é quem sabe.
+   *  2. **Re-medimos quando o mundo muda**: rótulo, escala de fonte, tamanho do
+   *     ícone e espaço disponível. Zerar o estado faz o `onLayout` seguinte
+   *     valer de novo — sem isto, a catraca continuaria, só que mais discreta.
    */
   const [larguraDoRotulo, setLarguraDoRotulo] = useState(0);
+  useEffect(() => {
+    setLarguraDoRotulo(0);
+  }, [destino.rotulo, espacoParaORotulo, tamanhoDoIcone, soIcones]);
+
+  /**
+   * O teto do rótulo, já cortado pelo espaço que existe.
+   *
+   * Enquanto ninguém mediu, o teto é o próprio espaço disponível: assim o
+   * primeiro quadro já desenha o rótulo (cortado, se for o caso) em vez de
+   * desenhá-lo solto e corrigir depois. `escala: 1` porque a medição do
+   * `onLayout` JÁ vem ampliada pelo aparelho — multiplicar de novo contaria a
+   * ampliação duas vezes.
+   */
+  const tetoDoRotulo = larguraDoRotuloNaCaixa({
+    rotuloMedido: larguraDoRotulo > 0 ? larguraDoRotulo : espacoParaORotulo,
+    escala: 1,
+    espacoParaORotulo,
+  });
 
   const estiloDeToque = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
 
@@ -235,12 +319,12 @@ function ItemDaPilula({
     const r = parada ? 0 : recolhida.value;
     return {
       opacity: interpolate(r, [0, 0.5], [1, 0], Extrapolation.CLAMP),
-      width:
-        larguraDoRotulo > 0
-          ? interpolate(r, [0, 1], [larguraDoRotulo, 0], Extrapolation.CLAMP)
-          : 'auto',
+      // `maxWidth`, e não `width`: o recolher fecha o teto até zero (o mesmo
+      // efeito visual de antes), mas em nenhum quadro o invólucro pode ficar
+      // MAIOR do que o conteúdo ou do que a caixa.
+      maxWidth: interpolate(r, [0, 1], [tetoDoRotulo, 0], Extrapolation.CLAMP),
     };
-  }, [larguraDoRotulo, parada]);
+  }, [tetoDoRotulo, parada]);
 
   const estiloDaAltura = useAnimatedStyle(() => {
     const r = parada ? 0 : recolhida.value;
@@ -260,13 +344,21 @@ function ItemDaPilula({
   // destinos dá 45,5 px de largura por 44 de altura, as duas dimensões acima
   // do piso de 44. Aberta, o ativo cabe o seu rótulo e os outros dividem o que
   // sobra, nunca abaixo do alvo mínimo.
+  //
+  // `flexShrink: 1` e `minWidth: 0` em TODO o caminho (item, `Pressable`,
+  // cápsula, invólucro do rótulo) é a segunda metade do conserto: antes o
+  // caminho inteiro tinha encolhimento desligado, então, quando o conteúdo
+  // pedia mais do que a caixa tinha, nada cedia e a sobra virava transbordo
+  // para os dois lados — por cima do vizinho e para fora da bolha. Agora o
+  // aperto CHEGA ao texto, que é o único elemento capaz de responder a ele (com
+  // reticências).
   const leiaute = encolhida
     ? { flex: 1, minWidth: 0 }
     : ativo
-      ? { flexGrow: 0, flexShrink: 1, maxWidth: larguraMaxima }
-      : { flex: 1, minWidth: toque.minimo };
+      ? { flexGrow: 0, flexShrink: 1, minWidth: 0, maxWidth: larguraMaxima }
+      : { flex: 1, flexShrink: 1, minWidth: toque.minimo };
 
-  const mostrarRotulo = ativo && !encolhida;
+  const mostrarRotulo = ativo && !encolhida && !soIcones;
 
   return (
     <Animated.View style={[leiaute, estiloDeToque]}>
@@ -276,6 +368,10 @@ function ItemDaPilula({
           destino.aviso && destino.rotuloDoAviso ? destino.rotuloDoAviso : destino.rotulo
         }
         accessibilityState={{ selected: ativo }}
+        // O alvo de toque nunca encolhe junto com o texto: 44 px é piso.
+        style={[{ flexShrink: 1, minWidth: toque.minimo }, foco.estilo]}
+        onFocus={foco.props.onFocus}
+        onBlur={foco.props.onBlur}
         onPressIn={() => {
           escala.value = withSpring(0.96, movimento.mola(molaPressao));
         }}
@@ -293,10 +389,16 @@ function ItemDaPilula({
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: mostrarRotulo ? 7 : 0,
-              paddingHorizontal: mostrarRotulo ? 14 : 0,
+              // Os dois números são os mesmos de `tema/pilula.ts`
+              // (`GAP_DO_ROTULO`, `RESPIRO_DO_ATIVO`): a conta que decide o
+              // espaço e o desenho que o gasta têm de ser o MESMO número, ou a
+              // conta não serve para nada.
+              gap: mostrarRotulo ? GAP_DO_ROTULO : 0,
+              paddingHorizontal: mostrarRotulo ? RESPIRO_DO_ATIVO : 0,
               borderRadius: raio.cheio,
               backgroundColor: ativo ? cores.principalFraco : 'transparent',
+              flexShrink: 1,
+              minWidth: 0,
             },
             estiloDaAltura,
           ]}
@@ -310,20 +412,37 @@ function ItemDaPilula({
           <PontoDeAviso aceso={destino.aviso === true}>
             <Ionicons
               name={ativo ? destino.iconeAtivo : destino.icone}
-              size={24}
+              size={tamanhoDoIcone}
               color={ativo ? cores.principal : cores.textoFraco}
             />
           </PontoDeAviso>
           {mostrarRotulo ? (
-            <Animated.View style={[{ overflow: 'hidden' }, estiloDoRotulo]}>
+            <Animated.View
+              style={[{ overflow: 'hidden', flexShrink: 1, minWidth: 0 }, estiloDoRotulo]}
+            >
               <Text
                 numberOfLines={1}
+                // Reticências, e não corte seco: "Progres…" diz que há mais
+                // palavra ali; "Progres" parece um rótulo errado.
+                ellipsizeMode="tail"
                 maxFontSizeMultiplier={tetoDeMoldura.aba}
                 onLayout={(e) => {
+                  /*
+                    A medição agora é só uma DICA para o teto da animação, e não
+                    mais a largura do leiaute. Ela é lida com a caixa já
+                    limitada, então o que ela reporta é no máximo o espaço
+                    disponível — e, se o mundo mudar, o efeito acima zera o
+                    estado e esta medição vale de novo.
+                  */
                   const medida = Math.ceil(e.nativeEvent.layout.width);
                   if (medida > 0 && medida !== larguraDoRotulo) setLarguraDoRotulo(medida);
                 }}
-                style={{ fontSize: 14, fontWeight: '600', color: cores.principal }}
+                style={{
+                  fontSize: tamanhoDoRotulo,
+                  fontWeight: '600',
+                  color: cores.principal,
+                  flexShrink: 1,
+                }}
               >
                 {destino.rotulo}
               </Text>
