@@ -783,7 +783,19 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
    *    sugerida por nós" — a tela tem de mostrar isso e deixar corrigir.
    *  - `naoReconhecidos` são os alimentos que não estão na base. Eles NÃO
    *    viram item e não entram em conta nenhuma: chutar uma caloria para eles
-   *    seria o silêncio que o PRD §2.4 proíbe.
+   *    seria o silêncio que o PRD §2.4 proíbe. Cada um traz um `motivo`:
+   *    `sem_correspondencia` (nada na base casou com esse texto) ou
+   *    `sobrou_do_pedaco` (casou um alimento, mas estas palavras ficaram de
+   *    fora — "sanduíche de presunto" vira presunto, e "sanduíche" aparece
+   *    aqui). A tela DEVE mostrar os dois, para a pessoa escolher da base ou
+   *    registrar à mão.
+   *  - `incerto: true` é o item que casou POR POUCO: o escore ficou perto do
+   *    limiar, sobrou texto sem casar, ou a quantidade escrita passou do teto
+   *    por item. `motivoDaIncerteza` traz a frase pronta e `confidence` desce
+   *    para `low`. A tela DEVE perguntar antes de somar — errar o alimento é
+   *    esperado numa busca por texto; errar calado não é (achado P7).
+   *  - `incertos` conta esses itens, e `escore` (0 a 1) mostra o quanto o nome
+   *    casou, para não haver mágica.
    *
    * Não gasta cota de IA porque não chama IA (ver `src/analysis/texto.ts`), e
    * por isso funciona também no servidor sem chave — que é o caminho que o
@@ -813,6 +825,11 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
               grams: item.grams,
               source: item.source,
               quantidadeInformada: item.quantidadeInformada,
+              // A incerteza sobre o ALIMENTO não é número: ela vale mesmo com
+              // as calorias desligadas, porque a pergunta continua sendo "é
+              // esse alimento mesmo?".
+              incerto: item.incerto,
+              motivoDaIncerteza: item.motivoDaIncerteza,
             })),
     };
   });

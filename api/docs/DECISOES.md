@@ -760,6 +760,46 @@ número que soa certo, soma no total do dia, e ninguém sabe de onde veio.
 A refeição ("Almoço", "Jantar") é sugerida pelo verbo da frase, e só por ele;
 "comi" não sugere nada, porque quem decide é a pessoa.
 
+### 33.1 Errar o alimento é esperado; errar CALADO não é (achado P7)
+
+O fiscal tentou fazer esta rota inventar caloria e não conseguiu. O que ele
+achou foi pior de outro jeito: ela **errava o alimento em silêncio**.
+
+| O que a pessoa escrevia | O que acontecia |
+| --- | --- |
+| `pão com manteiga e café com leite` | UM item; a manteiga e o café sumiam **sem aparecer em `naoReconhecidos`** |
+| `sanduíche de presunto` | virava um item de outro alimento, e "sanduíche" evaporava |
+| `arroz 250g` | não casava com nada — mas `250 g de arroz` casava |
+| `arroz 10000g` | item chamado "arroz 10000g", com 100 g |
+
+**O que mudou** (nada disso tenta acertar MAIS o alimento; tenta dizer a
+verdade sobre o quanto acertou):
+
+1. **"com" também separa alimentos.** "pão com manteiga" são dois alimentos.
+   Fica em `subdividirPorCom()`, no texto livre, e **não** em
+   `pedacosDoTexto()`: aquela função serve também à lista de compras, e lista
+   de compras errada é problema pior.
+2. **A quantidade é lida no começo OU no fim** do pedaço, e sai do nome nos
+   dois casos (`lerQuantidadeNoFim()`). A unidade é obrigatória no fim:
+   "arroz 2" seria adivinhação.
+3. **O que sobrou do pedaço sem casar aparece.** `naoReconhecidos` ganhou
+   `motivo`: `sem_correspondencia` ou `sobrou_do_pedaco`.
+4. **Casamento fraco vem marcado.** Entre `minFoodMatchScore` (0,55) e
+   `ESCORE_SEGURO` (0,8) o item vem `incerto: true`, com
+   `motivoDaIncerteza` pronto para a tela e `confidence: 'low'` — antes um
+   alimento duvidoso podia viajar como `high` só porque a pessoa escreveu
+   "250 g".
+5. **Quantidade acima do teto por item não é cortada em silêncio**: o item vem
+   `incerto`, dizendo o que foi escrito e o que foi usado.
+6. **Pedaço nenhum é descartado calado.** "café" é ao mesmo tempo um dos
+   verbos que indicam a refeição e um alimento da base: tirar o verbo
+   esvaziava o pedaço, que sumia. Agora a última palavra nunca é tirada.
+
+**O formato mudou, e podia mudar**: nenhuma tela consome a rota ainda. O que a
+tela terá de fazer está escrito no comentário de `POST /me/analyze-text` e em
+`docs/API.md` — em resumo: mostrar `naoReconhecidos` (os dois motivos) e
+**perguntar** antes de somar todo item `incerto`.
+
 ## 34. `CORS_ORIGIN` é reduzido à origem, e o erro é gritado — não é fatal
 
 O site do dono é GitHub Pages em subpasta
@@ -779,6 +819,12 @@ acabar, pela outra porta.
    menos.
 2. `problemasNasOrigens()` denuncia o que foi consertado e o que não deu para
    entender, no log da subida e em `GET /health` (campo `corsAvisos`).
+3. **A lista VAZIA também é denunciada** (achado P8). `CORS_ORIGIN` ausente ou
+   vazia dava `corsOrigens: 0` e `corsAvisos: []` — zero aviso para o estado em
+   que nenhum site consegue falar com a API, e essa é a forma mais provável do
+   apagão: a variável esquecida numa troca de hospedagem. Não é erro em si
+   (quem só usa o aplicativo do celular não precisa de CORS), e o texto do
+   aviso diz isso — mas o silêncio não podia continuar.
 
 **Por que não recusar a subida**, que era a preferência do fiscal: a mesma
 configuração serve a API inteira, inclusive a do paciente que está registrando
@@ -793,3 +839,68 @@ De quebra, o `Vary` do CORS passou a **somar** `Origin` em vez de sobrescrever
 o cabeçalho: hoje ninguém mais escreve `Vary`, mas no dia em que entrar
 compressão (`Vary: Accept-Encoding`) apagá-la seria um defeito caríssimo de
 diagnosticar.
+
+## 35. `/health` confere o ESQUEMA, não só se o banco responde
+
+Em produção `RUN_MIGRATIONS=false` (função de borda; migrar a cada partida a
+frio é trabalho inútil na frente de quem espera a tela). Com as migrações não
+aplicadas, a API subia normal e `/health` respondia
+`{"ok":true,"database":"ok"}` — num banco onde `listMealLogs`, `dayTotals` e
+`adherenceForRange` quebram com `column "deleted_at" does not exist`. Ou seja:
+**nenhuma tela do aplicativo funcionava, e o único endereço que existe para
+diagnosticar a implantação jurava que estava tudo bem.** Já tinha custado caro
+uma vez (o banco na migração 6 com o código pedindo a 8, em 30/12/2026).
+
+`conferirEsquema()` compara `schema_migrations` com as migrações do código —
+a mesma fonte que `runMigrations()` usa para decidir o que aplicar. `/health`
+ganhou um terceiro estado, `esquema-desatualizado`, com `ok: false`, a lista
+do que falta e a frase pronta; o mesmo aviso sai como **erro** no log da
+subida. É consultado a cada chamada, e não guardado da subida, porque as
+migrações são aplicadas com a API no ar: o verde tem de voltar sozinho.
+
+Na mesma linha, `RUN_MIGRATIONS` deixou de ser ignorada quando não há
+`DATABASE_URL` (era `config.runMigrations || !url`). Inofensivo em produção,
+mas uma variável que não faz o que o nome diz é uma armadilha para quem for
+depurar o dia em que ela importar.
+
+## 36. O expurgo das remoções vencidas roda sozinho (achado P6, LGPD)
+
+`expurgarRemocoesVencidas()` tinha **um** chamador: `POST /automations/run`, a
+nutricionista tocando "rodar agora" na tela. Não havia cron em lugar nenhum do
+repositório. Em produção, portanto, "removido é removido" era mentira: a linha
+e a foto ficariam guardadas, invisíveis, indefinidamente — e a paciente da
+profissional que nunca abre aquela tela nunca teria nada apagado. Isso é o
+art. 18 da LGPD, não uma conveniência.
+
+**Por que não um cron de verdade.** A API é uma função: só existe enquanto
+responde. Não há processo vivo onde pendurar um `setInterval`, e onde houvesse
+(contêiner com réplicas) cada réplica rodaria o seu. Então o batimento vem do
+único evento garantido: **uma requisição qualquer**. No máximo uma consulta por
+minuto e por processo (memória), com o banco guardando a hora da última corrida
+(`maintenance_jobs`, migração 13). A tomada do serviço é um `UPDATE`
+condicionado com `RETURNING`: dois processos tentando, um ganha; corrida que
+morreu no meio é retomada depois de 15 min.
+
+**A fila de fotos** (`photo_deletions`, migração 13). Apagar a linha (Postgres)
+e apagar o arquivo (Storage) são dois sistemas, e entre um e outro o processo
+pode ser congelado. Antes, uma falha do armazenamento deixava a foto **órfã**
+no balde para sempre: sem nenhuma linha apontando para ela, ninguém saberia
+que ela existe — e é uma foto de comida de uma pessoa identificada. Agora a
+fila é escrita na mesma passagem que apaga a linha, e a entrada só sai quando
+o armazenamento confirma. O que falha conta a tentativa, vai para o fim da
+fila e é retentado.
+
+**Reforço opcional, se o dono quiser que o relógio não dependa de tráfego
+nenhum:** um ping externo horário em `GET /health` (UptimeRobot, cron-job.org)
+ou `pg_cron` + `pg_net` no Supabase chamando o mesmo endereço. Nada disso é
+necessário para a regra valer — é só para o caso de uma API sem nenhum acesso
+por semanas.
+
+## 37. Teto no que o paciente grava sem revisão
+
+`POST /me/shopping-list/check` aceitava chave de item de qualquer tamanho e
+semana qualquer: um paciente podia gravar linhas sem teto em `shopping_checks`
+— cada uma pequena, mas sem fim. Agora a chave tem limite de tamanho, a semana
+tem de ser uma segunda-feira dentro de uma janela em volta de hoje, e há um
+teto de marcações por semana. Nenhuma lista de compras de verdade chega perto
+desses números; o que chega é quem está enchendo a tabela de propósito.
