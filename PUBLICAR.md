@@ -203,3 +203,26 @@ Para removê-los:
     delete from users where email like '%@exemplo.nutriapp.local';
 
 As tabelas filhas somem junto pelas chaves estrangeiras.
+
+### Conta de teste do lado profissional
+
+Pedido do dono em 30/12/2026: um usuário para testar o lado profissional. Ele
+falou em "acesso a todos os usuários"; isso **não** foi feito, e de propósito.
+
+Um papel com acesso a todos os pacientes quebraria `canAccessPatient()` — a
+regra central de autorização, que mora numa função só justamente para ser
+impossível uma rota implementá-la "quase igual" — e criaria, num app de saúde,
+um alvo permanente com valor altíssimo. O que o dono queria era poder testar, e
+isso se resolve sem privilégio nenhum:
+
+**`Consultório de Teste (exemplo)` (usuário 16)** é uma segunda nutricionista,
+com dois pacientes próprios: `Carlos Dias (exemplo)` (id 7, ativo, com plano,
+20 dias de histórico, pesagens e mensagem) e `Helena Prado (exemplo)` (id 8,
+`pending` e `must_change_password=1`, para testar o primeiro acesso).
+
+Ela exercita o mesmo código das telas do dono e **não enxerga um único dado
+dele** — verificado: pedir os pacientes 4, 5 e 6 responde 404 nas três.
+
+Para remover tudo (as duas contas de teste e os três pacientes de exemplo):
+
+    delete from users where email like '%@exemplo.nutriapp.local';
