@@ -4,7 +4,7 @@
 
 # API do NutriApp
 
-**73 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
+**81 rotas.** Servidor Fastify em `api/`, Postgres (Supabase em produção,
 Postgres embutido em desenvolvimento). Endereço local: `http://localhost:3333`.
 
 ## Como falar com ela
@@ -82,6 +82,7 @@ Tudo que o paciente vê do próprio dado. Nenhuma destas rotas aceita um id de o
 | `POST` | `/me/messages` | paciente |
 | `POST` | `/me/milestones/:code/seen` | paciente |
 | `GET` | `/me/plan` | paciente |
+| `GET` | `/me/plan/conclusao` | paciente |
 | `GET` | `/me/progress` | paciente |
 | `POST` | `/me/push-token` | paciente |
 | `GET` | `/me/reminders` | paciente |
@@ -132,6 +133,20 @@ Lista de pacientes, ficha, plano, rotina, aderência, diário, relatório, mensa
 | `PATCH` | `/patients/:id/settings` | nutricionista |
 | `GET` | `/quick-replies` | nutricionista |
 | `PUT` | `/quick-replies` | nutricionista |
+
+### Importar o plano de um PDF
+
+O plano pronto, feito fora do app, lido e transcrito. O resultado é sempre um **rascunho**: ele só entra em vigor em `/aprovar`, depois de a nutricionista revisar. O PDF original fica guardado e sai em `/arquivo`, para conferir a transcrição contra a fonte. O que o documento diz do paciente (nome, idade, profissional que assina) é **conferência** e nunca escreve no cadastro — a resposta avisa quando o nome do PDF não parece o do paciente. PDF cujo miolo é imagem é recusado com `422` e uma frase honesta, nunca transcrito como plano vazio.
+
+| método | caminho | quem pode |
+| --- | --- | --- |
+| `GET` | `/patients/:id/plan-imports` | nutricionista |
+| `POST` | `/patients/:id/plan-imports` | nutricionista |
+| `DELETE` | `/patients/:id/plan-imports/:importId` | nutricionista |
+| `GET` | `/patients/:id/plan-imports/:importId` | nutricionista |
+| `PATCH` | `/patients/:id/plan-imports/:importId` | nutricionista |
+| `POST` | `/patients/:id/plan-imports/:importId/aprovar` | nutricionista |
+| `GET` | `/patients/:id/plan-imports/:importId/arquivo` | nutricionista |
 
 ### Tabela de alimentos
 

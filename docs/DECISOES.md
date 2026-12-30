@@ -818,3 +818,87 @@ mudança em `src/ui/barra-de-abas.tsx`, então foi pedida ao designer no BOARD.
 com `EXPO_PUBLIC_MEDIR_ABERTURA=1` imprime `ABERTURA fontes <ms>` e
 `ABERTURA primeira-tela <ms>` no `adb logcat`. Se `fontes` vier antes de
 `primeira-tela`, o intervalo é zero — a pílula nunca apareceu sem ícone.
+
+---
+
+## Importar o plano de um PDF: onde ele é lido, e o que sobra sem resposta
+
+**Contexto.** O plano alimentar chega pronto, feito fora do aplicativo, em
+PDF. A nutricionista quer que o app leia o arquivo e transforme aquilo em
+plano. O formato é de um consultório, mas o próximo arquivo virá de outro,
+provavelmente do mesmo programa gerador com outra marca em cima.
+
+### 1. O PDF é lido no servidor, na própria borda, sem biblioteca
+
+A API roda numa função de borda em Deno, e a primeira dúvida honesta era se
+daria. **Dá, com folga, e aqui estão os números** (medidos nesta máquina,
+Node 22, mediana de 12 leituras):
+
+| arquivo | tamanho | ler + transcrever |
+| --- | --- | --- |
+| exemplo A (4 variantes, 2 páginas) | 9 KB | 4 ms |
+| exemplo B (2 variantes, 1 página) | 4 KB | 2 ms |
+| plano real (4 páginas, miolo em imagem) | 1,8 MB | 25 ms |
+| explicação real | 171 KB | 19 ms |
+
+O leitor é escrito à mão e custa **20 KB minificados** (30 KB contando
+transcrição, cabeçalho e conclusão); o pacote publicado passou de 139 KB
+para 190 KB. A alternativa de prateleira, `pdfjs-dist`, passa de 1 MB, puxa
+`canvas` e não é feita para rodar inteira em borda — pelo tamanho do pacote,
+que é baixado do Storage a cada partida a frio, seria trocar 25 ms de
+processamento por segundos de download.
+
+Não sou ingênuo quanto ao custo: um leitor próprio cobre o PDF que me
+mostraram, não o PDF que existe. Ele entende fluxos Flate, objetos em
+`ObjStm`, preditor PNG, `ToUnicode` e larguras de glifo. Não entende PDF
+cifrado, fontes com codificação exótica nem texto em imagem — e **recusa**
+cada um desses casos por nome, em vez de devolver meio plano.
+
+### 2. O PDF original fica no Postgres, em `bytea`, e não no balde de fotos
+
+Quando a transcrição estiver errada — e vai estar —, alguém vai querer
+conferir com a fonte. Guardar só o texto extraído seria perder a prova.
+Ficou em `plan_imports.file_bytes`, com teto de 8 MB, pelo mesmo motivo que
+as migrações são código: um lugar a menos para a cópia de segurança
+esquecer. O balde de fotos tem ciclo de expurgo próprio, pensado para foto
+de refeição, e um plano alimentar não pode sumir junto.
+
+### 3. Os dois exemplos reais que motivaram a função são RECUSADOS
+
+Isto precisa estar escrito, porque parece defeito e não é.
+
+Os dois PDFs que o dono enviou foram feitos num programa de desenho e
+exportados com **o miolo rasterizado**: cada página de plano é uma imagem de
+página inteira a 150 ppi. Ferramenta nenhuma de leitura de texto tira dali o
+nome de um alimento — `pdftotext` extrai só os quatro títulos; o meu leitor
+acha 66 letras em 4 páginas. A explicação tem camada de texto e é lida
+inteira, mas os **macros estão dentro de um gráfico**, que também é imagem.
+
+Decisão: **recusar com uma frase que diz o que houve e o que fazer**, nunca
+devolver um rascunho quase vazio. Um plano com duas palavras dentro,
+aprovado num dia corrido, é comida errada no prato de alguém; uma recusa
+clara custa um aborrecimento.
+
+O caminho para destravar não é meu, é de quem gera o arquivo: exportar com
+texto selecionável (no programa que fizeram, "PDF padrão" em vez de imagem
+achatada). Se o consultório não puder mudar isso, a saída é reconhecimento
+óptico — que é outra rodada, outro custo e outra conversa, porque OCR de
+tabela de dieta erra número, e número errado aqui é grama de comida.
+
+### 4. Os macros ficam em branco quando estão num gráfico
+
+Mesma regra, versão pequena: a conclusão mostra a meta de água e o texto, e
+os campos de caloria e macro saem nulos com a frase "esses números
+costumam estar dentro de um gráfico, que é imagem — digite-os à mão". E o
+"déficit calórico de 700 kcal" **não** é tomado pela meta do dia.
+
+### 5. O cabeçalho do PDF nunca escreve no cadastro
+
+O arquivo traz nome, idade e o profissional que assina — de outra pessoa,
+e os arquivos se chamam todos "plano.pdf". Importar o arquivo errado na
+ficha errada é o erro mais provável do mundo real e o mais grave. Portanto o
+cabeçalho é **conferência**: a resposta diz "este PDF diz ser de Fulano, 34
+anos" e avisa quando o nome não parece o do paciente, e nenhum campo dele
+toca a ficha. O nutricionista que assina o documento fica guardado como
+autoria do documento, separado do `registeredBy` do perfil, que é quem
+cadastrou no app.

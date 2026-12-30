@@ -59,6 +59,18 @@ const DESCRICOES = {
       'import:foods`. É o que dá o nutriente de cada item: a IA diz o que é e quantos ' +
       'gramas, a tabela diz o resto.',
   },
+  'plano-importado.ts': {
+    titulo: 'Importar o plano de um PDF',
+    texto:
+      'O plano pronto, feito fora do app, lido e transcrito. O resultado é sempre um ' +
+      '**rascunho**: ele só entra em vigor em `/aprovar`, depois de a nutricionista ' +
+      'revisar. O PDF original fica guardado e sai em `/arquivo`, para conferir a ' +
+      'transcrição contra a fonte. O que o documento diz do paciente (nome, idade, ' +
+      'profissional que assina) é **conferência** e nunca escreve no cadastro — a ' +
+      'resposta avisa quando o nome do PDF não parece o do paciente. PDF cujo miolo é ' +
+      'imagem é recusado com `422` e uma frase honesta, nunca transcrito como plano ' +
+      'vazio.',
+  },
   'photos.ts': {
     titulo: 'Fotos das refeições',
     texto:
@@ -94,7 +106,15 @@ for (const rota of rotas) {
   porArquivo.set(rota.arquivo, lista);
 }
 
-const ORDEM = ['auth.ts', 'me.ts', 'patients.ts', 'foods.ts', 'photos.ts', 'app.ts'];
+const ORDEM = [
+  'auth.ts',
+  'me.ts',
+  'patients.ts',
+  'plano-importado.ts',
+  'foods.ts',
+  'photos.ts',
+  'app.ts',
+];
 const linhas = [
   '<!-- GERADO por scripts/gerar-api-md.mjs. Não edite à mão: o `npm run check`',
   '     compara este arquivo com o que sai do código e reprova se divergir.',
