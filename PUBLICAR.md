@@ -212,6 +212,30 @@ e compare com as versões em `api/src/db/migrations.ts`. Se faltar alguma, apliq
 o SQL dela (é tudo idempotente, com `IF NOT EXISTS`) e registre a linha em
 `schema_migrations`.
 
+#### A armadilha: aplicar o DDL pelo painel NÃO registra a migração
+
+O SQL Editor do painel do Supabase executa o DDL e **não escreve nada em
+`schema_migrations`** — quem escreve essa linha é `runMigrations()`, que lá não
+roda (`RUN_MIGRATIONS=false`). Em 30/12/2026 as migrações 11, 12 e 13 foram
+aplicadas assim e tiveram de ser inseridas à mão depois.
+
+Então, toda vez que colar DDL no painel, cole a linha de registro junto, na
+mesma execução:
+
+```sql
+begin;
+  -- …o DDL da migração 14, copiado de api/src/db/migrations.ts…
+  insert into schema_migrations (version, name)
+  values (14, 'nome_da_migracao')
+  on conflict (version) do nothing;
+commit;
+```
+
+Sem isso o banco fica **certo e mentindo**: as colunas existem, mas o `/health`
+responde `esquema-desatualizado` e manda você aplicar de novo o que já está
+aplicado. O registro não é burocracia — é a única fonte que `runMigrations()` e
+`conferirEsquema()` consultam, e as duas precisam concordar.
+
 **Desde 30/12/2026 o `/health` faz essa conferência sozinho.** Com o banco
 atrás do código ele responde:
 
@@ -239,9 +263,22 @@ painel.** Para conferir:
     select * from maintenance_jobs;          -- quando foi a última limpeza
     select count(*) from photo_deletions;    -- fotos esperando o armazenamento (normal: 0)
 
-Se um dia você quiser que o relógio não dependa de ter tráfego, dá para apontar
-um monitor gratuito (UptimeRobot, cron-job.org) para `GET /health` de hora em
-hora — isso basta, porque qualquer requisição serve de batimento. **É opcional.**
+**Aponte um monitor gratuito para `GET /health`, de hora em hora.** UptimeRobot,
+cron-job.org, Better Stack — qualquer um serve, no plano grátis. Ele faz três
+coisas de uma vez: avisa por e-mail quando a API cai, serve de batimento para a
+manutenção no consultório sem tráfego, e mantém uma instância morna (tira a
+partida a frio da frente do primeiro paciente do dia). Alerte em resposta
+diferente de 200 e, se o monitor souber ler JSON, também em `ok: false` — o
+esquema desatualizado devolve 200 de propósito, para um monitor que só olha o
+código HTTP não achar que a API caiu.
+
+O passo a passo, os estados do `/health` e o que fazer quando alguém reclama
+estão em **`docs/OPERACAO.md`**.
+
+**A requisição que dispara a manutenção não espera por ela.** Enquanto esperava,
+um `GET /health` chegou a levar 6 s por ter calhado de ser o primeiro depois da
+hora com a fila de fotos cheia — e o candidato mais provável a esse azar é o
+próprio monitor.
 
 ### Dados de exemplo na conta do dono
 
