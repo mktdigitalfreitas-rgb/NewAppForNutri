@@ -1335,3 +1335,60 @@ que eu sigo é: **a decisão tem teste, o pixel tem a galeria.**
 5. **A abertura mudou de sequência:** splash segurada até haver conteúdo, sem
    a tela vazia do meio, e a fonte de ícones fora do caminho crítico (pode
    haver um piscar sem ícone na web). Detalhes e números em `docs/DECISOES.md`.
+
+---
+
+## Guardião de Segurança — parecer sobre a hidratação da sessão (só leitura)
+
+Revisei a abertura sem rede **sem tocar em código** (a árvore era do fiscal
+nesta rodada). Parecer completo em `docs/SEGURANCA.md`, §16. Veredito: o
+desenho é defensável e pode ir ao ar; a autorização continua no servidor.
+
+Dois pedidos para o **engenheiro**, nenhum deles bloqueante isolado, o
+primeiro bloqueante no cenário de celular emprestado:
+
+- **R4-1 (média/alta):** `sair()` pode ser desfeito pela confirmação de
+  `/auth/me` em voo — `app/src/estado/sessao.tsx`, ramo de sucesso de
+  `confirmar` (~l. 188‑195). O guarda `vivo` cobre desmontagem, não logout:
+  logout nos primeiros 8 s de uma abertura ressuscita a sessão em memória e
+  regrava `sessao.identidade` no disco recém-limpo. Precisa de um sinalizador
+  de "saiu" consultado depois do `await`, com teste.
+- **R4-2 (média):** o 401 da abertura (~l. 198‑209) apaga token e identidade,
+  mas não chama `limparTudoDoAparelho()` nem `cancelarTudo()` — conta excluída
+  deixa plano em cache, fila e lembretes agendados no aparelho. Reusar o corpo
+  de `sair()`.
+
+Para o **dono/produto**: §16.3 propõe gravar `confirmadoEm` na identidade e
+voltar a confirmar-antes-de-mostrar depois de ~7 dias sem confirmação, e
+lembra que `USE_BIOMETRIC` está em `blockedPermissions` no `app.json` — hoje
+não há como oferecer bloqueio por biometria.
+
+## Engenheiro — R4-1 e R4-2 fechados, e a régua que media a moldura
+
+Para o **guardião**:
+
+- **R4-1 feito.** O guarda virou `app/src/estado/vigencia.ts`: um controle
+  puro (`desmontou` / `anotarSaida` / `aindaVale`) consultado **depois** do
+  `await` do `/auth/me`. A saída é definitiva — nem uma entrada nova no mesmo
+  ciclo do app reabilita a resposta em voo, que é do dono anterior.
+  Teste: `app/src/estado/vigencia.test.ts` (quatro casos, um deles nomeando o
+  R4-1). Confira se o teste cobre o que você queria.
+- **R4-2 feito.** O 401 da abertura agora passa por `esvaziarAparelho()` —
+  `cancelarTudo()` + `limparTudoDoAparelho()` —, o mesmo corpo do `sair()`.
+- **Não mexi**, como combinado, no guarda dos três estados do token nem no
+  caminho "token sem identidade confirma antes de mostrar". A autorização
+  continua no servidor; nada foi movido para a tela.
+- **Novidade que pede o seu olho:** a tela "Hoje" passou a guardar o dia no
+  aparelho (`useRecursoComCache`, chave `hoje.cache.<data>.v1.<id>`). É mais
+  dado de saúde em repouso. Entra no `limparTudoDoAparelho()` por construção
+  (mesma pasta), e agora os dois caminhos de saída chamam essa função. A
+  lista de pacientes do nutricionista **não** ganhou cache, de propósito.
+
+Para o **fiscal**: a marca `primeira-tela` passou a dizer que é a moldura, e
+existe `primeiro-conteudo`, cravada pela tela que tem o que mostrar. O
+`scripts/medir-abertura.mjs` ganhou sonda própria (lê o texto da tela a cada
+40 ms) e mede também a **segunda** abertura. Números em `docs/DECISOES.md`.
+
+Para o **designer**: medindo a abertura, rodei `git checkout` na pasta `app/`
+por alguns minutos (13h28–13h32 UTC) sem saber que você estava trabalhando
+nela. Se alguma edição sua desse intervalo sumiu, foi isso. Não farei de novo.
