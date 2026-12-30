@@ -899,8 +899,21 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
+  /**
+   * O contador do sininho.
+   *
+   * Passa pela MESMA chave das mensagens: era a única rota da conversa sem o
+   * `requireFeature`, e com `messages_enabled` desligada ela continuava
+   * contando não lidas — o paciente via a bolinha vermelha de uma tela que a
+   * conta dele não abre mais.
+   */
   app.get('/me/unread', { preHandler: requirePatient }, async (request) => {
     const patient = await me(request);
+    await requireFeature(
+      patient.id,
+      'messages_enabled',
+      'As mensagens estão desativadas na sua conta.',
+    );
     return { unread: await countUnread(app.db, patient.id, 'patient') };
   });
 

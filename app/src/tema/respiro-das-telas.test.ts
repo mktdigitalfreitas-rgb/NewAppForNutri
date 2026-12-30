@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -21,16 +22,24 @@ import { describe, expect, it } from 'vitest';
 
 const RAIZ_DAS_ROTAS = join(__dirname, '..', '..', 'app');
 
+/**
+ * A varredura desce em SUBPASTA.
+ *
+ * Sem `recursive`, uma tela em `(paciente)/refeicao/nova.tsx` passava calada —
+ * e o projeto já usa subpasta em rota. O teste parecia cobrir o grupo de abas
+ * inteiro e cobria só o primeiro nível.
+ */
+function varrer(dir: string, rotulo: string): { arquivo: string; fonte: string }[] {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((nome) => nome.endsWith('.tsx') && !nome.endsWith('_layout.tsx'))
+    .map((nome) => ({
+      arquivo: `${rotulo}/${nome.split(sep).join('/')}`,
+      fonte: readFileSync(join(dir, nome), 'utf8'),
+    }));
+}
+
 function telasDe(...pastas: string[]): { arquivo: string; fonte: string }[] {
-  return pastas.flatMap((pasta) => {
-    const dir = join(RAIZ_DAS_ROTAS, pasta);
-    return readdirSync(dir)
-      .filter((nome) => nome.endsWith('.tsx') && nome !== '_layout.tsx')
-      .map((nome) => ({
-        arquivo: `${pasta}/${nome}`,
-        fonte: readFileSync(join(dir, nome), 'utf8'),
-      }));
-  });
+  return pastas.flatMap((pasta) => varrer(join(RAIZ_DAS_ROTAS, pasta), pasta));
 }
 
 /** As telas que vivem debaixo da pílula: tudo o que está nos dois grupos de abas. */
@@ -39,9 +48,39 @@ const comPilula = telasDe('(paciente)', '(nutricionista)');
 const semPilula = telasDe('entrada', 'paciente/[id]');
 
 describe('o vão de baixo das telas', () => {
+  /*
+    Os números são os de hoje: 17 telas de aba e 11 sem aba. São um piso de
+    sanidade — se o caminho das rotas mudar, a varredura vem vazia e todos os
+    outros testes deste arquivo passam sem olhar nada. Quem apagar uma tela de
+    propósito baixa o número junto, conscientemente.
+  */
   it('a varredura encontrou as telas (se vier vazia, o caminho mudou)', () => {
     expect(comPilula.length).toBeGreaterThanOrEqual(17);
-    expect(semPilula.length).toBeGreaterThanOrEqual(10);
+    expect(semPilula.length).toBeGreaterThanOrEqual(11);
+  });
+
+  /**
+   * A varredura desce em subpasta — conferido de verdade, não de olho.
+   *
+   * Enquanto nenhuma rota de aba usava subpasta, trocar `recursive` por nada
+   * não fazia diferença nenhuma aqui, e a primeira tela aninhada entraria no
+   * app sem ninguém conferir o vão dela. Este caso monta a situação.
+   */
+  it('enxerga a tela que mora em subpasta', () => {
+    const raiz = mkdtempSync(join(tmpdir(), 'respiro-'));
+    try {
+      mkdirSync(join(raiz, 'refeicao'), { recursive: true });
+      writeFileSync(join(raiz, 'index.tsx'), '<Tela>');
+      writeFileSync(join(raiz, 'refeicao', '_layout.tsx'), 'layout');
+      writeFileSync(join(raiz, 'refeicao', 'nova.tsx'), 'tela solta, sem moldura');
+      const achadas = varrer(raiz, '(grupo)').map((t) => t.arquivo);
+      expect(achadas).toContain('(grupo)/refeicao/nova.tsx');
+      expect(achadas).toContain('(grupo)/index.tsx');
+      // `_layout.tsx` fica de fora em qualquer nível: layout não é tela.
+      expect(achadas).not.toContain('(grupo)/refeicao/_layout.tsx');
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
+    }
   });
 
   it('toda tela de aba usa a moldura, que é quem reserva o espaço da pílula', () => {
@@ -75,6 +114,38 @@ describe('o vão de baixo das telas', () => {
     for (const { arquivo, fonte } of [...comPilula, ...semPilula]) {
       expect(fonte.includes('paddingBottom'), `${arquivo} escreve o vão na mão`).toBe(false);
     }
+  });
+
+  /**
+   * A área segura do topo entra UMA vez.
+   *
+   * `<SafeAreaView>` sem `edges` reserva os quatro lados; como a moldura já
+   * cuida do rodapé e do vão da pílula, o topo acabava somado duas vezes e o
+   * conteúdo descia. Era o caso do ramo "sem dados" de "Hoje" — o estado que
+   * quase nunca aparece em desenvolvimento, e por isso ninguém via.
+   */
+  it('toda tela de aba declara edges={[\'top\']} na área segura', () => {
+    for (const { arquivo, fonte } of comPilula) {
+      const todas = fonte.match(/<SafeAreaView[^>]*>/g) ?? [];
+      for (const tag of todas) {
+        expect(tag.includes("edges={['top']}"), `${arquivo}: ${tag}`).toBe(true);
+      }
+    }
+  });
+
+  /**
+   * A porta da Conversa existe em TODOS os estados da tela.
+   *
+   * "Hoje" tinha o botão só no ramo com conteúdo: sem internet, a pessoa caía
+   * numa tela de erro sem como falar com a nutricionista. O cabeçalho agora
+   * nasce antes do `if (!dados)`, e isto trava a montagem única.
+   */
+  it('"Hoje" monta o cabeçalho com a Conversa antes do ramo sem dados', () => {
+    const fonte = comPilula.find((t) => t.arquivo === '(paciente)/index.tsx')!.fonte;
+    expect(fonte.indexOf('<BotaoDeConversa')).toBeLessThan(fonte.indexOf('if (!dados)'));
+    // Um só: o cabeçalho é montado uma vez e usado nos dois ramos.
+    expect((fonte.match(/<BotaoDeConversa/g) ?? []).length).toBe(1);
+    expect((fonte.match(/\{cabecalho\}/g) ?? []).length).toBe(2);
   });
 
   it('os três estados de "Hoje" passam todos pela mesma moldura', () => {

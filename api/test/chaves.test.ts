@@ -150,7 +150,14 @@ describe('as chaves de recurso', () => {
     expect(enviar.status).toBe(403);
     const ler = await chamar(h.app, 'GET', '/me/messages', { token: joao.token });
     expect(ler.status).toBe(403);
+    // O contador do sininho é da MESMA função: era a única rota da conversa
+    // sem a chave, e continuava contando não lidas de uma tela que a conta já
+    // não abre.
+    const naoLidas = await chamar(h.app, 'GET', '/me/unread', { token: joao.token });
+    expect(naoLidas.status).toBe(403);
     await chave('messagesEnabled', true);
+    const depois = await chamar(h.app, 'GET', '/me/unread', { token: joao.token });
+    expect(depois.status).toBe(200);
   });
 
   it('measurementsEnabled desligado recusa registrar medidas', async () => {

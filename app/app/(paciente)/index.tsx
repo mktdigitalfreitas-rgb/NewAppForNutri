@@ -118,12 +118,60 @@ export default function Hoje() {
     }
   }
 
+  const ehHoje = data === hojeNoAparelho();
+
+  /*
+    O CABEÇALHO NASCE ANTES DO RAMO SEM DADOS.
+
+    Ele é quem leva o botão de Conversa, e ficava só no ramo com conteúdo:
+    quem abria o app sem internet, ou com o servidor fora, caía numa tela de
+    erro SEM porta nenhuma para falar com a nutricionista — e é exatamente
+    quem mais quer perguntar alguma coisa. A Conversa tem cache próprio e
+    mensagem em fila (spec 03), então ela funciona justamente nesse estado.
+  */
+  const cabecalho = (
+    <View style={{ gap: espaco.xs }}>
+      {/*
+        O botão de Conversa está aqui pelo mesmo motivo que está nas outras
+        telas de destino (Rodada 7): ela saiu da barra de abas. "Hoje" é a
+        tela mais aberta do app, e era a única em que a Conversa não tinha
+        porta nenhuma.
+      */}
+      <Linha gap={espaco.md} style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Linha gap={espaco.md} style={{ flexShrink: 1 }}>
+          <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {ehHoje
+              ? t('comum.olaNome', { nome: primeiroNome(usuario?.name ?? '') })
+              : dataRelativa(data)}
+          </Txt>
+          {/* Etiqueta de papel: diz de que lado do app a pessoa está. */}
+          <Badge texto={t('comum.papelPaciente')} tom="principal" />
+        </Linha>
+        <BotaoDeConversa />
+      </Linha>
+      {/*
+        A CORRENTE SAIU DAQUI (spec 04).
+
+        Os "dias seguidos" eram a primeira coisa que o paciente via, com
+        chama e tudo — e um dia perdido virava o assunto da tela. Agora a
+        contagem é informação secundária em Progresso, sem cor de alerta
+        quando é interrompida, e o que aparece aqui é o reconhecimento do
+        ACUMULADO, que não zera.
+      */}
+      <Txt cor="fraco">{dataRelativa(data)}</Txt>
+    </View>
+  );
+
   // Indicador de carregamento só quando não há NADA para mostrar.
   if (carregando && !dados) return <Carregando />;
   if (!dados) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
+      // `edges={['top']}`: esta era a única tela de aba sem a borda declarada,
+      // e aí a área segura do topo entrava duas vezes (a moldura já reserva a
+      // dela), empurrando o conteúdo para baixo só neste estado.
+      <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
         <Tela>
+          {cabecalho}
           {/* Primeira abertura sem internet: não há o que guardar ainda. */}
           {semRede ? (
             <Vazio
@@ -158,7 +206,6 @@ export default function Hoje() {
   const mostrandoCache = origem === 'cache' && semRede;
   const resumo = aparenciaDaAderencia(dados.adherence.state, cores);
   const cumpridas = dados.plan.filter((r) => otimista[r.id] ?? r.done).length;
-  const ehHoje = data === hojeNoAparelho();
 
   /*
     A refeição da vez, que ganha contorno verde: a primeira ainda não cumprida,
@@ -181,37 +228,8 @@ export default function Hoje() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
-        {/* Cabeçalho */}
-        <View style={{ gap: espaco.xs }}>
-          {/*
-            O botão de Conversa está aqui pelo mesmo motivo que está nas outras
-            telas de destino (Rodada 7): ela saiu da barra de abas. "Hoje" é a
-            tela mais aberta do app, e era a única em que a Conversa não tinha
-            porta nenhuma.
-          */}
-          <Linha gap={espaco.md} style={{ alignItems: 'center', justifyContent: 'space-between' }}>
-            <Linha gap={espaco.md} style={{ flexShrink: 1 }}>
-              <Txt tipo="titulo" style={{ flexShrink: 1 }} numberOfLines={1}>
-                {ehHoje
-                  ? t('comum.olaNome', { nome: primeiroNome(usuario?.name ?? '') })
-                  : dataRelativa(data)}
-              </Txt>
-              {/* Etiqueta de papel: diz de que lado do app a pessoa está. */}
-              <Badge texto={t('comum.papelPaciente')} tom="principal" />
-            </Linha>
-            <BotaoDeConversa />
-          </Linha>
-          {/*
-            A CORRENTE SAIU DAQUI (spec 04).
-
-            Os "dias seguidos" eram a primeira coisa que o paciente via, com
-            chama e tudo — e um dia perdido virava o assunto da tela. Agora a
-            contagem é informação secundária em Progresso, sem cor de alerta
-            quando é interrompida, e o que aparece aqui é o reconhecimento do
-            ACUMULADO, que não zera.
-          */}
-          <Txt cor="fraco">{dataRelativa(data)}</Txt>
-        </View>
+        {/* Cabeçalho (montado antes do ramo sem dados, que também o usa). */}
+        {cabecalho}
 
         {/*
           Sem internet, com o dia guardado: a tarja conta a verdade (de quando
