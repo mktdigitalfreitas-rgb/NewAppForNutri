@@ -27,6 +27,7 @@
  * faz é inventar: um número de caloria errado no plano de alguém é pior que
  * um campo vazio, porque o campo vazio a pessoa vê.
  */
+import { esconderNumerosDeDieta } from '../lib/numeros-de-dieta.js';
 import type { Linha } from './colunas.js';
 
 export interface ConclusaoDoPlano {
@@ -199,24 +200,27 @@ export function lerConclusao(linhas: Linha[]): ConclusaoDoPlano {
  * — e essa decisão costuma ter nome clínico: transtorno alimentar,
  * contagem obsessiva, ansiedade com número.
  *
- * O parágrafo que cita número vai FORA, e o paciente é avisado de que foi
- * tirado. Um texto picotado sem explicação pareceria defeito; a frase diz o
- * que houve e com quem falar.
+ * **Cai o número, e não o parágrafo** — e esta é uma correção, não o desenho
+ * original. A primeira versão jogava fora todo parágrafo que citasse número,
+ * e no texto real do dono isso apagava a justificativa inteira do déficit,
+ * que é exatamente o que a pessoa abre esta tela para ler. Hoje o número vira
+ * `—` e a frase fica: "CALCULADA A DIETA COM UM DEFICIT CALORICO DE —". O
+ * paciente continua avisado de que houve corte, porque texto picotado sem
+ * explicação parece defeito.
  */
 export function textoSemNumeros(corpo: string | null): {
   texto: string | null;
   escondeuTrechos: boolean;
 } {
   if (!corpo) return { texto: null, escondeuTrechos: false };
-  const temNumeroDeDieta =
-    /\b\d+(?:[.,]\d+)?\s*(?:kcal|cal\b|calorias?|g\b|gr\b|gramas?)/i;
-  const paragrafos = corpo.split(/\n{2,}/);
-  const ficam = paragrafos.filter((paragrafo) => !temNumeroDeDieta.test(paragrafo));
-  const escondeuTrechos = ficam.length < paragrafos.length;
+  const filtrado = esconderNumerosDeDieta(corpo);
   const aviso =
-    'Alguns trechos com números de caloria e de macronutrientes não aparecem aqui, ' +
+    'Alguns números de caloria e de macronutrientes não aparecem aqui, ' +
     'porque a sua nutricionista deixou os números desligados no seu aplicativo. ' +
     'Se quiser vê-los, fale com ela.';
-  const texto = escondeuTrechos ? [...ficam, aviso].join('\n\n') : ficam.join('\n\n');
-  return { texto: texto.trim().length > 0 ? texto : null, escondeuTrechos };
+  const texto = filtrado.escondeu ? `${filtrado.texto}\n\n${aviso}` : (filtrado.texto ?? '');
+  return {
+    texto: texto.trim().length > 0 ? texto.trim() : null,
+    escondeuTrechos: filtrado.escondeu,
+  };
 }

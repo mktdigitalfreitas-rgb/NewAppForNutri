@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { lerConclusaoDoPaciente } from '../data/plano-importado.js';
 import { textoSemNumeros } from '../plano-importado/conclusao.js';
+import { esconderNumerosSeNecessario } from '../lib/numeros-de-dieta.js';
 import { variantesParaOApp } from './presenters.js';
 import { analyzeMealPhoto } from '../analysis/index.js';
 import { analisarTexto } from '../analysis/texto.js';
@@ -255,8 +256,22 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         id: meal.id,
         name: meal.name,
         time: meal.time,
-        description: meal.description,
-        substitutions: meal.substitutions,
+        /**
+         * O TEXTO também respeita a chave, não só o campo `kcal`.
+         *
+         * "TOTAL DO DIA: 2450 kcal, 165 g de proteína" escrito na descrição
+         * da refeição entregava, na TELA INICIAL, o número que a
+         * nutricionista desligou para aquela pessoa. O filtro troca o número
+         * por `—` e deixa a frase de pé; porção de comida em gramas fica.
+         */
+        description: esconderNumerosSeNecessario(
+          meal.description,
+          settings.show_calories === 1,
+        ),
+        substitutions: esconderNumerosSeNecessario(
+          meal.substitutions,
+          settings.show_calories === 1,
+        ),
         // A kcal planejada respeita a chave, e o campo é OMITIDO em vez de
         // vir nulo: um campo presente é um lugar onde a tela desenha espaço
         // para caloria, e para quem o profissional decidiu poupar de números
@@ -333,8 +348,16 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         id: meal.id,
         name: meal.name,
         time: meal.time,
-        description: meal.description,
-        substitutions: meal.substitutions,
+        // O mesmo filtro da tela "Hoje": o número de caloria escrito no meio
+        // do texto é número de caloria igual.
+        description: esconderNumerosSeNecessario(
+          meal.description,
+          settings.show_calories === 1,
+        ),
+        substitutions: esconderNumerosSeNecessario(
+          meal.substitutions,
+          settings.show_calories === 1,
+        ),
         weekday: meal.weekday,
         ...(settings.show_calories === 1 ? { kcal: meal.kcal } : {}),
       })),

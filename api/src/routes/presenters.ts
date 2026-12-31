@@ -1,5 +1,6 @@
 import { parseItems, type DietMealRow, type MealCommentRow, type MealLogRow, type PatientSettingsRow, type PatientWithUser, type UserRow } from '../data/types.js';
 import type { Db } from '../db/index.js';
+import { esconderNumerosSeNecessario } from '../lib/numeros-de-dieta.js';
 import { itensDasRefeicoes, listarVariantes } from '../data/plano-importado.js';
 
 /**
@@ -243,6 +244,13 @@ export function mealPublic(
  * `raw` é o texto como estava no PDF. Ele viaja junto para a tela poder
  * mostrar o original quando `entendido` for falso — a regra de não adivinhar
  * em silêncio vale depois da aprovação também.
+ *
+ * **Todo texto daqui passa pelo filtro de números quando `show_calories`
+ * está desligada**, e não só os campos `kcal`. O número de caloria e de
+ * macro também vem ESCRITO dentro das notas da refeição, do texto cru do
+ * item e da descrição do equivalente — foi por esses três campos que ele
+ * vazou para quem a nutricionista decidiu poupar. As gramas de comida ficam:
+ * "60 g de cuscuz" é porção, não macro (ver `lib/numeros-de-dieta.ts`).
  */
 export async function variantesParaOApp(
   db: Db,
@@ -273,17 +281,17 @@ export async function variantesParaOApp(
         id: refeicao.id,
         nome: refeicao.name,
         horario: refeicao.time,
-        notas: refeicao.description,
+        notas: esconderNumerosSeNecessario(refeicao.description, mostraCalorias),
         ...(mostraCalorias ? { kcal: refeicao.kcal } : {}),
         itens: (itens.get(refeicao.id) ?? []).map((item) => ({
           id: item.id,
           secao: item.section,
           semQuantidade: item.free_amount === 1,
           entendido: item.parsed === 1,
-          original: item.raw_text,
+          original: esconderNumerosSeNecessario(item.raw_text, mostraCalorias),
           opcoes: item.opcoes.map((opcao) => ({
             id: opcao.id,
-            descricao: opcao.description,
+            descricao: esconderNumerosSeNecessario(opcao.description, mostraCalorias) ?? '',
             gramas: opcao.grams,
             medida: opcao.measure,
             variacoes: opcao.variations ? opcao.variations.split('|') : [],
