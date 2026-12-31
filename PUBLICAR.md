@@ -222,14 +222,21 @@ aplicadas assim e tiveram de ser inseridas à mão depois.
 Então, toda vez que colar DDL no painel, cole a linha de registro junto, na
 mesma execução:
 
+O nome vai **literal**, igual ao campo `name` da migração em
+`api/src/db/migrations.ts` — é a linha que alguém copia sem ler, então ela já
+vem preenchida com o caso real:
+
 ```sql
 begin;
-  -- …o DDL da migração 14, copiado de api/src/db/migrations.ts…
+  -- …o DDL da migração 15, copiado de api/src/db/migrations.ts…
   insert into schema_migrations (version, name)
-  values (14, 'nome_da_migracao')
+  values (15, 'prazo_do_pdf_importado')
   on conflict (version) do nothing;
 commit;
 ```
+
+As duas últimas, para conferir: `14, 'plano_importado_de_pdf'` (já aplicada em
+produção em 31/12/2026) e `15, 'prazo_do_pdf_importado'`.
 
 Sem isso o banco fica **certo e mentindo**: as colunas existem, mas o `/health`
 responde `esquema-desatualizado` e manda você aplicar de novo o que já está

@@ -28,6 +28,7 @@
  * um campo vazio, porque o campo vazio a pessoa vê.
  */
 import { esconderNumerosDeDieta } from '../lib/numeros-de-dieta.js';
+import { lerCabecalho, type CabecalhoDoDocumento } from './cabecalho.js';
 import type { Linha } from './colunas.js';
 
 export interface ConclusaoDoPlano {
@@ -115,8 +116,50 @@ function lerKcal(linhas: string[]): number | null {
   return null;
 }
 
-export function lerConclusao(linhas: Linha[]): ConclusaoDoPlano {
+/**
+ * O CABEÇALHO NÃO É EXPLICAÇÃO — e ele chega ao paciente se ninguém o tirar.
+ *
+ * O topo do documento traz a marca do consultório, o contato do profissional
+ * e **o nome e a idade de quem o PDF diz ser**. Esse nome pode ser de outra
+ * pessoa: os arquivos se chamam todos "plano.pdf", e importar o errado é o
+ * erro mais provável do mundo real. Emendado no corpo da Conclusão, ele vira
+ * texto que a paciente desta ficha lê na tela dela — dado pessoal de
+ * terceiro entregue a quem não tem nada com isso.
+ *
+ * O corte é por FORMA, como tudo aqui: sai o que o leitor de cabeçalho já
+ * reconheceu (nome, profissional, marca, contatos) e o que tem cara de
+ * identificação (e-mail, "IDADE 34 anos"). O texto corrido não é tocado.
+ */
+function linhaDeCabecalho(texto: string, cabecalho: CabecalhoDoDocumento): boolean {
+  const limpo = texto.trim();
+  const iguais = [
+    cabecalho.pacienteNoDocumento,
+    cabecalho.profissional,
+    cabecalho.consultorio,
+    ...cabecalho.contatos,
+  ].filter((valor): valor is string => Boolean(valor));
+  if (iguais.some((valor) => valor.trim() === limpo)) return true;
+  if (/[\w.+-]+@[\w-]+\.[\w.-]+/.test(limpo)) return true;
+  if (/^\s*idade\b/i.test(limpo)) return true;
+  // Uma linha que é SÓ o nome do paciente do documento, com rótulo colado
+  // ("PACIENTE: Joana Ribeiro da Silva").
+  if (
+    cabecalho.pacienteNoDocumento &&
+    limpo.length <= cabecalho.pacienteNoDocumento.length + 16 &&
+    limpo.includes(cabecalho.pacienteNoDocumento)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function lerConclusao(
+  linhas: Linha[],
+  cabecalho?: CabecalhoDoDocumento,
+): ConclusaoDoPlano {
   const textos = linhas.map((linha) => linha.texto.trim()).filter((t) => t.length > 0);
+  const doDocumento =
+    cabecalho ?? lerCabecalho(linhas.filter((linha) => linha.pagina === 1).slice(0, 40));
 
   const aguaMl = textos.map(lerAgua).find((valor) => valor !== null) ?? null;
   const kcal = lerKcal(textos);
@@ -136,6 +179,8 @@ export function lerConclusao(linhas: Linha[]): ConclusaoDoPlano {
   for (const texto of textos) {
     // Linha curtíssima ou que é só número solto não é parágrafo de texto.
     if (texto.length < 12) continue;
+    // Nem o cabeçalho, que é identificação de terceiro e não explicação.
+    if (linhaDeCabecalho(texto, doDocumento)) continue;
     const anterior = paragrafos[paragrafos.length - 1];
     /**
      * Emenda só o que É continuação: a linha anterior é LONGA e não terminou

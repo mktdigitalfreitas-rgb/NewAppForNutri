@@ -269,7 +269,9 @@ export function registrarRotasDePlanoImportado(
 
     const ehExplicacao = body.kind === 'explicacao';
     const rascunho = ehExplicacao ? null : transcreverPlano(lido.linhas);
-    const conclusao = ehExplicacao ? lerConclusao(lido.linhas) : null;
+    // O cabeçalho vai junto: é ele que diz quais linhas do topo são
+    // identificação de terceiro, e não explicação para a paciente ler.
+    const conclusao = ehExplicacao ? lerConclusao(lido.linhas, cabecalho) : null;
 
     if (rascunho && rascunho.variantes.length === 0) {
       return reply.code(422).send({

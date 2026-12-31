@@ -87,6 +87,22 @@ describe('os números que estão dentro de uma imagem', () => {
     expect(c.paragrafos.join(' ')).toContain('FUNCIONAMENTO INTESTINAL');
   });
 
+  /**
+   * O nome do topo é de QUEM O PDF DIZ SER, e pode não ser a paciente desta
+   * ficha. Emendado no corpo da Conclusão, ele vira dado pessoal de terceiro
+   * na tela de quem não tem nada com isso.
+   */
+  it('e o cabeçalho inteiro fica FORA do texto entregue ao paciente', async () => {
+    const c = await conclusaoDe('explicacao-sem-macros.pdf');
+    const corpo = c.paragrafos.join('\n');
+    expect(corpo).not.toContain('Joana Ribeiro da Silva');
+    expect(corpo).not.toContain('Dra. Helena');
+    expect(corpo).not.toContain('IDADE 34 anos');
+    // E o que é explicação continua inteiro.
+    expect(corpo).toContain('FUNCIONAMENTO INTESTINAL');
+    expect(corpo).toContain('3.5 LITROS');
+  });
+
   it('o cabeçalho não é costurado dentro do primeiro parágrafo', async () => {
     const c = await conclusaoDe('explicacao-sem-macros.pdf');
     const longo = c.paragrafos.find((p) => p.includes('CONSUMIR O MÁXIMO'));

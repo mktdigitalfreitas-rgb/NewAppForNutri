@@ -902,3 +902,30 @@ anos" e avisa quando o nome não parece o do paciente, e nenhum campo dele
 toca a ficha. O nutricionista que assina o documento fica guardado como
 autoria do documento, separado do `registeredBy` do perfil, que é quem
 cadastrou no app.
+
+### 6. Mililitro não vira grama, e a conversão não é inventada
+
+O leitor tomava `500 ml` por `500 g`. Volume e massa são grandezas
+diferentes, e o fator depende do alimento (leite não é azeite, azeite não é
+mel). Num plano alimentar, um número de grama chutado é exatamente o tipo de
+erro que ninguém vê: ele parece certo na tela.
+
+Decisão: **o campo `gramas` fica nulo quando o PDF declarou volume**, e o
+volume continua visível no texto do equivalente e na medida caseira ("1
+xícara", "1 prato fundo"). Não foi criado um campo `ml` separado nesta
+rodada para não mexer no contrato enquanto a tela de revisão está sendo
+construída; se ele fizer falta, entra como campo novo, opcional, sem
+atrapalhar quem já lê `gramas`.
+
+### 7. Quantidade reconhecida por sinal fraco é DITA, não decidida calada
+
+Título de variante que só se distingue pelo negrito e pela caixa alta (letra
+do mesmo tamanho do corpo, que é o que sai de material feito em Canva) abre
+a variante **e** entra na pilha de "confira isto" da tela de revisão. O mesmo
+vale para a linha menos recuada que os itens, que vira seção com aviso, e
+para o dia que terminou com duas refeições de nome igual — sinal clássico de
+duas variantes que não foram separadas.
+
+O princípio: quando a confiança é baixa, o resultado aparece com a dúvida
+junto. Um rascunho plausível e sem bandeira é o que passa numa revisão
+apressada — e o desenho inteiro se apoia em "a nutricionista revisa".
