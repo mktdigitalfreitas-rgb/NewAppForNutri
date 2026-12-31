@@ -141,6 +141,20 @@ const ehSecao = (texto: string): boolean => {
   return PALAVRAS_DE_SECAO.includes(limpo);
 };
 
+/**
+ * Parece um RÓTULO de bloco, e não um item: curto, sem quantidade, sem ponto
+ * final. "Opção única", "Escolha uma", "Almoço livre" passam; "2 fatias de
+ * pão de forma (50 g)" não passa, porque traz quantidade — e quantidade é
+ * sinal de comida.
+ */
+function pareceRotuloDeBloco(texto: string): boolean {
+  const limpo = texto.trim();
+  if (limpo.length === 0 || limpo.length > 48) return false;
+  if (limpo.split(/\s+/).length > 6) return false;
+  if (/[.!?;]$/.test(limpo)) return false;
+  return gramasDe(limpo) === null && !/^\d/.test(limpo);
+}
+
 /** Caixa alta de verdade: tem letras e nenhuma minúscula. */
 function ehCaixaAlta(texto: string): boolean {
   const letras = texto.replace(/[^A-Za-zÀ-ÿ]/g, '');
@@ -176,11 +190,6 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
   const abreRefeicao = (linha: Linha): boolean =>
     !MARCADOR.test(linha.texto.trim()) && HORARIO.test(linha.texto.trim());
 
-  const pareceTitulo = (linha: Linha): boolean =>
-    !MARCADOR.test(linha.texto.trim()) &&
-    linha.tamanho >= corpo * 1.3 &&
-    linha.texto.trim().replace(MARCADOR, '').length <= 60;
-
   /**
    * O cabeçalho é separado POR COLUNA, antes de qualquer outra coisa.
    *
@@ -199,6 +208,67 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
   }
 
   /**
+   * ===========================================================================
+   * TÍTULO NÃO É SÓ LETRA GRANDE — e isto é uma correção cara
+   * ===========================================================================
+   *
+   * A regra antiga era uma só: `tamanho >= corpo × 1.3`. Num PDF cujos
+   * títulos são **negrito do mesmo tamanho do corpo** — material feito em
+   * Canva, e é comum —, nenhum título é reconhecido, as refeições das DUAS
+   * variantes caem numa variante só e o dia fica com dois "CAFÉ DA MANHÃ"
+   * dentro. Plano errado, e nenhum aviso: o pior defeito que um importador
+   * pode ter, porque o desenho inteiro se apoia em "a nutricionista revisa", e
+   * o que ela revisa parece certo.
+   *
+   * Então o reconhecimento passa a somar sinais que não dependem do tamanho:
+   * o PESO da fonte, a CAIXA ALTA, e a POSIÇÃO na margem da coluna (um título
+   * abre o bloco; item e seção vêm recuados). Letra bem maior continua
+   * bastando sozinha. Os outros só valem juntos — e quando é por eles que o
+   * título foi reconhecido, a transcrição DIZ que a confiança é baixa, em vez
+   * de decidir calada.
+   */
+  const chaveDoBloco = (linha: Linha): string => `${linha.pagina}:${linha.coluna}`;
+  const margemDoBloco = new Map<string, number>();
+  for (const [chave, bloco] of blocos) {
+    margemDoBloco.set(chave, Math.min(...bloco.map((linha) => linha.x)));
+  }
+
+  /**
+   * Negrito só distingue quando NÃO é o normal do documento. Há plano inteiro
+   * escrito em negrito; ali o peso da fonte não separa nada, e insistir nele
+   * transformaria todo item em título.
+   */
+  const letrasAoTodo = uteis.reduce((soma, linha) => soma + linha.texto.length, 0);
+  const letrasEmNegrito = uteis
+    .filter((linha) => linha.negrito)
+    .reduce((soma, linha) => soma + linha.texto.length, 0);
+  const negritoDistingue = letrasAoTodo > 0 && letrasEmNegrito / letrasAoTodo < 0.5;
+
+  /** Letra bem maior que o corpo: o sinal forte, que basta sozinho. */
+  const letraDeTitulo = (linha: Linha): boolean => linha.tamanho >= corpo * 1.3;
+
+  const pareceTitulo = (linha: Linha): boolean => {
+    const texto = linha.texto.trim();
+    if (MARCADOR.test(texto)) return false;
+    if (texto.replace(MARCADOR, '').length > 60) return false;
+    // Refeição é refeição, e seção é seção: nenhuma das duas abre variante.
+    if (abreRefeicao(linha)) return false;
+    if (ehSecao(texto)) return false;
+    if (letraDeTitulo(linha)) return true;
+
+    const naMargem = linha.x <= (margemDoBloco.get(chaveDoBloco(linha)) ?? linha.x) + 1.5;
+    return (
+      negritoDistingue &&
+      linha.negrito &&
+      ehCaixaAlta(texto) &&
+      naMargem &&
+      // Não vale para letra MENOR que o corpo: rodapé e legenda também são
+      // negrito, caixa alta e colados na margem.
+      linha.tamanho >= corpo * 0.95
+    );
+  };
+
+  /**
    * Letra grande NÃO basta para ser título de variante.
    *
    * O nome do consultório no alto da primeira página também é grande, e na
@@ -207,6 +277,8 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
    * título de variante é seguido por uma refeição; uma marca, não.
    */
   const titulos = new Set<Linha>();
+  /** Os títulos reconhecidos SEM a letra maior: confiança baixa, e dita. */
+  const titulosFracos = new Set<Linha>();
   for (const bloco of blocos.values()) {
     for (let i = 0; i < bloco.length; i += 1) {
       const linha = bloco[i]!;
@@ -216,6 +288,7 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
         if (pareceTitulo(seguinte)) break;
         if (abreRefeicao(seguinte)) {
           titulos.add(linha);
+          if (!letraDeTitulo(linha)) titulosFracos.add(linha);
           break;
         }
       }
@@ -286,13 +359,60 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
     const nova: SecaoDaRefeicao = { nome, itens: [] };
     refeicao.secoes.push(nova);
     secao = nova;
-    recuoDosItens = Infinity;
+    // O recuo NÃO é recalculado por seção: ele é da refeição inteira. Zerá-lo
+    // aqui reabria o defeito que `recuoDosItens` conserta — a primeira linha
+    // de cada bloco fixando o recuo sozinha.
+  };
+
+  /**
+   * ===========================================================================
+   * O RECUO DOS ITENS, olhado na refeição INTEIRA
+   * ===========================================================================
+   *
+   * Antes ele era fixado pela PRIMEIRA linha depois da refeição. Quando essa
+   * primeira linha é um rótulo que eu não reconheço — "Opção única", escrito
+   * um degrau à esquerda dos itens —, o recuo fica errado por uma refeição
+   * inteira, e aí **toda linha mais recuada vira continuação do item
+   * anterior**. O estrago real, medido: três itens colados num equivalente
+   * só, "VERDURAS À VONTADE" sumindo dentro dele, e a saída marcada como
+   * `entendido: true`. A tela de revisão mostraria isso como se estivesse
+   * certo — e é exatamente o que passa numa revisão apressada.
+   *
+   * Agora o recuo sai do conjunto: o marcador manda, quando existe (é o sinal
+   * mais seguro que um PDF dá); sem marcador, vale o MENOR recuo que se
+   * REPETE, porque item se repete e rótulo costuma ser um só.
+   */
+  const recuoDosItensDaRefeicao = (doBloco: Linha[], inicio: number): number => {
+    const daRefeicao: Linha[] = [];
+    for (let i = inicio; i < doBloco.length; i += 1) {
+      const linha = doBloco[i]!;
+      if (ehTitulo(linha) || abreRefeicao(linha)) break;
+      const texto = linha.texto.trim().replace(MARCADOR, '').trim();
+      if (ehSecao(texto)) continue;
+      daRefeicao.push(linha);
+    }
+    if (daRefeicao.length === 0) return Infinity;
+
+    const comMarcador = daRefeicao.filter((linha) => MARCADOR.test(linha.texto.trim()));
+    if (comMarcador.length > 0) return Math.min(...comMarcador.map((linha) => linha.x));
+
+    const contagem = new Map<number, number>();
+    for (const linha of daRefeicao) {
+      const chave = Math.round(linha.x * 2) / 2;
+      contagem.set(chave, (contagem.get(chave) ?? 0) + 1);
+    }
+    const repetidos = [...contagem]
+      .filter(([, quantas]) => quantas >= 2)
+      .map(([x]) => x);
+    if (repetidos.length > 0) return Math.min(...repetidos);
+    return Math.min(...daRefeicao.map((linha) => linha.x));
   };
 
   for (const bloco of doPlano) {
     // Troca de coluna fecha o item aberto: a coluna seguinte começa do zero.
     fecharItem();
-    for (const linha of bloco.linhas) {
+    for (let indice = 0; indice < bloco.linhas.length; indice += 1) {
+      const linha = bloco.linhas[indice]!;
       const texto = linha.texto.trim();
       const comMarcador = MARCADOR.test(texto);
       const semMarcador = texto.replace(MARCADOR, '').trim();
@@ -310,11 +430,29 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
         const nome = semMarcador.slice(horario[0].length).trim();
         const hora = `${horario[1]!.padStart(2, '0')}:${horario[2]}`;
         abrirRefeicao(nome, hora);
+        recuoDosItens = recuoDosItensDaRefeicao(bloco.linhas, indice + 1);
         aproveitadas += 1;
         continue;
       }
       if (refeicao && refeicao.nome === '' && !comMarcador && ehCaixaAlta(semMarcador)) {
         refeicao.nome = semMarcador;
+        aproveitadas += 1;
+        continue;
+      }
+
+      /**
+       * --- "Obs: …", "Observação: …" — texto, nunca item.
+       *
+       * "Observacao: beber 500 ml de agua" virava um ITEM do plano, com 500
+       * no campo de gramas. É uma frase sobre a refeição, e o lugar dela é o
+       * bloco de notas, que o aplicativo já mostra como texto.
+       */
+      const prefixoDeNota = /^(?:obs|observa[çc][õo]es|observa[çc][ãa]o|nota|notas)\s*[:\-–—]\s*(.+)$/i.exec(
+        semMarcador,
+      );
+      if (!comMarcador && refeicao && prefixoDeNota) {
+        fecharItem();
+        refeicao.notas.push(prefixoDeNota[1]!.trim());
         aproveitadas += 1;
         continue;
       }
@@ -350,15 +488,38 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
         });
         continue;
       }
-      if (!secao) abrirSecao(null);
-
       if (recuoDosItens === Infinity) recuoDosItens = linha.x;
       if (comMarcador) recuoDosItens = Math.min(recuoDosItens, linha.x);
+
+      /**
+       * Uma linha MENOS recuada que os itens não é continuação de item: é um
+       * rótulo de bloco que eu não reconheci ("Opção única", "Escolha uma").
+       * Vira seção — e vai para a pilha de revisão dizendo que virou, porque
+       * é palpite, e palpite calado é o que estraga a revisão.
+       */
+      const menosRecuada = linha.x < recuoDosItens - 2;
+      if (!comMarcador && menosRecuada && pareceRotuloDeBloco(semMarcador)) {
+        abrirSecao(semMarcador.replace(/[:\s]+$/, ''));
+        naoEntendido.push({
+          trecho: texto,
+          pagina: linha.pagina,
+          motivo:
+            'li esta linha como título de um bloco dentro da refeição, porque ela está ' +
+            'menos recuada que os itens e não traz quantidade — confira se não é um item',
+        });
+        aproveitadas += 1;
+        continue;
+      }
+
+      if (!secao) abrirSecao(null);
 
       const ultimaLinhaAberta = aberto?.linhas[aberto.linhas.length - 1] ?? '';
       const continuacao =
         aberto !== null &&
         !comMarcador &&
+        // Continuação vem no recuo dos itens ou MAIS FUNDO, nunca à esquerda
+        // deles: foi por aqui que uma refeição inteira virou um item só.
+        !menosRecuada &&
         (linha.x > recuoDosItens + 2 ||
           /^[a-zà-ÿ(]/.test(semMarcador) ||
           /\b(ou|OU|e|de|com)$/.test(ultimaLinhaAberta));
@@ -373,6 +534,53 @@ export function transcreverPlano(linhas: Linha[]): RascunhoDoPlano {
     }
   }
   fecharItem();
+
+  /**
+   * O que foi reconhecido com POUCA confiança é dito, não decidido calado.
+   *
+   * Um título que só se distinguiu pelo peso da fonte pode ser um subtítulo
+   * qualquer, e separar variante onde não há é tão ruim quanto juntar duas.
+   * Vai para a mesma pilha que a tela de revisão já mostra.
+   */
+  for (const linha of titulosFracos) {
+    naoEntendido.push({
+      trecho: linha.texto.trim(),
+      pagina: linha.pagina,
+      motivo:
+        'abri uma variante (um dia alternativo inteiro) nesta linha, mas só pelo negrito ' +
+        'e pela caixa alta — ela tem o mesmo tamanho de letra do resto. Confira se é ' +
+        'mesmo um título, e não um subtítulo dentro do dia',
+    });
+  }
+
+  /**
+   * Duas refeições com o MESMO NOME no mesmo dia: quase sempre são duas
+   * variantes que eu não separei.
+   *
+   * Este aviso existe porque o defeito do reconhecimento de título é mudo por
+   * natureza — o resultado parece um plano normal, só que com dois cafés da
+   * manhã. Dizer isso custa uma linha na tela de revisão e evita aprovar um
+   * dia que não existe.
+   */
+  for (const v of variantes) {
+    const vistos = new Map<string, number>();
+    for (const r of v.refeicoes) {
+      const chave = semAcento(r.nome).toLowerCase().replace(/[^a-z ]/g, '').trim();
+      if (chave.length === 0) continue;
+      vistos.set(chave, (vistos.get(chave) ?? 0) + 1);
+    }
+    for (const [chave, quantas] of vistos) {
+      if (quantas < 2) continue;
+      naoEntendido.push({
+        trecho: `${v.nome}: ${quantas} refeições chamadas "${chave}"`,
+        pagina: 0,
+        motivo:
+          'o mesmo dia ficou com duas refeições de nome igual, o que costuma querer dizer ' +
+          'que eu não reconheci o título que separa dois dias alternativos. Confira se ' +
+          'não são duas variantes',
+      });
+    }
+  }
 
   for (const v of variantes) {
     for (const r of v.refeicoes) {
@@ -452,17 +660,96 @@ export function separarEquivalentes(texto: string): string[] {
     i += 1;
   }
   if (atual.trim().length > 0) partes.push(atual.trim());
-  return partes.length > 0 ? partes : [texto.trim()];
+  const porOu = partes.length > 0 ? partes : [texto.trim()];
+  return porOu.flatMap(separarPorBarra).flatMap(separarPorVirgula);
 }
 
-/** As gramas declaradas: `(170 g)`, `100g de mamão`, `200 gramas de …`. */
+/**
+ * A BARRA também liga equivalentes: `pão integral / tapioca`.
+ *
+ * Ela passava calada, e o item saía como um equivalente só com uma barra no
+ * meio do nome. Duas travas para não cortar o que não é equivalente: a barra
+ * precisa de ESPAÇO de pelo menos um lado, porque `arroz branco/integral` é
+ * um nome e `(46 g) / 1 tapioca` é uma escolha; e precisa de letra ou
+ * parêntese antes, o que salva a fração — em `1/2 mamão` há dígito.
+ */
+export function separarPorBarra(texto: string): string[] {
+  // Barra DENTRO de um parêntese é parte do nome ("(cru/cozido)"), não corte.
+  if (/\([^()]*\/[^()]*\)/.test(texto)) return [texto];
+  const partes = texto
+    .split(/(?<=[\p{L})])(?:\s+\/\s*|\s*\/\s+)(?=[\p{L}\d(])/u)
+    .map((parte) => parte.trim())
+    .filter((parte) => parte.length > 0);
+  return partes.length > 1 ? partes : [texto];
+}
+
+/**
+ * A VÍRGULA, que é o separador mais perigoso de todos.
+ *
+ * Num nome de alimento ela é pontuação comum — "ovo, galinha, inteiro,
+ * cozido" é UM alimento, do jeito que a TACO o escreve, e partir ali
+ * inventaria quatro. Mas no plano real ela também liga equivalentes: "4
+ * colheres de arroz cheias, picada de batata-inglesa assada (240 g)" são
+ * dois pratos, e emendá-los num só equivalente é um prato que não existe.
+ *
+ * O corte só acontece quando CADA pedaço tem quantidade própria — um número
+ * no começo ou as suas gramas entre parênteses. "ovo, galinha, inteiro"
+ * reprova no segundo pedaço e fica inteiro; o arroz com a batata passa, e
+ * vira dois. Quando a dúvida permanece, não se corta: um equivalente a mais
+ * é comida a mais, e o `original` fica do lado na tela de revisão.
+ */
+export function separarPorVirgula(texto: string): string[] {
+  if (texto.includes('(') && !/\([^()]*\)/.test(texto)) return [texto];
+  const pedacos = repartirForaDosParenteses(texto, ',');
+  if (pedacos.length < 2 || pedacos.length > 4) return [texto];
+  const temQuantidadePropria = (pedaco: string): boolean =>
+    /^\d/.test(pedaco.trim()) || /\(\s*\d+(?:[.,]\d+)?\s*(?:g|gr|gramas?|ml)\s*\)/i.test(pedaco);
+  if (!pedacos.every(temQuantidadePropria)) return [texto];
+  return pedacos;
+}
+
+/** Reparte o texto por um caractere, ignorando o que está entre parênteses. */
+function repartirForaDosParenteses(texto: string, separador: string): string[] {
+  const partes: string[] = [];
+  let atual = '';
+  let profundidade = 0;
+  for (const caractere of texto) {
+    if (caractere === '(' || caractere === '[') profundidade += 1;
+    if (caractere === ')' || caractere === ']') profundidade = Math.max(0, profundidade - 1);
+    if (caractere === separador && profundidade === 0) {
+      partes.push(atual.trim());
+      atual = '';
+      continue;
+    }
+    atual += caractere;
+  }
+  partes.push(atual.trim());
+  return partes.filter((parte) => parte.length > 0);
+}
+
+/**
+ * As gramas declaradas: `(170 g)`, `100g de mamão`, `200 gramas de …`.
+ *
+ * **O que NÃO conta, e os dois casos custaram número inventado no plano:**
+ *
+ *  1. **Grama de dentro de um parêntese com OU.** Em "UMA PORÇÃO DE FRUTA
+ *     (1 maçã OU 1 banana OU 100g de mamão OU 1 kiwi)", o `100 g` é o peso de
+ *     UMA das variações, e tomá-lo pelo peso do item escreve "UMA PORÇÃO DE
+ *     FRUTA — 100 g", que está errado para a maçã, a banana e o kiwi. O
+ *     parêntese de variação sai do texto antes da conta.
+ *  2. **Mililitro não é grama.** "beber 500 ml de água" virava um item de
+ *     500 g. Volume e massa são grandezas diferentes, e a conversão depende
+ *     do alimento — inventá-la num plano é o tipo de erro que ninguém vê. O
+ *     volume continua visível na descrição e na medida caseira.
+ */
 export function gramasDe(texto: string): number | null {
-  const entreParenteses = /\((\d+(?:[.,]\d+)?)\s*(?:g|gr|gramas?)\s*\)/i.exec(texto);
+  // Fora os parênteses de VARIAÇÃO: o peso de dentro deles é de uma variação,
+  // não do item.
+  const semVariacoes = texto.replace(/\([^()]*\s(?:ou|OU|Ou)\s[^()]*\)/g, ' ');
+  const entreParenteses = /\((\d+(?:[.,]\d+)?)\s*(?:g|gr|gramas?)\s*\)/i.exec(semVariacoes);
   if (entreParenteses) return Number(entreParenteses[1]!.replace(',', '.'));
-  const soltas = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:g|gr|gramas)\b/i.exec(texto);
+  const soltas = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:g|gr|gramas)\b/i.exec(semVariacoes);
   if (soltas) return Number(soltas[1]!.replace(',', '.'));
-  const mililitros = /(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:ml)\b/i.exec(texto);
-  if (mililitros) return Number(mililitros[1]!.replace(',', '.'));
   return null;
 }
 
@@ -479,7 +766,20 @@ export function medidaDe(texto: string): string | null {
   );
   if (casa) return casa[1]!.replace(/\s+/g, ' ').trim();
   const soNumero = /^(\d+(?:[.,]\d+)?\s+[\p{L}]+)\b/u.exec(texto.trim());
-  return soNumero ? soNumero[1]! : null;
+  if (soNumero) return soNumero[1]!;
+  /**
+   * A quantidade POR EXTENSO: "UMA PORÇÃO DE FRUTA", "MEIA MAMÃO PAPAYA".
+   *
+   * Sem isto, o item das seis frutas ficava sem quantidade nenhuma — e ia
+   * para a pilha de "não entendi" só porque o plano escreveu o número com
+   * letra. O plano não deu gramas a esse item de propósito: ele diz uma
+   * porção, e uma porção é o que a tela deve mostrar.
+   */
+  const porExtenso =
+    /^((?:uma?|dois|duas|tr[êe]s|quatro|cinco|seis|meia|meio)\s+[\p{L}]+)\b/iu.exec(
+      texto.trim(),
+    );
+  return porExtenso ? porExtenso[1]!.replace(/\s+/g, ' ') : null;
 }
 
 /** Os "OU" de dentro dos parênteses, que são variações e não equivalentes. */

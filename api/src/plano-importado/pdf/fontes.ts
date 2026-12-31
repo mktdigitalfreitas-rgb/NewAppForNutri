@@ -22,6 +22,20 @@ import type { Documento } from './documento.js';
 export interface Fonte {
   /** Dois bytes por código (`Identity-H` e afins). */
   duplo: boolean;
+  /**
+   * A fonte é NEGRITO.
+   *
+   * Existe por um defeito concreto da transcrição: num plano cujos títulos
+   * são negrito **do mesmo tamanho do corpo** — material feito em Canva, e é
+   * comum —, reconhecer título só por tamanho não reconhece nenhum, e duas
+   * variantes de dia inteiro viram uma só, com dois "CAFÉ DA MANHÃ" dentro.
+   * Plano errado, e nenhum aviso.
+   *
+   * Sai de três lugares, nesta ordem: o nome da fonte (`Helvetica-Bold`,
+   * `AAAAAA+Inter-SemiBold`), o `/FontWeight` do descritor, e o bit
+   * `ForceBold` das `/Flags`. É informação do arquivo, não palpite.
+   */
+  negrito: boolean;
   /** Código → texto. */
   mapa: Map<number, string>;
   /**
@@ -64,6 +78,9 @@ export async function carregarFonte(
   const larguras = new Map<number, number>();
   let larguraPadrao = duplo ? 1000 : 500;
 
+  const nomeDaFonte = doc.nome(dicionario.get('BaseFont')) ?? '';
+  let negrito = /bold|black|heavy|semibold|demibold|[-,]bd\b/i.test(nomeDaFonte);
+
   const paraUnicode = doc.resolver(dicionario.get('ToUnicode'));
   if (paraUnicode?.tipo === 'fluxo') {
     try {
@@ -100,6 +117,14 @@ export async function carregarFonte(
   const descritor = doc.dicionario(dicionario.get('FontDescriptor'));
   const faltante = doc.numero(descritor?.get('MissingWidth'));
   if (faltante !== undefined) larguraPadrao = faltante;
+
+  // O descritor é mais confiável que o nome, quando existe: um subconjunto
+  // embutido pode se chamar `AAAAAA+Font1` e ainda assim ser negrito.
+  const peso = doc.numero(descritor?.get('FontWeight'));
+  if (peso !== undefined && peso >= 600) negrito = true;
+  const bandeiras = doc.numero(descritor?.get('Flags'));
+  // Bit 19 (`ForceBold`) na contagem da norma, que começa em 1.
+  if (bandeiras !== undefined && (bandeiras & (1 << 18)) !== 0) negrito = true;
 
   const primeiro = doc.numero(dicionario.get('FirstChar'));
   const tabela = doc.lista(dicionario.get('Widths'));
@@ -143,7 +168,7 @@ export async function carregarFonte(
     }
   }
 
-  return { duplo, mapa, larguras, larguraPadrao };
+  return { duplo, negrito, mapa, larguras, larguraPadrao };
 }
 
 /**

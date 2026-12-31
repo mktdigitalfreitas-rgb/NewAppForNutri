@@ -49,7 +49,7 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PDFS = path.join(RAIZ, 'test', 'pdfs');
 
 beforeAll(() => {
-  if (existsSync(path.join(PDFS, 'plano-consultorio-a.pdf'))) return;
+  if (existsSync(path.join(PDFS, 'plano-consultorio-c.pdf'))) return;
   execFileSync('node', [path.join(RAIZ, 'scripts', 'gerar-pdfs-de-exemplo.mjs')], {
     cwd: RAIZ,
     stdio: 'pipe',
@@ -295,7 +295,15 @@ describe('as duas colunas não se misturam', () => {
 });
 
 describe('o conjunto de equivalentes, que é o coração do plano', () => {
-  it('um item com três "ou" vira um item com quatro opções, com as gramas', async () => {
+  /**
+   * São CINCO opções, e não quatro: "4 colheres de arroz cheias, picada de
+   * batata-inglesa assada (240 g)" são dois pratos, separados por vírgula. A
+   * vírgula passava calada e os dois saíam emendados num equivalente só — um
+   * prato que o plano não oferece. Ela só corta quando cada pedaço tem
+   * quantidade própria (ver `separarPorVirgula`), senão "ovo, galinha,
+   * inteiro, cozido" viraria quatro alimentos.
+   */
+  it('um item com três "ou" e uma vírgula vira cinco opções, com as gramas', async () => {
     const c = await cenario();
     try {
       const rascunho = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.rascunho;
@@ -303,10 +311,11 @@ describe('o conjunto de equivalentes, que é o coração do plano', () => {
       const entrada = almoco.secoes.find((s: any) => s.nome === 'ENTRADA');
       const arroz = entrada.itens[0];
 
-      expect(arroz.opcoes).toHaveLength(4);
-      expect(arroz.opcoes.map((o: any) => o.gramas)).toEqual([170, 240, 280, 110]);
+      expect(arroz.opcoes).toHaveLength(5);
+      expect(arroz.opcoes.map((o: any) => o.gramas)).toEqual([170, null, 240, 280, 110]);
       expect(arroz.opcoes[0].medida).toBe('2 escumadeiras médias cheias');
-      expect(arroz.opcoes[3].descricao).toContain('macarrão');
+      expect(arroz.opcoes[1].medida).toBe('4 colheres');
+      expect(arroz.opcoes[4].descricao).toContain('macarrão');
     } finally {
       await c.h.close();
     }
@@ -376,7 +385,7 @@ describe('o conjunto de equivalentes, que é o coração do plano', () => {
       const variante = plano.body.variantes[0];
       const almoco = variante.refeicoes.find((r: any) => r.nome === 'ALMOÇO');
       const arroz = almoco.itens.find((i: any) => i.secao === 'ENTRADA');
-      expect(arroz.opcoes).toHaveLength(4);
+      expect(arroz.opcoes).toHaveLength(5);
       expect(arroz.opcoes[0].gramas).toBe(170);
       expect(arroz.opcoes[0].medida).toBe('2 escumadeiras médias cheias');
     } finally {
@@ -430,6 +439,152 @@ describe('não decorei o exemplo: outro consultório', () => {
       const arroz = almoco.secoes[0].itens[0];
       expect(arroz.opcoes).toHaveLength(2);
       expect(arroz.opcoes.map((o: any) => o.gramas)).toEqual([150, 210]);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+/**
+ * ===========================================================================
+ * O plano que o reconhecimento por TAMANHO não enxerga
+ * ===========================================================================
+ *
+ * Consultório C tem os títulos em NEGRITO DO MESMO TAMANHO do corpo — o que
+ * sai de material feito em Canva —, nenhum marcador de lista, uma linha-
+ * rótulo menos recuada que os itens, um mililitro numa observação e
+ * equivalentes ligados por vírgula e por barra.
+ *
+ * Cada teste daqui corresponde a um defeito que estava em produção e era
+ * MUDO: o resultado parecia um plano normal. É o pior tipo, porque o desenho
+ * inteiro se apoia em "a nutricionista revisa", e o que ela revisa parecia
+ * certo.
+ */
+describe('título em negrito do mesmo tamanho do corpo', () => {
+  it('ainda assim separa as DUAS variantes, em vez de juntá-las numa', async () => {
+    const c = await cenario({ nome: 'Lucas Ferreira Campos' });
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-c.pdf');
+      expect(enviado.status).toBe(201);
+      const variantes = enviado.body.importacao.rascunho.variantes;
+      expect(variantes.map((v: any) => v.nome)).toEqual([
+        'SEMANA A - DIA PADRAO',
+        'SEMANA B - DIA DE TREINO',
+      ]);
+      // Nenhum dia com dois "CAFÉ DA MANHÃ" dentro, que era o sintoma.
+      for (const variante of variantes) {
+        const nomes = variante.refeicoes.map((r: any) => r.nome);
+        expect(new Set(nomes).size).toBe(nomes.length);
+      }
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  /** Reconhecido por sinal fraco é reconhecido COM AVISO, não em silêncio. */
+  it('e avisa que a confiança foi baixa', async () => {
+    const c = await cenario({ nome: 'Lucas Ferreira Campos' });
+    try {
+      const importacao = (await enviar(c, 'plano-consultorio-c.pdf')).body.importacao;
+      const aviso = importacao.naoEntendido.find((n: any) =>
+        n.trecho.includes('SEMANA A'),
+      );
+      expect(aviso).toBeTruthy();
+      expect(aviso.motivo).toContain('negrito');
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('a linha-rótulo não engole mais a refeição inteira', () => {
+  it('os itens continuam itens, e nenhum some dentro do outro', async () => {
+    const c = await cenario({ nome: 'Lucas Ferreira Campos' });
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-c.pdf')).body.importacao.rascunho;
+      const cafe = rascunho.variantes[0].refeicoes[0];
+      const itens = cafe.secoes.flatMap((s: any) => s.itens);
+      const originais = itens.map((i: any) => i.original);
+
+      expect(originais).toContain('60 gramas de cuscuz');
+      expect(originais.some((o: string) => o.startsWith('UMA PORCAO DE FRUTA'))).toBe(true);
+      // "VERDURAS A VONTADE" sumia dentro do item anterior — e saía como
+      // entendido, o que é o pior jeito de errar.
+      expect(originais).toContain('VERDURAS A VONTADE');
+      for (const original of originais) {
+        expect(original).not.toContain('VONTADE 60');
+        expect(original.length).toBeLessThan(120);
+      }
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('o rótulo vira seção, e isso é DITO na revisão', async () => {
+    const c = await cenario({ nome: 'Lucas Ferreira Campos' });
+    try {
+      const importacao = (await enviar(c, 'plano-consultorio-c.pdf')).body.importacao;
+      const cafe = importacao.rascunho.variantes[0].refeicoes[0];
+      expect(cafe.secoes.map((s: any) => s.nome)).toContain('Opcao unica');
+      const aviso = importacao.naoEntendido.find((n: any) => n.trecho === 'Opcao unica');
+      expect(aviso).toBeTruthy();
+      expect(aviso.motivo).toContain('menos recuada');
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('os números que não podem ser inventados', () => {
+  /**
+   * "UMA PORÇÃO DE FRUTA (1 maçã OU 1 banana OU 100g de mamão OU 1 kiwi)"
+   * saía com `gramas: 100`, colhido de DENTRO do parêntese. "Uma porção de
+   * fruta — 100 g" está errado para a maçã, a banana e o kiwi.
+   */
+  it('a grama de dentro do parêntese de variação não vira a grama do item', async () => {
+    const c = await cenario({ nome: 'Lucas Ferreira Campos' });
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-c.pdf')).body.importacao.rascunho;
+      const itens = rascunho.variantes[0].refeicoes[0].secoes.flatMap((s: any) => s.itens);
+      const fruta = itens.find((i: any) => i.original.startsWith('UMA PORCAO DE FRUTA'));
+      expect(fruta.opcoes[0].gramas).toBeNull();
+      // A quantidade que o plano DEU ("uma porção") continua na tela.
+      expect(fruta.opcoes[0].medida).toBe('UMA PORCAO');
+      expect(fruta.opcoes[0].variacoes).toHaveLength(4);
+      expect(fruta.entendido).toBe(true);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  /** Mililitro não é grama, e a observação não é item. */
+  it('"beber 500 ml de agua" vira nota, e não um item de 500 g', async () => {
+    const c = await cenario({ nome: 'Lucas Ferreira Campos' });
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-c.pdf')).body.importacao.rascunho;
+      const cafe = rascunho.variantes[0].refeicoes[0];
+      expect(cafe.notas.join(' ')).toContain('500 ml');
+      const itens = cafe.secoes.flatMap((s: any) => s.itens);
+      for (const item of itens) {
+        for (const opcao of item.opcoes) expect(opcao.gramas).not.toBe(500);
+      }
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('vírgula e barra também ligam equivalentes', async () => {
+    const c = await cenario({ nome: 'Lucas Ferreira Campos' });
+    try {
+      const rascunho = (await enviar(c, 'plano-consultorio-c.pdf')).body.importacao.rascunho;
+      const itens = rascunho.variantes[1].refeicoes[0].secoes.flatMap((s: any) => s.itens);
+
+      const barra = itens.find((i: any) => i.original.includes('/'));
+      expect(barra.opcoes.map((o: any) => o.gramas)).toEqual([46, 60]);
+
+      const virgula = itens.find((i: any) => i.original.includes('batata-inglesa'));
+      expect(virgula.opcoes).toHaveLength(2);
+      expect(virgula.opcoes[1].gramas).toBe(240);
     } finally {
       await c.h.close();
     }

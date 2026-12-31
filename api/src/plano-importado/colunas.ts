@@ -35,8 +35,17 @@ export interface Linha {
   x: number;
   /** Linha de base, em pontos (y do PDF: cresce para cima). */
   y: number;
-  /** O maior tamanho de fonte da linha — é assim que se reconhece título. */
+  /** O maior tamanho de fonte da linha — é UM dos sinais de título. */
   tamanho: number;
+  /**
+   * A linha é toda em negrito.
+   *
+   * Vale `true` só quando TODO pedaço com letra está em negrito: um "ou" em
+   * negrito no meio de um item não faz do item um título. É o sinal que
+   * sustenta o reconhecimento quando o título tem o tamanho do corpo — o
+   * caso do material feito em Canva, onde só o peso da fonte distingue.
+   */
+  negrito: boolean;
   /** 0 = coluna única ou da esquerda; 1 = a da direita; e assim por diante. */
   coluna: number;
   pagina: number;
@@ -90,11 +99,13 @@ export function agruparEmLinhas(pedacos: Pedaco[], pagina: number): Linha[] {
       }
       const limpo = texto.replace(/\s+/g, ' ').trim();
       if (limpo.length > 0) {
+        const comLetra = atual.filter((p) => /[\p{L}\p{N}]/u.test(p.texto));
         saida.push({
           texto: limpo,
           x: atual[0]!.x,
           y: atual[0]!.y,
           tamanho: Math.max(...atual.map((p) => p.tamanho)),
+          negrito: comLetra.length > 0 && comLetra.every((p) => p.negrito),
           coluna: 0,
           pagina,
         });

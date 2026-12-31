@@ -26,3 +26,4 @@ dist-supabase/
 # um paciente real e o contato do nutricionista. O material de teste é
 # construído por scripts/gerar-pdfs-de-exemplo.mjs, todo inventado.
 test/pdfs/*-real.pdf
+plano-consultorio-c.pdf

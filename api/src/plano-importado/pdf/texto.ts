@@ -38,6 +38,8 @@ export interface Pedaco {
   tamanho: number;
   /** Largura aproximada, para saber se dois pedaços estão colados. */
   largura: number;
+  /** A fonte do pedaço é negrito. É sinal de título onde o tamanho não é. */
+  negrito: boolean;
 }
 
 type Matriz = [number, number, number, number, number, number];
@@ -109,7 +111,14 @@ export async function pedacosDaPagina(doc: Documento, pagina: Pagina): Promise<P
       escalaHorizontal;
 
     if (texto.length > 0) {
-      saida.push({ texto, x: final[4], y: final[5], tamanho, largura: avancoEmTexto * escala });
+      saida.push({
+        texto,
+        x: final[4],
+        y: final[5],
+        tamanho,
+        largura: avancoEmTexto * escala,
+        negrito: fonteAtual?.negrito ?? false,
+      });
     }
     matrizDeTexto = multiplicar([1, 0, 0, 1, avancoEmTexto, 0], matrizDeTexto);
   };
@@ -228,7 +237,14 @@ export async function pedacosDaPagina(doc: Documento, pagina: Pagina): Promise<P
             matrizDeTexto = multiplicar([1, 0, 0, 1, recuo, 0], matrizDeTexto);
             if (recuo > tamanhoDaFonte * 0.12) {
               const final = multiplicar(matrizDeTexto, ctm);
-              saida.push({ texto: ' ', x: final[4], y: final[5], tamanho: 0, largura: 0 });
+              saida.push({
+                texto: ' ',
+                x: final[4],
+                y: final[5],
+                tamanho: 0,
+                largura: 0,
+                negrito: false,
+              });
             }
           }
         }

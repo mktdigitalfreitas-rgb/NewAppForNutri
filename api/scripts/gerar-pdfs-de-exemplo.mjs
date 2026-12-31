@@ -497,6 +497,77 @@ function planoDoConsultorioB() {
 }
 
 // ---------------------------------------------------------------------------
+// Consultório C — o plano que o reconhecimento por TAMANHO não enxerga
+//
+// Este arquivo existe por causa de quatro defeitos medidos, e cada linha dele
+// aponta para um:
+//
+//  1. **Os títulos são negrito DO MESMO TAMANHO do corpo.** É o que sai de
+//     material feito em Canva. Reconhecendo título só por tamanho, nenhum é
+//     reconhecido: as duas variantes caem numa só e o dia fica com dois
+//     "CAFÉ DA MANHÃ" dentro. Plano errado, sem nenhum aviso.
+//  2. **Uma linha-rótulo ("Opção única") menos recuada que os itens.** Ela
+//     fixava o recuo da refeição inteira e toda linha mais recuada virava
+//     continuação: três itens colados num equivalente só, e com
+//     `entendido: true`.
+//  3. **Mililitro, numa observação.** "beber 500 ml de água" virava item de
+//     500 g.
+//  4. **Vírgula e barra ligando equivalentes**, que passavam caladas.
+//
+// Não há marcador de lista nenhum aqui — de propósito. Com marcador, achar o
+// recuo dos itens é fácil; sem ele é que o leitor precisa se virar.
+
+function planoDoConsultorioC() {
+  const CORPO_C = 10;
+  const MARGEM = 50;
+  const RECUO_DO_ROTULO = 62;
+  const RECUO_DO_ITEM = 78;
+  const pedacos = [];
+  let y = 770;
+  const escrever = (texto, { x = MARGEM, negrito = false, tamanho = CORPO_C } = {}) => {
+    pedacos.push({ x, y, tamanho, negrito, texto });
+    y -= 16;
+  };
+
+  escrever('ESPA\u00c7O VIDA LEVE', { negrito: true });
+  escrever('Dra. Let\u00edcia Moraes Quintana');
+  escrever('contato@vidaleve.exemplo');
+  y -= 8;
+  escrever('DADOS DO PACIENTE', { negrito: true });
+  escrever('Lucas Ferreira Campos', { negrito: true });
+  escrever('IDADE 29 anos');
+  y -= 14;
+
+  // ---- Variante 1: título em NEGRITO, do tamanho do corpo.
+  escrever('SEMANA A - DIA PADRAO', { negrito: true });
+  escrever('07:00 CAFE DA MANHA', { negrito: true });
+  // O rótulo que engolia a refeição: menos recuado que os itens.
+  escrever('Opcao unica', { x: RECUO_DO_ROTULO });
+  escrever('60 gramas de cuscuz', { x: RECUO_DO_ITEM });
+  escrever('UMA PORCAO DE FRUTA (1 maca OU 1 banana OU 100g de mamao OU 1 kiwi)', {
+    x: RECUO_DO_ITEM,
+  });
+  escrever('VERDURAS A VONTADE', { x: RECUO_DO_ITEM });
+  escrever('Observacao: beber 500 ml de agua', { x: RECUO_DO_ITEM });
+  y -= 10;
+
+  // ---- Variante 2: mesmo título em negrito, mesmas refeições por nome.
+  escrever('SEMANA B - DIA DE TREINO', { negrito: true });
+  escrever('07:30 CAFE DA MANHA', { negrito: true });
+  escrever('2 fatias de pao integral (46 g) / 1 tapioca media (60 g)', { x: RECUO_DO_ITEM });
+  escrever('4 colheres de arroz cheias, picada de batata-inglesa assada (240 g)', {
+    x: RECUO_DO_ITEM,
+  });
+  escrever('1 scoop de whey (30 g)', { x: RECUO_DO_ITEM });
+  y -= 10;
+  escrever('12:15 ALMOCO', { negrito: true });
+  escrever('120 gramas de file de tilapia grelhado', { x: RECUO_DO_ITEM });
+  escrever('SALADA A VONTADE', { x: RECUO_DO_ITEM });
+
+  return montarPdf([pedacos], { largura: 595, altura: 842 });
+}
+
+// ---------------------------------------------------------------------------
 // O PDF de miolo em imagem — o estado dos dois exemplos reais
 
 function planoEmImagem() {
@@ -577,6 +648,7 @@ await mkdir(DESTINO, { recursive: true });
 const arquivos = [
   ['plano-consultorio-a.pdf', planoDoConsultorioA()],
   ['plano-consultorio-b.pdf', planoDoConsultorioB()],
+  ['plano-consultorio-c.pdf', planoDoConsultorioC()],
   ['plano-em-imagem.pdf', planoEmImagem()],
   ['explicacao-sem-macros.pdf', explicacaoSemMacros()],
   ['explicacao-com-macros.pdf', explicacaoComMacros()],
