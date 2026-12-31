@@ -523,6 +523,14 @@ export const ptBR = {
      * é uma escolha. Ver `src/ui/equivalentes.ts`.
      */
     comoEOSeuDia: 'COMO É O SEU DIA',
+    /*
+     * O resumo da variante conta REFEIÇÕES e nada além. Ver
+     * `src/funcionalidades/plano/do-servidor.ts`: energia aqui seria vazamento
+     * quando a chave de calorias está desligada.
+     */
+    umaRefeicao: '1 refeição',
+    nRefeicoes: '{n} refeições',
+    semRefeicoes: 'sem refeições nesta variante',
     ouMaisOpcoes: 'ou mais {n} opções',
     suaEscolha: '· sua escolha',
     semMedida: 'à vontade, sem medida',
