@@ -221,6 +221,17 @@ export default function Ficha() {
 
   const atalhos: { rotulo: string; icone: keyof typeof Ionicons.glyphMap; destino: string }[] = [
     { rotulo: t('fichaIndex.atalhoPlano'), icone: 'restaurant', destino: 'plano' },
+    /*
+      A importação por PDF entra como atalho da ficha, ao lado do editor do
+      plano, porque é a outra forma de montar o mesmo plano — e porque era
+      daqui que ela estava faltando: as sete rotas de `plan-imports` existiam
+      sem nenhuma tela que as chamasse.
+    */
+    {
+      rotulo: t('fichaIndex.atalhoImportar'),
+      icone: 'document-attach',
+      destino: 'importar-plano',
+    },
     { rotulo: t('fichaIndex.atalhoDiario'), icone: 'book', destino: 'diario' },
     { rotulo: t('fichaIndex.atalhoProgresso'), icone: 'trending-up', destino: 'progresso' },
     { rotulo: t('fichaIndex.atalhoRelatorio'), icone: 'document-text', destino: 'relatorio' },
