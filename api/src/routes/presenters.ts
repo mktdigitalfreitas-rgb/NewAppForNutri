@@ -100,7 +100,14 @@ export function patientForSelf(
     status: patient.status,
     birthDate: patient.birth_date,
     heightCm: patient.height_cm,
-    goal: patient.goal,
+    /**
+     * O OBJETIVO é texto escrito pelo profissional, e vai filtrado: "chegar
+     * a 1800 kcal por dia" é um objetivo que se escreve sozinho, e ele
+     * aparece no alto do perfil de quem a profissional decidiu poupar do
+     * número. As metas em campo (`kcalGoal` e companhia) já ficam de fora
+     * logo abaixo; faltava o texto.
+     */
+    goal: esconderNumerosSeNecessario(patient.goal, settings.show_calories === 1),
     /** Quem cuida de mim — o paciente também quer saber, e é o nome dele. */
     registeredBy: patient.registered_by_name ?? null,
     settings: settingsPublic(settings),
@@ -271,30 +278,48 @@ export async function variantesParaOApp(
     refeicoes.map((refeicao) => refeicao.id),
   );
 
+  /** Atalho: todo texto que veio do plano sai por aqui. */
+  const semNumero = (texto: string | null | undefined): string | null =>
+    esconderNumerosSeNecessario(texto, mostraCalorias);
+
   return variantes.map((variante) => ({
     id: variante.id,
-    nome: variante.name,
+    /**
+     * Até o NOME da variante e o da refeição: "PLANO 1800 KCAL" e "ALMOÇO
+     * 820 KCAL" são como o PDF batiza as coisas, e o número vazava pelo
+     * título enquanto o corpo já saía filtrado.
+     */
+    nome: semNumero(variante.name),
     padrao: variante.is_default === 1,
     refeicoes: refeicoes
       .filter((refeicao) => refeicao.variant_id === variante.id)
       .map((refeicao) => ({
         id: refeicao.id,
-        nome: refeicao.name,
+        nome: semNumero(refeicao.name),
         horario: refeicao.time,
         notas: esconderNumerosSeNecessario(refeicao.description, mostraCalorias),
         ...(mostraCalorias ? { kcal: refeicao.kcal } : {}),
         itens: (itens.get(refeicao.id) ?? []).map((item) => ({
           id: item.id,
-          secao: item.section,
+          secao: semNumero(item.section),
           semQuantidade: item.free_amount === 1,
           entendido: item.parsed === 1,
-          original: esconderNumerosSeNecessario(item.raw_text, mostraCalorias),
+          original: semNumero(item.raw_text),
           opcoes: item.opcoes.map((opcao) => ({
             id: opcao.id,
-            descricao: esconderNumerosSeNecessario(opcao.description, mostraCalorias) ?? '',
+            descricao: semNumero(opcao.description) ?? '',
             gramas: opcao.grams,
-            medida: opcao.measure,
-            variacoes: opcao.variations ? opcao.variations.split('|') : [],
+            /**
+             * `medida` e `variacoes` são PEDAÇOS da descrição — foram
+             * recortados dela pela transcrição. Sair sem filtro aqui
+             * devolveria, campo a campo, o número que a descrição já
+             * escondeu: a medida caseira de um equivalente escrito "1 pão
+             * (140 kcal)" carrega o número junto.
+             */
+            medida: semNumero(opcao.measure),
+            variacoes: (opcao.variations ? opcao.variations.split('|') : []).map(
+              (variacao) => semNumero(variacao) ?? variacao,
+            ),
           })),
         })),
       })),

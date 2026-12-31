@@ -30,6 +30,7 @@
  */
 import type { Db } from '../db/index.js';
 import { addDays, datesBetween, weekdayOf } from '../lib/dates.js';
+import { esconderNumerosSeNecessario } from '../lib/numeros-de-dieta.js';
 import {
   agruparItens,
   chaveDoItem,
@@ -64,6 +65,7 @@ export async function montarListaDeCompras(
   db: Db,
   patientId: number,
   weekStart: string,
+  opcoes: { mostraNumeros: boolean },
 ): Promise<ListaDeCompras> {
   const weekEnd = addDays(weekStart, 6);
   const dias = datesBetween(weekStart, weekEnd);
@@ -84,7 +86,25 @@ export async function montarListaDeCompras(
       // que valiam naquele dia, e para a lista de compras o que importa é o
       // que ainda vale.
       if (refeicao.archived_at) continue;
-      const texto = (refeicao.description ?? '').trim();
+      /**
+       * O FILTRO DE NÚMEROS ENTRA AQUI, ANTES DE QUALQUER COISA.
+       *
+       * Esta lista nasce do texto cru do plano, e o número de caloria vem
+       * escrito dentro dele: "Café de 400 kcal com 30 g de proteína" virava
+       * o NOME de um item da lista — e também a `chave` dele, que é o nome
+       * normalizado. Com `show_calories` desligada, `/me/plan` e `/me/today`
+       * escondiam o número e a lista de compras o devolvia inteiro, na
+       * mesma semana, para a mesma pessoa.
+       *
+       * Filtrar na ENTRADA, e não na saída, é de propósito: o número
+       * contamina o nome, a chave e `foraDoPlano`, e filtrar só o que a tela
+       * desenha deixaria a chave vazando. A porção de comida em gramas
+       * sobrevive ao filtro ("150 g de arroz" continua inteiro), que é o que
+       * a lista de compras precisa para ter quantidade.
+       */
+      const texto = (
+        esconderNumerosSeNecessario(refeicao.description, opcoes.mostraNumeros) ?? ''
+      ).trim();
       if (texto === '' || itensDoTextoDoPlano(texto).length === 0) {
         semTexto.add(refeicao.id);
         continue;
@@ -115,9 +135,18 @@ export async function montarListaDeCompras(
       ...grupo,
       itens: grupo.itens.map((item) => ({ ...item, marcado: marcados.has(item.chave) })),
     })),
+    /**
+     * As marcações que saíram do plano. A chave passa pelo filtro também:
+     * uma marcação gravada ANTES de a chave ser desligada guarda o nome como
+     * ele era ("cafe de 400 kcal com 30 g de proteina"), e devolvê-la aqui
+     * reabriria a mesma porta por outro campo.
+     */
     foraDoPlano: [...marcados.entries()]
       .filter(([chave]) => !chavesDoPlano.has(chave))
-      .map(([chave, marcadoEm]) => ({ chave, marcadoEm })),
+      .map(([chave, marcadoEm]) => ({
+        chave: esconderNumerosSeNecessario(chave, opcoes.mostraNumeros) ?? chave,
+        marcadoEm,
+      })),
     refeicoesSemTexto: semTexto.size,
   };
 }

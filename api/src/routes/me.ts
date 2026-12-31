@@ -254,7 +254,14 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       settings: settingsPublic(settings),
       plan: mealsOnDate(plan, query.date, weekdayOf(query.date)).map((meal) => ({
         id: meal.id,
-        name: meal.name,
+        /**
+         * O NOME da refeição passa pelo filtro também.
+         *
+         * Ele é texto do plano como qualquer outro, e "ALMOÇO 820 KCAL" é
+         * como metade dos PDFs nomeia a refeição — o número vazava pelo
+         * título, com a descrição já filtrada logo abaixo.
+         */
+        name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1),
         time: meal.time,
         /**
          * O TEXTO também respeita a chave, não só o campo `kcal`.
@@ -291,7 +298,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         return {
           id: task.id,
           kind: task.kind,
-          label: task.label,
+          label: esconderNumerosSeNecessario(task.label, settings.show_calories === 1),
           target: task.target,
           unit: task.unit,
           done: check?.done === 1,
@@ -346,7 +353,9 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     return {
       meals: plan.map((meal) => ({
         id: meal.id,
-        name: meal.name,
+        // O mesmo filtro do nome em "Hoje": o número escrito no título da
+        // refeição é número de caloria igual.
+        name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1),
         time: meal.time,
         // O mesmo filtro da tela "Hoje": o número de caloria escrito no meio
         // do texto é número de caloria igual.
@@ -361,7 +370,18 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         weekday: meal.weekday,
         ...(settings.show_calories === 1 ? { kcal: meal.kcal } : {}),
       })),
-      routine: tasks,
+      /**
+       * A rotina, campo a campo — e não a linha do banco inteira, que é como
+       * saía daqui (com `patient_id`, `position` e `archived_at` junto). O
+       * rótulo é texto escrito pelo profissional e passa pelo mesmo filtro.
+       */
+      routine: tasks.map((task) => ({
+        id: task.id,
+        kind: task.kind,
+        label: esconderNumerosSeNecessario(task.label, settings.show_calories === 1),
+        target: task.target,
+        unit: task.unit,
+      })),
       /**
        * As VARIANTES do plano — os dias inteiros alternativos que vieram da
        * importação ("DIA A DIA OPÇÃO 1", "2 REFS (JEJUM)"…).
@@ -1160,7 +1180,14 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     // A semana começa na segunda, inclusive quando o app manda uma
     // quarta-feira: compra é semanal, e a marcação é por semana.
     const semana = segundaDaSemana(query.weekStart ?? todayUtc());
-    return montarListaDeCompras(app.db, patient.id, semana);
+    /**
+     * A chave `show_calories` vale aqui também, e este era o quarto
+     * vazamento da mesma família: a lista é montada do TEXTO do plano, onde
+     * o número de caloria vem escrito, e saía inteiro no nome do item.
+     */
+    return montarListaDeCompras(app.db, patient.id, semana, {
+      mostraNumeros: settings.show_calories === 1,
+    });
   });
 
   /** Marcar e desmarcar no corredor do mercado. */
@@ -1235,13 +1262,28 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       'messages_enabled',
       'As mensagens estão desativadas na sua conta.',
     );
+    const settings = await getSettings(app.db, patient.id);
     const messages = await listMessages(app.db, patient.id);
     await markMessagesRead(app.db, patient.id, 'patient');
     return {
       messages: messages.map((message) => ({
         id: message.id,
         senderRole: message.sender_role,
-        body: message.body,
+        /**
+         * A mensagem que CHEGA ao paciente passa pelo filtro; a que ele
+         * mesmo escreveu, não.
+         *
+         * As automáticas nunca falam de caloria (`automations/textos.ts`),
+         * mas a escrita à mão pode — "sua meta é 1800 kcal" numa conversa é
+         * o mesmo número que a tela esconde, e a conversa é tela também. O
+         * texto do próprio paciente fica intacto: devolver as palavras dele
+         * com travessão no meio seria defeito, e ele não precisa ser
+         * protegido do que ele mesmo digitou.
+         */
+        body:
+          message.sender_role === 'patient'
+            ? message.body
+            : esconderNumerosSeNecessario(message.body, settings.show_calories === 1),
         automatic: message.automatic === 1,
         createdAt: message.created_at,
       })),
@@ -1317,13 +1359,20 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
    */
   app.get('/me/reminders', { preHandler: requirePatient }, async (request) => {
     const patient = await me(request);
+    const settings = await getSettings(app.db, patient.id);
     const plan = await listDietMeals(app.db, patient.id);
     return {
       meals: plan
         .filter((meal) => meal.time !== null)
         .map((meal) => ({
           id: meal.id,
-          name: meal.name,
+          /**
+           * Filtrado como em toda rota que devolve texto do plano. O nome
+           * daqui vira o TÍTULO DA NOTIFICAÇÃO na tela bloqueada do
+           * aparelho: "ALMOÇO 820 KCAL" apareceria sem a pessoa nem abrir o
+           * app, e sem nenhuma tela para esconder nada.
+           */
+          name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1),
           time: meal.time,
           weekday: meal.weekday,
         })),
