@@ -1815,3 +1815,37 @@ tela de bloqueio continua neutra.
 `patient.registeredBy` (`{ id, name }`) é novo e pode aparecer na ficha:
 **quem cadastrou no app**. Não confundir com o profissional que assina um
 PDF importado, que é outra pessoa e mora na importação.
+
+---
+
+## Da engenharia da API para a engenharia do app — 31/12/2026
+
+Quatro consertos na importação de PDF mexem no que a tela vê. **Nada foi
+removido**: o que existia continua com o mesmo nome e o mesmo tipo.
+
+**1. O PDF original tem prazo, e some.** `importacao.arquivo` ganhou
+`disponivel: boolean` e `expurgadoEm: string | null`. Com `disponivel:
+false`, **não ofereça o botão "ver o PDF"** — ele só pode dar erro. Pedir o
+arquivo nesse estado devolve **410** (não 404) com `message` pronto em
+português, e `error: 'arquivo_expurgado'`. O arquivo sai ao descartar a
+importação e ao vencer o prazo de guarda (180 dias): ele é documento de
+terceiro. O rascunho transcrito continua inteiro.
+
+**2. `naoEntendido` agora também traz dúvidas, não só falhas.** Três novos
+motivos aparecem ali: título de variante reconhecido por sinal fraco, linha
+que virei seção por estar menos recuada que os itens, e dia que terminou com
+duas refeições de nome igual (sinal de duas variantes que não separei). O
+texto do `motivo` já explica cada caso. Se a tela puder dar a esses um tom
+de "confira isto" em vez de "erro", melhor — mas mostrar tudo junto, como
+está, já cumpre.
+
+**3. Com "mostrar calorias" desligada, o TEXTO vem filtrado.** `description`,
+`substitutions`, `notas`, `original` e `descricao` do equivalente chegam com
+o número de caloria/macro trocado por `—`. A porção de comida em gramas
+continua intacta. Nada a fazer na tela além de não tentar extrair número de
+texto.
+
+**4. Equivalentes podem vir em maior número.** Vírgula e barra agora separam
+equivalentes quando é seguro, e um item que antes tinha 4 opções pode ter 5.
+A tela que já faz lista está coberta.
+

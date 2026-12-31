@@ -863,16 +863,22 @@ as migrações são código: um lugar a menos para a cópia de segurança
 esquecer. O balde de fotos tem ciclo de expurgo próprio, pensado para foto
 de refeição, e um plano alimentar não pode sumir junto.
 
-### 3. Os dois exemplos reais que motivaram a função são RECUSADOS
+### 3. Dos dois exemplos reais, o PLANO é recusado e a EXPLICAÇÃO funciona
 
-Isto precisa estar escrito, porque parece defeito e não é.
+Isto precisa estar escrito, porque parece defeito e não é — e porque a
+primeira versão desta nota estava errada, dizendo que os dois eram
+recusados.
 
-Os dois PDFs que o dono enviou foram feitos num programa de desenho e
-exportados com **o miolo rasterizado**: cada página de plano é uma imagem de
-página inteira a 150 ppi. Ferramenta nenhuma de leitura de texto tira dali o
-nome de um alimento — `pdftotext` extrai só os quatro títulos; o meu leitor
-acha 66 letras em 4 páginas. A explicação tem camada de texto e é lida
-inteira, mas os **macros estão dentro de um gráfico**, que também é imagem.
+O **plano** foi feito num programa de desenho e exportado com **o miolo
+rasterizado**: cada página é uma imagem de página inteira a 150 ppi.
+Ferramenta nenhuma de leitura de texto tira dali o nome de um alimento —
+`pdftotext` extrai só os quatro títulos; o meu leitor acha 66 letras em 4
+páginas. Esse é recusado, com a frase honesta.
+
+A **explicação é aceita e funciona ponta a ponta com o arquivo real**: 708
+letras em 4 parágrafos, `aguaMl: 3500` lido de "BEBER NO MÍNIMO 3.5 LITROS",
+e os macros nulos com a frase que diz por quê — eles **estão dentro de um
+gráfico**, que é imagem. Metade da entrega já serve ao dono hoje.
 
 Decisão: **recusar com uma frase que diz o que houve e o que fazer**, nunca
 devolver um rascunho quase vazio. Um plano com duas palavras dentro,
