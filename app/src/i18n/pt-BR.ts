@@ -1011,6 +1011,13 @@ export const ptBR = {
     nascimento: 'Data de nascimento',
     responsavel: 'Nutricionista responsável',
     semResponsavel: 'ainda não informado',
+    semNascimento: 'ainda não informada',
+    /*
+     * O texto diz a verdade sobre onde a foto está. A API não tem rota de
+     * foto de perfil, e prometer que o nutricionista a vê seria mentira.
+     */
+    fotoNoAparelho:
+      'A sua foto fica guardada neste aparelho. Ela não é enviada para o servidor nem aparece para outra pessoa.',
     senha: 'Senha',
     ajudaSenha: 'Troque a senha de vez em quando, e não use a mesma de outros aplicativos.',
     trocarSenha: 'Trocar senha',
