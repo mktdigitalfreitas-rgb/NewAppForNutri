@@ -19,6 +19,7 @@ import {
   somarRevisao,
   type ItemEmRevisao,
 } from '@/funcionalidades/fotos/revisao';
+import { ListaEmRevisao } from '@/funcionalidades/revisao/lista-em-revisao';
 import { espaco, useCores } from '@/tema';
 
 /**
@@ -140,6 +141,13 @@ export default function AnalisarFoto() {
     );
   }
 
+  /**
+   * A chave "mostrar calorias" é a AUSÊNCIA do campo, e não um booleano: a
+   * API omite `kcal` para quem não o vê. Enquanto não há análise, vale
+   * `true` — senão a tela trocaria de desenho no meio do carregamento.
+   */
+  const mostrarNumeros = linhas.length === 0 || linhas.some((l) => l.item.kcal !== undefined);
+
   async function confirmar() {
     if (!resultado) return;
     if (linhas.length === 0) {
@@ -224,6 +232,34 @@ export default function AnalisarFoto() {
           <Botao titulo={t('foto.cancelar')} variante="texto" onPress={() => router.back()} />
         </Linha>
 
+        {/*
+          DOIS caminhos de revisão, e a diferença não é de estilo.
+
+          `PhotoReview` imprime o total sem conferir se há total:
+
+              {Math.round(total)} kcal
+
+          Com "mostrar calorias" desligada a API OMITE o `kcal` de cada item,
+          o total cai para `0` e a tela diz "Total 0 kcal" — o número que a
+          nutricionista decidiu não mostrar, zerado, no lugar de maior
+          destaque da tela. O critério do PRD §8 é que não apareça nenhum.
+
+          `src/ui` é do designer, então o conserto não é mexer no componente:
+          é não chamá-lo nesse caso. O pedido do prop `mostrarNumeros` está no
+          BOARD; enquanto ele não vem, quem não vê caloria revisa pela lista
+          de `ListaEmRevisao`, que não diz a palavra em lugar nenhum.
+        */}
+        {!mostrarNumeros && resultado ? (
+          <ListaEmRevisao
+            linhas={linhas}
+            mostrarNumeros={false}
+            onMudarGramas={mudarGramas}
+            onRemover={(indice) => {
+              setEmEdicao(null);
+              setLinhas((atuais) => atuais.filter((_, i) => i !== indice));
+            }}
+          />
+        ) : (
         <PhotoReview
           fotoUri={imagem.uri}
           estado={analisando ? 'analisando' : erro && !resultado ? 'erro' : 'pronto'}
@@ -245,6 +281,7 @@ export default function AnalisarFoto() {
             setErro(null);
           }}
         />
+        )}
 
         {erro && resultado ? <Aviso texto={erro} /> : null}
 

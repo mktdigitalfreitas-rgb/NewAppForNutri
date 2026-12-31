@@ -136,7 +136,10 @@ export function ListaEmRevisao({
 function TotalDaRevisao({ linhas }: { linhas: ItemEmRevisao[] }) {
   const comNumero = linhas.filter((linha) => linha.item.kcal !== undefined);
   if (comNumero.length === 0) return null;
-  const total = comNumero.reduce((soma, linha) => soma + (linha.item.kcal ?? 0), 0);
+  // `?? 0` legítimo: `comNumero` já descartou quem não tem o campo, e o
+  // compilador não sabe disso. Sem o filtro acima, uma lista inteira sem
+  // caloria somaria zero e a tela imprimiria "0 kcal".
+  const total = comNumero.reduce((soma, linha) => soma + Number(linha.item.kcal), 0);
   const estimado = linhas.some((linha) => linha.item.source === 'ia');
   return (
     <Cartao>

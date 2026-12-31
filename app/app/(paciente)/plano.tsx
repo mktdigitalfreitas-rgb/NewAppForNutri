@@ -218,7 +218,7 @@ export default function Plano() {
                     </Linha>
                     {/*
                       `!= null` e não `??`: com a chave de calorias desligada a
-                      API OMITE o campo, e `refeicao.kcal ?? 0` imprimiria
+                      API OMITE o campo, e completar o `refeicao.kcal` com zero imprimiria
                       "0 kcal previstas" — o número que a nutricionista
                       decidiu não mostrar, zerado.
                     */}
