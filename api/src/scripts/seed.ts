@@ -31,7 +31,7 @@ import { replaceDietPlan, replaceRoutine, setMealCheck, upsertRoutineCheck } fro
 import type { MealItem } from '../data/types.js';
 import { createUser, findUserByEmail } from '../data/users.js';
 import { openDatabase, runMigrations, type Db } from '../db/index.js';
-import { addDays, todayUtc } from '../lib/dates.js';
+import { addDays, ageFromBirthDate, todayUtc } from '../lib/dates.js';
 import { hashPassword } from '../lib/password.js';
 
 const SENHA = 'demo1234';
@@ -391,7 +391,31 @@ async function main(): Promise<void> {
       const id = criados[exemplo.indice];
       const perfil = PERFIS[exemplo.indice];
       if (id === undefined || !perfil) continue;
-      await semearImportacaoDePlano(db, nutri.id, id, exemplo.arquivo, perfil.name);
+      await semearImportacaoDePlano(db, nutri.id, id, exemplo.arquivo, {
+        nome: perfil.name,
+        nascimento: (perfil.dados.birthDate as string | undefined) ?? null,
+      });
+    }
+
+    /**
+     * O QUE REALMENTE ACONTECEU, antes da lista de senhas.
+     *
+     * Rodar o seed duas vezes não é erro — cada perfil que já existe é
+     * pulado —, mas até agora a saída era idêntica nos dois casos: "Pronto",
+     * a lista de senhas, e nenhuma pista de que nada foi escrito. Quem
+     * rodasse depois de mexer nos perfis juraria que o dado novo entrou.
+     */
+    if (criados.length === 0) {
+      console.log(
+        `\nNada foi semeado: os ${PERFIS.length} pacientes de demonstração já existiam.`,
+      );
+      console.log(
+        '  Para começar do zero, apague o banco local (a pasta .banco-local) e rode de novo.',
+      );
+    } else if (criados.length < PERFIS.length) {
+      console.log(
+        `\nSemeados ${criados.length} de ${PERFIS.length} pacientes; o resto já existia.`,
+      );
     }
 
     console.log('\nPronto. Para entrar no app:');
@@ -423,7 +447,7 @@ async function semearImportacaoDePlano(
   nutritionistId: number,
   patientId: number,
   arquivo: string,
-  nomeDaFicha: string,
+  ficha: { nome: string; nascimento: string | null },
 ): Promise<void> {
   const caminho = join(dirname(fileURLToPath(import.meta.url)), '../../test/pdfs', arquivo);
   if (!existsSync(caminho)) {
@@ -445,16 +469,28 @@ async function semearImportacaoDePlano(
     bytes,
     pages: lido.paginas.length,
     cabecalho,
-    // O nome do PDF é de outra pessoa de propósito: é o aviso que mais
-    // importa na tela, e sem um exemplo ninguém o vê funcionando.
-    avisos: conferirCabecalho(cabecalho, { nome: nomeDaFicha, idade: 33 }),
+    /**
+     * O nome do PDF é de outra pessoa de propósito: é o aviso que mais
+     * importa na tela, e sem um exemplo ninguém o vê funcionando.
+     *
+     * A IDADE, porém, vem da ficha — era um `33` escrito à mão, que fazia a
+     * demonstração acusar "o PDF diz 34 anos e o cadastro diz 33" enquanto a
+     * ficha ao lado mostrava 41. Numa demonstração isso parece defeito do
+     * produto, e é o tipo de detalhe que derruba a confiança na tela
+     * inteira. (Os avisos são recalculados na leitura de qualquer forma;
+     * aqui é para a semente não nascer mentindo.)
+     */
+    avisos: conferirCabecalho(cabecalho, {
+      nome: ficha.nome,
+      idade: ficha.nascimento ? ageFromBirthDate(ficha.nascimento) : null,
+    }),
     rascunho,
     naoEntendido: rascunho.naoEntendido,
     conclusao: null,
     readMs: lido.ms,
   });
   console.log(
-    `  ${nomeDaFicha}: plano importado em RASCUNHO de ${arquivo} ` +
+    `  ${ficha.nome}: plano importado em RASCUNHO de ${arquivo} ` +
       `(${rascunho.variantes.length} variantes, ${rascunho.naoEntendido.length} ` +
       `${rascunho.naoEntendido.length === 1 ? 'trecho' : 'trechos'} a revisar)`,
   );

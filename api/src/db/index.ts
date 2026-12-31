@@ -1,3 +1,5 @@
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
+import { join } from 'node:path';
 import pg from 'pg';
 import { config } from '../config.js';
 import { MIGRATIONS, VERSOES_EXIGIDAS, type Migration } from './migrations.js';
@@ -184,11 +186,95 @@ function pgliteQueryable(engine: PgliteEngine): Queryable {
 }
 
 /**
+ * A TRAVA do banco local, e a armadilha de operação que ela existe para
+ * fechar.
+ *
+ * O PGlite é Postgres dentro do processo: cada processo abre o diretório, lê
+ * as páginas para a memória dele e escreve de volta. Dois processos no mesmo
+ * diretório não dão erro nenhum — e é aí que mora a armadilha. Com a API no
+ * ar, `npm run seed` abria o mesmo diretório, semeava, imprimia a lista de
+ * senhas e saía **dizendo que deu certo**: o processo da API não via nada
+ * daquilo e, no primeiro flush dele, passava por cima. A pessoa vai para o
+ * celular, entra com a senha impressa na tela e não existe conta nenhuma —
+ * e passa a próxima hora procurando o defeito no aplicativo.
+ *
+ * Então o segundo processo é RECUSADO, com a frase que diz o que fazer. A
+ * trava é um arquivo com o pid; se o pid não estiver mais vivo (a API foi
+ * morta com -9, a máquina reiniciou), a trava é velha e é tomada sem
+ * perguntar — senão o conserto vira "apague este arquivo escondido".
+ *
+ * Nada disto vale para os testes: eles abrem o banco EM MEMÓRIA, sem
+ * diretório, e cada arquivo de teste tem o seu.
+ */
+const TRAVAS_DESTE_PROCESSO = new Set<string>();
+
+function vivo(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (erro) {
+    // EPERM: existe, mas é de outro usuário. Existir é o que importa.
+    return (erro as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+function tomarATrava(dataDir: string): () => void {
+  const caminho = join(dataDir, '.em-uso.json');
+  mkdirSync(dataDir, { recursive: true });
+
+  const escrever = (): void => {
+    const arquivo = openSync(caminho, 'w');
+    try {
+      writeSync(
+        arquivo,
+        JSON.stringify({ pid: process.pid, desde: new Date().toISOString() }),
+      );
+    } finally {
+      closeSync(arquivo);
+    }
+  };
+
+  try {
+    // 'wx' falha se o arquivo já existir — sem corrida entre ler e escrever.
+    const arquivo = openSync(caminho, 'wx');
+    writeSync(arquivo, JSON.stringify({ pid: process.pid, desde: new Date().toISOString() }));
+    closeSync(arquivo);
+  } catch (erro) {
+    if ((erro as NodeJS.ErrnoException).code !== 'EEXIST') throw erro;
+    let dono: { pid?: number; desde?: string } = {};
+    try {
+      dono = JSON.parse(readFileSync(caminho, 'utf8')) as typeof dono;
+    } catch {
+      dono = {};
+    }
+    if (dono.pid !== undefined && dono.pid !== process.pid && vivo(dono.pid)) {
+      throw new Error(
+        `O banco local (${dataDir}) já está aberto por outro processo ` +
+          `(pid ${dono.pid}, desde ${dono.desde ?? 'sabe-se lá quando'}).\n` +
+          'Dois processos no mesmo banco embutido não dão erro: o segundo ' +
+          'escreve, diz que deu certo, e o primeiro passa por cima.\n' +
+          'Pare a API (Ctrl+C) e rode de novo — ou use um banco de verdade ' +
+          'em DATABASE_URL, que aceita os dois ao mesmo tempo.',
+      );
+    }
+    // Trava velha (dono morto, ou este mesmo processo): toma e segue.
+    escrever();
+  }
+
+  TRAVAS_DESTE_PROCESSO.add(caminho);
+  return () => {
+    if (!TRAVAS_DESTE_PROCESSO.delete(caminho)) return;
+    rmSync(caminho, { force: true });
+  };
+}
+
+/**
  * Postgres em WebAssembly, no próprio processo. Sem `dataDir` fica em
  * memória (é o que os testes usam); com `dataDir`, grava em disco, que é o
  * desenvolvimento local sem instalar banco nenhum.
  */
 export async function createPgliteDb(dataDir?: string): Promise<Db> {
+  const soltarATrava = dataDir ? tomarATrava(dataDir) : () => {};
   const { PGlite, types } = await import('@electric-sql/pglite');
   const client = await PGlite.create(dataDir, {
     // Mesma conversão do `pg`: int8 e numeric como número, não string.
@@ -210,9 +296,35 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
       return fn(inner);
     }) as Promise<never>;
 
+  /**
+   * A trava sai junto com o banco, inclusive quando o processo é
+   * interrompido no terminal — sem isto, um Ctrl+C deixaria o arquivo para
+   * trás e o próximo `npm run dev` recusaria abrir por causa de um pid que
+   * não existe mais. (O pid morto seria tomado de qualquer forma; isto evita
+   * a dúvida.)
+   */
+  if (dataDir) {
+    const aoSair = (): void => soltarATrava();
+    process.once('exit', aoSair);
+    process.once('SIGINT', () => {
+      aoSair();
+      process.exit(130);
+    });
+    process.once('SIGTERM', () => {
+      aoSair();
+      process.exit(143);
+    });
+  }
+
   return adapt(
     pgliteQueryable(client as unknown as PgliteEngine),
-    () => client.close(),
+    async () => {
+      try {
+        await client.close();
+      } finally {
+        soltarATrava();
+      }
+    },
     tx,
   );
 }

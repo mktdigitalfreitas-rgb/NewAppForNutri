@@ -130,9 +130,32 @@ const conclusaoSchema = z.object({
   faltando: z.array(z.string().max(600)).max(20).default([]),
 });
 
-/** O que o app recebe. Nunca inclui os bytes do PDF. */
-function paraOApp(importacao: ImportacaoCompleta): unknown {
+/**
+ * O que o app recebe. Nunca inclui os bytes do PDF.
+ *
+ * **Os avisos de conferência são RECALCULADOS a cada leitura**, contra a
+ * ficha como ela está agora — não são os que foram gravados no envio.
+ *
+ * Eles comparam o documento com o cadastro ("o PDF diz 33 anos e o cadastro
+ * diz 41"), e o cadastro muda: a nutricionista corrige a data de nascimento
+ * depois de importar, ou arruma o nome, e o aviso congelado continua
+ * acusando uma divergência que já não existe. Na tela isso é pior do que não
+ * avisar nada — parece defeito do produto, e quem aprende que o aviso mente
+ * para de ler o aviso que importa.
+ */
+function paraOApp(
+  importacao: ImportacaoCompleta,
+  paciente: { name: string; birth_date: string | null },
+): unknown {
   const { linha } = importacao;
+  const avisos = importacao.cabecalho
+    ? conferirCabecalho(importacao.cabecalho, {
+        nome: paciente.name,
+        idade: paciente.birth_date ? ageFromBirthDate(paciente.birth_date) : null,
+      })
+    : // Sem cabeçalho (descartada, ou vencido o prazo) não há o que conferir:
+      // valem os avisos gravados, que nesse caso também já foram apagados.
+      importacao.avisos;
   return {
     id: linha.id,
     tipo: linha.kind,
@@ -164,7 +187,7 @@ function paraOApp(importacao: ImportacaoCompleta): unknown {
           contatos: importacao.cabecalho.contatos,
         }
       : null,
-    avisos: importacao.avisos,
+    avisos,
     rascunho: importacao.rascunho,
     naoEntendido: importacao.naoEntendido,
     conclusao: importacao.conclusao,
@@ -301,7 +324,7 @@ export function registrarRotasDePlanoImportado(
       readMs: lido.ms,
     });
 
-    return reply.code(201).send({ importacao: paraOApp(importacao) });
+    return reply.code(201).send({ importacao: paraOApp(importacao, paciente) });
   });
 
   // -------------------------------------------------------------------------
@@ -311,7 +334,7 @@ export function registrarRotasDePlanoImportado(
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(request.params);
     const paciente = await owned(request, id);
     const lista = await listarImportacoes(app.db, paciente.id);
-    return { importacoes: lista.map(paraOApp) };
+    return { importacoes: lista.map((item) => paraOApp(item, paciente)) };
   });
 
   app.get('/patients/:id/plan-imports/:importId', { preHandler: requireNutritionist }, async (request) => {
@@ -319,7 +342,7 @@ export function registrarRotasDePlanoImportado(
     const paciente = await owned(request, patientId);
     const importacao = await acharImportacao(app.db, paciente.id, importId);
     if (!importacao) throw notFound('Importação não encontrada.');
-    return { importacao: paraOApp(importacao) };
+    return { importacao: paraOApp(importacao, paciente) };
   });
 
   /**
@@ -398,7 +421,7 @@ export function registrarRotasDePlanoImportado(
     if (!atualizado) {
       throw notFound('Importação não encontrada, ou já aprovada — aí não dá mais para editar.');
     }
-    return { importacao: paraOApp(atualizado) };
+    return { importacao: paraOApp(atualizado, paciente) };
   });
 
   /**
@@ -437,7 +460,7 @@ export function registrarRotasDePlanoImportado(
       if (tomou === 0) throw badRequest('Esta importação já foi aprovada ou descartada.');
       await salvarConclusao(app.db, paciente.id, conclusao, importId);
       const depois = await acharImportacao(app.db, paciente.id, importId);
-      return { importacao: paraOApp(depois!), variantes: [] };
+      return { importacao: paraOApp(depois!, paciente), variantes: [] };
     }
 
     const rascunho = (body.rascunho ?? existente.rascunho) as RascunhoDoPlano | null;
@@ -460,7 +483,7 @@ export function registrarRotasDePlanoImportado(
       throw erro;
     }
     const depois = await acharImportacao(app.db, paciente.id, importId);
-    return { importacao: paraOApp(depois!), variantes };
+    return { importacao: paraOApp(depois!, paciente), variantes };
   });
 
   app.delete('/patients/:id/plan-imports/:importId', { preHandler: requireNutritionist }, async (request) => {

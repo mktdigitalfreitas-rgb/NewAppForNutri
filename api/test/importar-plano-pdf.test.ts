@@ -349,6 +349,84 @@ describe('o PDF não fica guardado para sempre', () => {
  * convertida em texto. Assim uma coluna nova que volte a guardar o dado cai
  * aqui, em vez de passar porque ninguém lembrou de citá-la.
  */
+/**
+ * O aviso de conferência fala do CADASTRO DE AGORA.
+ *
+ * Ele é uma comparação entre dois lados ("o PDF diz 33 anos e o cadastro diz
+ * 41"), e um dos lados muda: a nutricionista importa o plano, vê o aviso,
+ * percebe que a data de nascimento da ficha estava errada e a corrige. Se o
+ * aviso fica congelado no que foi gravado no envio, a tela segue acusando uma
+ * divergência que já não existe — na demonstração isso parece defeito do
+ * produto, e quem aprende que o aviso mente para de ler o aviso que importa.
+ */
+describe('os avisos de conferência são recalculados, não congelados', () => {
+  /** A data de nascimento que dá exatamente a idade pedida, hoje. */
+  function nascimentoPara(anos: number): string {
+    const hoje = new Date();
+    const data = new Date(
+      Date.UTC(hoje.getUTCFullYear() - anos, hoje.getUTCMonth(), hoje.getUTCDate()),
+    );
+    return data.toISOString().slice(0, 10);
+  }
+
+  const codigos = (corpo: any): string[] =>
+    (corpo.importacao.avisos as Array<{ codigo: string }>).map((aviso) => aviso.codigo);
+
+  it('corrigir a data de nascimento na ficha apaga o aviso de idade', async () => {
+    // O PDF de exemplo diz "IDADE 34 anos"; a ficha nasce com 50.
+    const c = await cenario({ nome: 'Helena Martins Duarte', nascimento: nascimentoPara(50) });
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      const id = enviado.body.importacao.id;
+      expect(codigos(enviado.body)).toContain('idade-diferente');
+
+      const corrigida = await chamar(c.h.app, 'PATCH', `/patients/${c.paciente.id}`, {
+        token: c.nutri.token,
+        body: { birthDate: nascimentoPara(34) },
+      });
+      expect(corrigida.status).toBe(200);
+
+      const relida = await chamar(
+        c.h.app,
+        'GET',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token },
+      );
+      expect(codigos(relida.body)).not.toContain('idade-diferente');
+      // E o aviso que CONTINUA valendo não some junto.
+      expect(codigos(relida.body)).toContain('nome-diferente');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('e corrigir o nome apaga o aviso de nome, na lista e na ficha', async () => {
+    const c = await cenario({ nome: 'Helena Martins Duarte', nascimento: nascimentoPara(34) });
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      await chamar(c.h.app, 'PATCH', `/patients/${c.paciente.id}`, {
+        token: c.nutri.token,
+        body: { name: 'Joana Ribeiro da Silva' },
+      });
+
+      const lista = await chamar(c.h.app, 'GET', `/patients/${c.paciente.id}/plan-imports`, {
+        token: c.nutri.token,
+      });
+      expect(lista.body.importacoes[0].avisos).toEqual([]);
+
+      const uma = await chamar(
+        c.h.app,
+        'GET',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token },
+      );
+      expect(uma.body.importacao.avisos).toEqual([]);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
 describe('descartar apaga o que foi LIDO do PDF, não só o arquivo', () => {
   /** O nome que está escrito dentro do PDF de exemplo. */
   const NO_DOCUMENTO = 'Joana Ribeiro da Silva';
