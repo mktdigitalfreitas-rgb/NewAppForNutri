@@ -62,6 +62,8 @@ export interface FichaDoPaciente {
   birthDate: string | null;
   heightCm: number | null;
   goal: string | null;
+  /** Quem cuida de mim: o nome do nutricionista que cadastrou a ficha. */
+  registeredBy?: string | null;
   settings: Chaves;
   startWeightKg?: number | null;
   targetWeightKg?: number | null;
@@ -344,4 +346,234 @@ export interface Relatorio {
   } | null;
   lastMeasurement: Medida | null;
   topFoods: { name: string; times: number }[];
+}
+
+/* ==========================================================================
+ * O plano em VARIANTES, a conclusão, a importação por PDF, as remoções com
+ * recibo, a lista de compras e o registro por texto (Rodada 11).
+ *
+ * Estes tipos descrevem o que o SERVIDOR devolve, com os nomes do servidor.
+ * Eles não são os tipos dos componentes de `@/ui` — e essa diferença é o
+ * assunto de `src/funcionalidades/plano/do-servidor.ts`, que traduz um no
+ * outro. Misturar os dois foi o que deixou doze rotas sem tela.
+ * ========================================================================== */
+
+/** Uma alternativa de uma linha do plano, como o servidor a grava. */
+export interface OpcaoDoPlanoApi {
+  id: number;
+  /** O equivalente INTEIRO, como estava no PDF: medida caseira, alimento e gramas. */
+  descricao: string;
+  /** A quantidade em gramas (ou mililitros) que o leitor extraiu. */
+  gramas: number | null;
+  /** A medida caseira — e ela é um PEDAÇO de `descricao`, não um complemento. */
+  medida: string | null;
+  variacoes: string[];
+}
+
+export interface ItemDoPlanoApi {
+  id: number;
+  secao: string | null;
+  /** "SALADA À VONTADE": não há quantidade a respeitar. */
+  semQuantidade: boolean;
+  /** `false` quando o leitor não separou o que comer de quanto comer. */
+  entendido: boolean;
+  /** O trecho do PDF, como estava escrito. */
+  original: string;
+  opcoes: OpcaoDoPlanoApi[];
+}
+
+export interface RefeicaoDaVarianteApi {
+  id: number;
+  nome: string;
+  horario: string | null;
+  notas: string | null;
+  /** Ausente quando a exibição de calorias está desligada. */
+  kcal?: number | null;
+  itens: ItemDoPlanoApi[];
+}
+
+export interface VarianteDoPlanoApi {
+  id: number;
+  nome: string;
+  padrao: boolean;
+  refeicoes: RefeicaoDaVarianteApi[];
+}
+
+export interface RespostaDoPlano {
+  meals: RefeicaoDoPlano[];
+  routine: TarefaDaRotina[];
+  /** Lista vazia para quem tem plano montado à mão — que é quase todo mundo. */
+  variantes?: VarianteDoPlanoApi[];
+}
+
+/** `GET /me/plan/conclusao`. `conclusao: null` quando não há. */
+export interface ConclusaoDoPlanoApi {
+  aguaMl: number | null;
+  texto: string | null;
+  /** `true` quando a API apagou números do texto por causa da chave. */
+  escondeuTrechos: boolean;
+  atualizadaEm: string;
+  /** Ausentes quando a exibição de calorias está desligada. */
+  kcal?: number | null;
+  proteinaG?: number | null;
+  carboidratoG?: number | null;
+  lipidioG?: number | null;
+  fibraG?: number | null;
+}
+
+export type ConfiancaDaLeituraApi = 'entendido' | 'em_duvida' | 'nao_entendido';
+
+export interface TrechoNaoEntendidoApi {
+  trecho: string;
+  pagina: number;
+  motivo: string;
+}
+
+export interface ItemDoRascunhoApi {
+  original: string;
+  opcoes: OpcaoDoRascunhoApi[];
+  semQuantidade: boolean;
+  entendido: boolean;
+  pagina?: number;
+}
+
+export interface OpcaoDoRascunhoApi {
+  descricao: string;
+  gramas: number | null;
+  medida: string | null;
+  variacoes: string[];
+}
+
+export interface SecaoDoRascunhoApi {
+  nome: string | null;
+  itens: ItemDoRascunhoApi[];
+}
+
+export interface RefeicaoDoRascunhoApi {
+  nome: string;
+  horario: string | null;
+  secoes: SecaoDoRascunhoApi[];
+  notas: string[];
+}
+
+export interface VarianteDoRascunhoApi {
+  nome: string;
+  refeicoes: RefeicaoDoRascunhoApi[];
+}
+
+export interface RascunhoDoPlanoApi {
+  variantes: VarianteDoRascunhoApi[];
+  naoEntendido: TrechoNaoEntendidoApi[];
+  linhasLidas: number;
+  linhasAproveitadas: number;
+}
+
+export interface ConclusaoDoRascunhoApi {
+  aguaMl: number | null;
+  kcal: number | null;
+  proteinaG: number | null;
+  carboidratoG: number | null;
+  lipidioG: number | null;
+  fibraG: number | null;
+  paragrafos: string[];
+  faltando: string[];
+}
+
+export interface AvisoDeConferenciaApi {
+  codigo: 'nome-diferente' | 'idade-diferente' | 'sem-nome-no-pdf';
+  mensagem: string;
+}
+
+/** Uma importação de PDF. Nunca traz os bytes do arquivo. */
+export interface ImportacaoDePlano {
+  id: number;
+  tipo: 'plano' | 'explicacao';
+  status: 'rascunho' | 'aprovado' | 'descartado';
+  arquivo: { nome: string; bytes: number; paginas: number; impressao: string };
+  /** O que o PDF diz do paciente — para CONFERIR, nunca para gravar. */
+  documento: {
+    pacienteNoDocumento: string | null;
+    idadeNoDocumento: number | null;
+    profissionalQueAssina: string | null;
+    consultorio: string | null;
+    contatos: string[];
+  } | null;
+  avisos: AvisoDeConferenciaApi[];
+  rascunho: RascunhoDoPlanoApi | null;
+  naoEntendido: TrechoNaoEntendidoApi[];
+  conclusao: ConclusaoDoRascunhoApi | null;
+  criadoEm: string;
+  aprovadoEm: string | null;
+  leituraMs: number | null;
+}
+
+/** O recibo de uma remoção — é o que sustenta o "Desfazer". */
+export interface Recibo {
+  id: number;
+  tipo: 'refeicao' | 'peso';
+  /** Uma linha dizendo o que saiu. Sem caloria e sem peso, por desenho. */
+  descricao: string;
+  data: string;
+  removidoEm: string;
+  podeDesfazerAte: string;
+  estado: 'pode_desfazer' | 'desfeito' | 'vencido' | 'substituido';
+}
+
+export interface RespostaDeRemocoes {
+  janelaDeDesfazerHoras: number;
+  recibos: Recibo[];
+}
+
+export type SetorDaCompra =
+  | 'hortifruti'
+  | 'acougue'
+  | 'peixaria'
+  | 'laticinios'
+  | 'mercearia'
+  | 'bebidas'
+  | 'outros';
+
+export interface ItemDaCompra {
+  chave: string;
+  nome: string;
+  quantidades: { unidade: string; valor: number }[];
+  setor: SetorDaCompra;
+  ocorrencias: number;
+  semQuantidade: boolean;
+  marcado: boolean;
+}
+
+export interface ListaDeCompras {
+  weekStart: string;
+  weekEnd: string;
+  setores: { setor: SetorDaCompra; rotulo: string; itens: ItemDaCompra[] }[];
+  foraDoPlano: { chave: string; marcadoEm: string }[];
+  refeicoesSemTexto: number;
+}
+
+/** Um item que o leitor de texto reconheceu. */
+export interface ItemDoTextoApi extends ItemDaRefeicao {
+  /** O pedaço do texto que virou este item. */
+  texto: string;
+  nomeNaBase: string;
+  quantidadeInformada: boolean;
+  /** O servidor não tem certeza de que é este alimento. Aparece como incerto. */
+  incerto: boolean;
+  motivoDaIncerteza: string | null;
+}
+
+export interface NaoReconhecidoApi {
+  texto: string;
+  motivo: string;
+}
+
+/** `POST /me/analyze-text`. Nada foi salvo ainda. */
+export interface ResultadoDoTexto {
+  items: ItemDoTextoApi[];
+  naoReconhecidos: NaoReconhecidoApi[];
+  precisamDeQuantidade: number;
+  incertos: number;
+  refeicaoSugerida: string | null;
+  /** A frase que a tela é OBRIGADA a mostrar antes de qualquer item. */
+  aviso: string;
 }

@@ -23,6 +23,7 @@ import { ConviteDeLembretes } from '@/funcionalidades/lembretes/convite';
 import { useRecursoComCache } from '@/estado/recurso';
 import { useMarcoDeConteudo } from '@/estado/abertura';
 import { useSessao, useToken } from '@/estado/sessao';
+import { FaixaDeAniversarioDoDia } from '@/funcionalidades/aniversario/faixa';
 import { dataHoraCurta, dataRelativa, hoje as hojeNoAparelho, inteiro, primeiroNome } from '@/formato';
 import { CartaoDeMarco } from '@/funcionalidades/marcos/cartao-marco';
 import { CartaoDaSemana } from '@/funcionalidades/progresso/cartao-da-semana';
@@ -573,6 +574,14 @@ export default function Hoje() {
         ) : erro ? (
           <Aviso texto={erro} />
         ) : null}
+
+        {/*
+          Aniversário. Primeiro de tudo porque não é conquista: não compete
+          com marco, não passa pelo teto de comemoração do dia e não é
+          desligado pela chave de incentivo. Só aparece no dia, e some quando
+          a pessoa fecha — até o ano que vem.
+        */}
+        {ehHoje ? <FaixaDeAniversarioDoDia /> : null}
 
         {/* Convite para ligar os lembretes. Some depois de respondido. */}
         {ehHoje ? <ConviteDeLembretes /> : null}

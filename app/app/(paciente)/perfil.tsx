@@ -1,5 +1,6 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi, mensagemDoErro } from '@/api/cliente';
@@ -10,7 +11,8 @@ import { RodapeDeVersao } from '@/funcionalidades/conta/rodape-de-versao';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataCurta } from '@/formato';
 import { t } from '@/i18n';
-import { BotaoDeAjustes } from '@/ui';
+import { gravarRetrato, lerRetrato, removerRetrato } from '@/funcionalidades/perfil/foto';
+import { BotaoDeAjustes, Retrato } from '@/ui';
 import { espaco, useCores } from '@/tema';
 
 interface RespostaDoPerfil {
@@ -45,6 +47,46 @@ export default function Perfil() {
   const [salvando, setSalvando] = useState(false);
   const [recado, setRecado] = useState<string | null>(null);
   const [erroDaAcao, setErroDaAcao] = useState<string | null>(null);
+
+  /**
+   * O retrato. Fica no aparelho — a API não tem rota de foto de perfil, e a
+   * razão de não inventar uma às pressas está em `funcionalidades/perfil/foto.ts`.
+   */
+  const [retrato, setRetrato] = useState<string | null>(null);
+  useEffect(() => {
+    if (!usuario) return;
+    let vivo = true;
+    void lerRetrato(usuario.id).then((uri) => {
+      if (vivo) setRetrato(uri);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [usuario]);
+
+  async function trocarFoto() {
+    if (!usuario) return;
+    setErroDaAcao(null);
+    const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permissao.granted) {
+      setErroDaAcao(t('foto.permissaoGaleria'));
+      return;
+    }
+    const escolha = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      // Quadrado porque o Retrato é redondo: recortar depois é o app
+      // escolhendo sozinho o que fica de fora do rosto de alguém.
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (escolha.canceled || !escolha.assets[0]) return;
+    try {
+      setRetrato(await gravarRetrato(usuario.id, escolha.assets[0].uri));
+    } catch (e) {
+      setErroDaAcao(mensagemDoErro(e));
+    }
+  }
 
   const [excluindo, setExcluindo] = useState(false);
   const [senhaDaExclusao, setSenhaDaExclusao] = useState('');
@@ -141,6 +183,37 @@ export default function Perfil() {
         {erroDaAcao ? <Aviso texto={erroDaAcao} /> : null}
         {recado ? <Aviso texto={recado} tipo="ok" /> : null}
 
+        {/*
+          Retrato, nascimento e quem cuida de mim (Rodada 11).
+
+          A data de nascimento e o nome do profissional são de LEITURA: quem
+          os altera é o nutricionista, na ficha. Mostrá-los como campo
+          editável prometeria uma edição que a API não aceita; mostrá-los
+          como texto é a verdade, e é o que o paciente quer saber ("quem está
+          cuidando de mim?").
+        */}
+        <Cartao style={{ gap: espaco.md, alignItems: 'center' }}>
+          <Retrato
+            nome={dados?.user.name ?? usuario?.name ?? ''}
+            fotoUri={retrato}
+            onTrocar={() => void trocarFoto()}
+          />
+          <Txt tipo="legenda" cor="apagado" style={{ textAlign: 'center' }}>
+            {t('perfil.fotoNoAparelho')}
+          </Txt>
+          {retrato ? (
+            <Botao
+              titulo={t('perfil.removerFoto')}
+              variante="texto"
+              icone="trash-outline"
+              onPress={() => {
+                if (!usuario) return;
+                void removerRetrato(usuario.id).then(() => setRetrato(null));
+              }}
+            />
+          ) : null}
+        </Cartao>
+
         <Cartao style={{ gap: espaco.md }}>
           {editando ? (
             <>
@@ -167,6 +240,18 @@ export default function Perfil() {
               <View style={{ gap: 2 }}>
                 <Txt tipo="legenda" cor="apagado">{t('perfil.email')}</Txt>
                 <Txt>{dados?.user.email ?? usuario?.email ?? '—'}</Txt>
+              </View>
+              <View style={{ gap: 2 }}>
+                <Txt tipo="legenda" cor="apagado">{t('perfil.nascimento')}</Txt>
+                <Txt>
+                  {dados?.patient?.birthDate
+                    ? dataCurta(dados.patient.birthDate)
+                    : t('perfil.semNascimento')}
+                </Txt>
+              </View>
+              <View style={{ gap: 2 }}>
+                <Txt tipo="legenda" cor="apagado">{t('perfil.responsavel')}</Txt>
+                <Txt>{dados?.patient?.registeredBy ?? t('perfil.semResponsavel')}</Txt>
               </View>
               <Botao titulo={t('perfil.editar')} variante="secundario" icone="create-outline" onPress={abrirEdicao} />
             </>

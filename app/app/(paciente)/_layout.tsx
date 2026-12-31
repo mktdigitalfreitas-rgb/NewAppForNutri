@@ -227,6 +227,10 @@ export default function LayoutDoPaciente() {
         <Tabs.Screen name="medidas" />
         <Tabs.Screen name="lembretes" />
         <Tabs.Screen name="triagem" />
+        {/* Rodada 11: as telas que ligaram as rotas que ninguém chamava. */}
+        <Tabs.Screen name="compras" />
+        <Tabs.Screen name="removidos" />
+        <Tabs.Screen name="registrar-texto" />
       </Tabs>
     </ProvedorDeRecolhimento>
   );
@@ -249,6 +253,9 @@ function tituloDaRotaDoPaciente(segmentos: readonly string[]): string | null {
     registrar: t('registrar.titulo'),
     medidas: t('medidas.titulo'),
     lembretes: t('lembretes.titulo'),
+    compras: t('compras.titulo'),
+    removidos: t('removidos.titulo'),
+    'registrar-texto': t('textoLivre.titulo'),
   };
   return nomes[rota] ?? null;
 }

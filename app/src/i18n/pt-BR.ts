@@ -259,6 +259,11 @@ export const ptBR = {
      */
     fonteTaco:
       'Valores nutricionais: TACO — Tabela Brasileira de Composição de Alimentos, 4ª ed., NEPA/UNICAMP, 2011.',
+    /* Rótulos de origem e de total, usados na revisão sem `PhotoReview`. */
+    estimativa: 'estimativa',
+    taco: 'TACO',
+    total: 'Total',
+    totalEstimado: 'Total estimado',
     voltar: 'Voltar',
     fechar: 'Fechar',
     fecharAviso: 'Fechar aviso',
@@ -523,6 +528,14 @@ export const ptBR = {
      * é uma escolha. Ver `src/ui/equivalentes.ts`.
      */
     comoEOSeuDia: 'COMO É O SEU DIA',
+    /*
+     * O resumo da variante conta REFEIÇÕES e nada além. Ver
+     * `src/funcionalidades/plano/do-servidor.ts`: energia aqui seria vazamento
+     * quando a chave de calorias está desligada.
+     */
+    umaRefeicao: '1 refeição',
+    nRefeicoes: '{n} refeições',
+    semRefeicoes: 'sem refeições nesta variante',
     ouMaisOpcoes: 'ou mais {n} opções',
     suaEscolha: '· sua escolha',
     semMedida: 'à vontade, sem medida',
@@ -537,8 +550,23 @@ export const ptBR = {
     escolhaNaoMudaOPlano:
       'A sua escolha fica só no seu aparelho e não altera o plano que o seu nutricionista montou.',
 
+    /*
+     * A linha que o leitor do PDF não entendeu, mostrada como estava escrita.
+     * Sumir com ela seria o app decidir que um pedaço do plano não existe.
+     */
+    comoEstavaNoArquivo: 'No arquivo: {texto}',
+    tambemNoSeuPlano: 'Também no seu plano',
+
     /* A conclusão, atrás de um botão (pedido do dono). */
     conclusao: 'Conclusão',
+    aguaEmLitros: '{litros} litros por dia',
+    aguaEmMl: '{ml} ml por dia',
+    kcalDoPlano: '{kcal} kcal',
+    emGramas: '{valor} g',
+    proteinas: 'Proteínas',
+    carboidratos: 'Carboidratos',
+    gorduras: 'Gorduras',
+    fibras: 'Fibras',
     metaDeAgua: 'Água por dia',
     porQueEsteplano: 'POR QUE ESTE PLANO',
     assinadoPor: '— {nome}',
@@ -578,6 +606,50 @@ export const ptBR = {
     publicar: 'Publicar para o paciente',
     descartar: 'Descartar o rascunho',
     semArquivo: 'Nenhum arquivo importado ainda',
+    /* Rodada 11: a tela que liga as sete rotas de importação. */
+    abrir: 'Importar plano de arquivo',
+    escolherPlano: 'Enviar o PDF do plano',
+    escolherExplicacao: 'Enviar o PDF da explicação',
+    oQueEAExplicacao:
+      'A explicação é o documento à parte, com a justificativa do plano e os totais do dia. Ela vira o botão “Conclusão” no app do paciente.',
+    enviando: 'Enviando o arquivo…',
+    arquivoGrande:
+      'Este arquivo tem {mb} MB e o limite é {limite} MB. Se ele foi digitalizado, peça o original a quem o fez — além de menor, costuma vir com o texto selecionável.',
+    naoDeuParaLer: 'Não conseguimos ler este arquivo.',
+    naoEUmPdf: 'Escolha um arquivo PDF.',
+    enviado: 'Arquivo lido. Confira o rascunho antes de publicar.',
+    rascunhos: 'Rascunhos',
+    jaPublicados: 'Já publicados',
+    descartados: 'Descartados',
+    statusRascunho: 'rascunho',
+    statusAprovado: 'publicado',
+    statusDescartado: 'descartado',
+    paginas: '{n} páginas',
+    resumoPlano: '{variantes} variantes do dia · {refeicoes} refeições',
+    resumoConclusao: 'Explicação do plano, com os totais do dia',
+    resumoVazio: 'Nada reconhecido neste arquivo',
+    revisar: 'Revisar',
+    verArquivo: 'Abrir o PDF original',
+    refeicaoSemLinhas: 'Não reconhecemos nenhuma linha nesta refeição.',
+    umaLinhaPendente: '1 linha pede a sua conferência.',
+    nLinhasPendentes: '{n} linhas pedem a sua conferência.',
+    trechosDeFora: 'Trechos que ficaram de fora',
+    textoTrechosDeFora:
+      'O leitor não entendeu estes pedaços e não os transformou em item nenhum. Eles não vão para o paciente. Se algum deles for comida, acrescente à mão depois de publicar.',
+    pagina: 'página {n}',
+    notas: 'Observações desta refeição',
+    publicando: 'Publicando…',
+    publicado: 'Publicado. O paciente já vê este plano.',
+    conclusaoPublicada: 'Publicado. O botão “Conclusão” já aparece para o paciente.',
+    descartar2: 'Descartar',
+    descartado: 'Rascunho descartado.',
+    confirmarDescarte: 'Descartar este rascunho?',
+    textoConfirmarDescarte: 'O arquivo e a transcrição saem daqui. Não dá para desfazer.',
+    manter: 'Manter',
+    nadaParaPublicar: 'Não há nada reconhecido neste arquivo para publicar.',
+    tudoConferido: 'Nada pendente — o leitor entendeu todas as linhas.',
+    comoFicou: 'Como ficou',
+    anosNoArquivo: '{n} anos',
     textoSemArquivo:
       'Importe o PDF do plano e nós transcrevemos. Você confere e publica — nada vai para o paciente antes disso.',
   },
@@ -606,6 +678,89 @@ export const ptBR = {
     desligar: 'Receber incentivos',
     ajudaDesligar:
       'Quando ligado, o app comemora o que você registrou — no máximo uma vez por dia, e nunca de madrugada.',
+  },
+
+  /**
+   * A lista de compras da semana (PRD §2.3). Ela sai do PLANO, e por isso tem
+   * um setor "Conferir": onde o leitor não reconheceu o alimento, a lista diz
+   * isso em vez de chutar o corredor do mercado.
+   */
+  compras: {
+    titulo: 'Lista de compras',
+    abrir: 'Lista de compras da semana',
+    daSemana: 'Semana de {de} a {ate}',
+    semanaAnterior: 'Semana anterior',
+    proximaSemana: 'Próxima semana',
+    vazia: 'Nada para comprar ainda',
+    textoVazia:
+      'A lista sai do seu plano. Quando ele tiver os alimentos escritos, eles aparecem aqui separados por corredor do mercado.',
+    semTexto: {
+      um: '{n} refeição do plano não tem alimento escrito, então não entrou na lista.',
+      outros: '{n} refeições do plano não têm alimento escrito, então não entraram na lista.',
+    },
+    emVariasRefeicoes: 'em {n} refeições da semana',
+    semQuantidade: 'quantidade a conferir no plano',
+    marcar: 'Marcar {nome} como comprado',
+    desmarcar: 'Desmarcar {nome}',
+    marcados: '{n} de {total} no carrinho',
+    desativada: 'A lista de compras está desativada na sua conta.',
+  },
+
+  /**
+   * As remoções com recibo (PRD §2.3). Remover não apaga na hora: fica um
+   * recibo com prazo para desfazer, e o prazo é dito em palavras.
+   */
+  removidos: {
+    titulo: 'Removidos recentemente',
+    abrir: 'Removidos recentemente',
+    vazio: 'Nada foi removido',
+    textoVazio:
+      'Quando você remover uma refeição ou uma pesagem, ela fica aqui por {horas} horas, com o botão de trazer de volta.',
+    janela: 'O que você remove fica aqui por {horas} horas.',
+    refeicao: 'Refeição',
+    peso: 'Pesagem',
+    removidoEm: 'removido {quando}',
+    desfazer: 'Trazer de volta',
+    desfeito: 'Trazido de volta',
+    vencido: 'O prazo para trazer de volta já passou',
+    substituido: 'Você registrou outro valor nesse dia depois de remover este',
+    voltou: 'Trouxemos de volta.',
+    removemos: 'Removido.',
+    removerRefeicao: 'Remover esta refeição',
+    removerPesagem: 'Remover a pesagem de {data}',
+    confirmarRemocao: 'Remover este registro?',
+    textoConfirmarRemocao:
+      'Ele sai do seu diário agora e fica em “Removidos recentemente” por {horas} horas, caso você queira trazer de volta.',
+    manter: 'Manter',
+    remover: 'Remover',
+  },
+
+  /**
+   * Registro por texto livre: "almoço: 2 conchas de feijão, 100 g de frango".
+   *
+   * A mesma revisão da foto, e as mesmas três obrigações: o aviso aparece
+   * antes de qualquer item, o que o servidor marcou como incerto aparece como
+   * incerto, e o que ele não reconheceu aparece — nunca some.
+   */
+  textoLivre: {
+    titulo: 'Registrar pelo texto',
+    abrir: 'Escrever o que comi',
+    oQueVoceComeu: 'O que você comeu?',
+    dica: 'almoço: 2 conchas de feijão, 100 g de arroz, 1 filé de frango',
+    analisar: 'Ler o que escrevi',
+    lendo: 'Lendo…',
+    escrevaAlgo: 'Escreva o que você comeu.',
+    incerto: 'confira: pode não ser este alimento',
+    semQuantidade: 'sem quantidade — informe os gramas',
+    naoReconhecidos: 'O que não reconhecemos',
+    textoNaoReconhecidos:
+      'Estes pedaços ficaram de fora. Você pode escrevê-los de outro jeito ou adicionar o alimento à mão na tela de registro.',
+    nadaReconhecido: 'Não reconhecemos nenhum alimento no que você escreveu.',
+    textoNadaReconhecido:
+      'Tente escrever um alimento por vez, com a quantidade: “100 g de arroz, 1 concha de feijão”.',
+    revisar: 'Confira antes de salvar',
+    confirmar: 'Confirmar e salvar',
+    escreverDeNovo: 'Escrever de novo',
   },
 
   agua: {
@@ -856,6 +1011,13 @@ export const ptBR = {
     nascimento: 'Data de nascimento',
     responsavel: 'Nutricionista responsável',
     semResponsavel: 'ainda não informado',
+    semNascimento: 'ainda não informada',
+    /*
+     * O texto diz a verdade sobre onde a foto está. A API não tem rota de
+     * foto de perfil, e prometer que o nutricionista a vê seria mentira.
+     */
+    fotoNoAparelho:
+      'A sua foto fica guardada neste aparelho. Ela não é enviada para o servidor nem aparece para outra pessoa.',
     senha: 'Senha',
     ajudaSenha: 'Troque a senha de vez em quando, e não use a mesma de outros aplicativos.',
     trocarSenha: 'Trocar senha',
@@ -1234,6 +1396,7 @@ export const ptBR = {
     nuncaRegistrou: 'nunca registrou nada',
     ultimoRegistro: 'último registro {data}',
     atalhoPlano: 'Plano e rotina',
+    atalhoImportar: 'Importar de PDF',
     atalhoDiario: 'Diário',
     atalhoProgresso: 'Progresso',
     atalhoRelatorio: 'Resumo de consulta',

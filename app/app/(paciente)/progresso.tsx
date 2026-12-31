@@ -21,6 +21,10 @@ import { SegmentoDaCasa } from '@/funcionalidades/diario/segmento-da-casa';
 import { FaixaDeMarcos } from '@/funcionalidades/marcos/cartao-marco';
 import { leituraDePeso, variacaoDaTendencia } from '@/funcionalidades/peso/tendencia';
 import { useRecurso } from '@/estado/recurso';
+import {
+  AvisoDeRemocao,
+  useRemocaoComRecibo,
+} from '@/funcionalidades/remocoes/usar-remocao';
 import { useToken } from '@/estado/sessao';
 import {
   dataCurta,
@@ -70,6 +74,7 @@ export default function Progresso() {
   );
   const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
 
+  const remocao = useRemocaoComRecibo(token);
   const [mesAberto, setMesAberto] = useState(false);
   const [peso, setPeso] = useState('');
   const [salvandoPeso, setSalvandoPeso] = useState(false);
@@ -126,6 +131,11 @@ export default function Progresso() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
+      {/* O "Desfazer" da pesagem removida. Fica acima de tudo, no topo. */}
+      <AvisoDeRemocao
+        estado={remocao}
+        aoDesfazer={(recibo) => void remocao.desfazer(recibo, recarregar)}
+      />
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         {/*
           O cabeçalho da casa (Rodada 7): o título, o botão de Conversa — que
@@ -267,6 +277,36 @@ export default function Progresso() {
               onPress={registrarPeso}
               carregando={salvandoPeso}
               desabilitado={peso.trim().length === 0}
+            />
+
+            {/*
+              Remover a pesagem: `DELETE /me/weights/:date`.
+
+              Ela sai pela DATA e não por um id, porque é assim que a pessoa
+              pensa nela ("a de terça estava errada, subi na balança vestido")
+              e porque só existe uma por dia. A remoção não é definitiva: o
+              aviso no topo traz de volta, e "Removidos recentemente" guarda a
+              porta por 72 horas. Por isso aqui não há caixa de confirmação —
+              duas perguntas para uma ação reversível é uma a mais.
+            */}
+            {leitura.ultimaData ? (
+              <Botao
+                titulo={t('removidos.removerPesagem', {
+                  data: dataCurta(leitura.ultimaData),
+                })}
+                variante="texto"
+                icone="trash-outline"
+                carregando={remocao.ocupado}
+                onPress={() =>
+                  void remocao.remover(`/me/weights/${leitura.ultimaData}`, recarregar)
+                }
+              />
+            ) : null}
+            <Botao
+              titulo={t('removidos.abrir')}
+              variante="texto"
+              icone="time-outline"
+              onPress={() => router.push('/(paciente)/removidos')}
             />
           </Cartao>
         ) : null}

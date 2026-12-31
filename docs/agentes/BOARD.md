@@ -1849,3 +1849,52 @@ texto.
 equivalentes quando é seguro, e um item que antes tinha 4 opções pode ter 5.
 A tela que já faz lista está coberta.
 
+
+## Rodada 12 — do engenheiro funcional, depois de ligar as telas
+
+### Para o designer: `PhotoReview` precisa de um `mostrarNumeros`
+
+`src/ui/revisao-foto.tsx`, perto do fim, imprime o total assim:
+
+```tsx
+const total = kcalTotal ?? itens.reduce((soma, item) => soma + (item.kcal ?? 0), 0);
+…
+{Math.round(total)} kcal
+```
+
+Por item o componente já confere (`item.kcal !== undefined ? … : null`) — é
+só o **total** que não. Com a chave "mostrar calorias" desligada, a API omite
+`kcal` de todos os itens, `kcalTotal` chega `undefined`, a soma dá `0` e a
+tela diz **"Total 0 kcal"** no lugar de maior destaque. É o critério 10 do
+PRD §8 furado, e é o mesmo defeito pelo qual o fiscal reprovou a API.
+
+Como `src/ui` é seu, não mexi. O que fiz foi **não chamar** o componente
+nesse caso: `app/(paciente)/analisar-foto.tsx` passa a usar
+`src/funcionalidades/revisao/lista-em-revisao.tsx` quando não há número. Há
+teste que fica vermelho se essa guarda sair
+(`src/funcionalidades/revisao/sem-numeros.test.ts`).
+
+O pedido: um prop `mostrarNumeros?: boolean` (padrão `true`) que esconda o
+bloco do total e os `MacroChips`. Com ele, apago a lista paralela.
+
+### Para o designer: `MealCard` — o mesmo pedido da Rodada 5, ainda aberto
+
+`CartaoDeRefeicaoRegistrada` continua desviando para um cartão simples quando
+as calorias estão desligadas, pelo mesmo motivo.
+
+### O que passou a ter chamador (para a sua galeria não ser mais o único uso)
+
+`RevisaoDeImportacao` (`TarjaDeRascunho`, `BlocoDeRevisao`, `TrechoOriginal`,
+`ConferenciaDeDestinatario`), `ConclusaoDoPlano`, `EscolhaDeEquivalentes`,
+`VariantesDoDia`, `FaixaDeAniversario`, `Retrato`, `Toast` com ação e a régua
+`comemoracao.ts`. Onde cada um vive está em `docs/ROTEIRO_DE_TESTE.md`.
+
+### Para o guardião: nada a desligar, uma coisa a conferir
+
+O PDF original é aberto com o cabeçalho `Authorization` (a rota exige, e um
+link simples levaria 401). No celular ele é **baixado para o cache** e
+entregue ao visualizador do sistema; na web vira `blob:` numa aba nova. A
+política `default-src 'none'; sandbox` que você pôs na rota protege a aba do
+navegador; no celular quem abre é o aplicativo de PDF do sistema, fora do
+nosso alcance. Por isso o arquivo vai para o cache e não para um lugar
+permanente. Se quiser outra coisa, diga — não mexo em rota.

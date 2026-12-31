@@ -7,7 +7,7 @@ import { chamarApi, mensagemDoErro } from '@/api/cliente';
 import type { Alimento, ItemDaRefeicao, RefeicaoDoPlano } from '@/api/tipos';
 import { Aviso, Botao, Campo, Cartao, Linha, Separador, Tela, Txt } from '@/componentes/base';
 import { Nutrientes } from '@/componentes/nutrientes';
-import { useToken } from '@/estado/sessao';
+import { useSessao, useToken } from '@/estado/sessao';
 import { gramas, hoje, inteiro } from '@/formato';
 import { t } from '@/i18n';
 import { Chip } from '@/ui';
@@ -46,6 +46,21 @@ export default function Registrar() {
   const cores = useCores();
   const router = useRouter();
   const token = useToken();
+  /**
+   * A chave "mostrar calorias" (PRD §8, critério 10).
+   *
+   * Aqui ela NÃO chega como ausência de campo: os alimentos vêm de `/foods`,
+   * que é a tabela TACO e responde a qualquer sessão com os valores por 100 g.
+   * Ou seja, esta tela tinha o número na mão e o imprimia — por item, nos
+   * resultados da busca, na ajuda do campo de gramas e no total. Era a porta
+   * dos fundos para o número que a nutricionista decidiu não mostrar.
+   *
+   * O padrão é ESCONDER enquanto as chaves não chegaram. É o contrário da
+   * regra de `useExigeChave` (onde a dúvida deixa a tela abrir), e de
+   * propósito: abrir uma tela a mais é um incômodo, mostrar um número a mais
+   * é o defeito clínico que a chave existe para evitar.
+   */
+  const mostrarCalorias = useSessao().chaves?.showCalories ?? false;
 
   const [titulo, setTitulo] = useState('');
   const [data] = useState(hoje());
@@ -169,7 +184,7 @@ export default function Registrar() {
     }
   }
 
-  const totais = somar(itens);
+  const totais = mostrarCalorias ? somar(itens) : undefined;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
@@ -180,6 +195,27 @@ export default function Registrar() {
         </Linha>
 
         {erro ? <Aviso texto={erro} /> : null}
+
+        {/*
+          Os dois caminhos curtos, antes do formulário item a item: a foto e o
+          texto livre. O texto é o que serve a quem já comeu, está no trabalho
+          ou não quer fotografar o prato — e `POST /me/analyze-text` existia
+          sem nenhuma tela que o chamasse.
+        */}
+        <Linha gap={espaco.sm} style={{ flexWrap: 'wrap' }}>
+          <Botao
+            titulo={t('foto.tirarFoto')}
+            variante="secundario"
+            icone="camera-outline"
+            onPress={() => router.push('/(paciente)/analisar-foto')}
+          />
+          <Botao
+            titulo={t('textoLivre.abrir')}
+            variante="secundario"
+            icone="create-outline"
+            onPress={() => router.push('/(paciente)/registrar-texto')}
+          />
+        </Linha>
 
         {/* Qual refeição do plano */}
         {plano.length > 0 ? (
@@ -246,7 +282,9 @@ export default function Registrar() {
                 >
                   <Txt tipo="corpo" numberOfLines={1}>{alimento.name}</Txt>
                   <Txt tipo="legenda" cor="apagado">
-                    {t('registrar.kcalPor100g', { kcal: inteiro(alimento.per100g.kcal) })}
+                    {mostrarCalorias
+                      ? t('registrar.kcalPor100g', { kcal: inteiro(alimento.per100g.kcal) })
+                      : (alimento.groupName ?? '')}
                     {alimento.groupName?.trim() ? ` · ${alimento.groupName.trim()}` : ''}
                   </Txt>
                 </Pressable>
@@ -270,7 +308,11 @@ export default function Registrar() {
                 valor={quantidade}
                 onChange={setQuantidade}
                 keyboardType="decimal-pad"
-                ajuda={t('registrar.ajudaTaco', { kcal: inteiro(escolhido.per100g.kcal) })}
+                ajuda={
+                  mostrarCalorias
+                    ? t('registrar.ajudaTaco', { kcal: inteiro(escolhido.per100g.kcal) })
+                    : undefined
+                }
               />
               {/* A fonte dos números, exigida pela licença da TACO e pelo PRD §2.4. */}
               <Txt tipo="legenda" cor="apagado">{t('comum.fonteTaco')}</Txt>
@@ -310,7 +352,11 @@ export default function Registrar() {
                   <Txt numberOfLines={1}>{item.name}</Txt>
                   <Txt tipo="legenda" cor="apagado">
                     {gramas(item.grams)}
-                    {item.kcal ? ` · ${inteiro(item.kcal)} kcal` : ` · ${t('registrar.semValores')}`}
+                    {!mostrarCalorias
+                      ? ''
+                      : item.kcal
+                        ? ` · ${inteiro(item.kcal)} kcal`
+                        : ` · ${t('registrar.semValores')}`}
                   </Txt>
                 </View>
                 <Pressable
@@ -338,8 +384,18 @@ export default function Registrar() {
   );
 }
 
+/**
+ * O total da refeição — `undefined` quando não há número nenhum para somar.
+ *
+ * O `?? 0` de cada parcela é legítimo DEPOIS do filtro: só entram aqui itens
+ * que têm caloria, e o zero completa o macro que a tabela não traz (fibra de
+ * um alimento sem fibra), não um campo escondido pela chave. Sem o filtro, a
+ * soma de uma lista sem caloria nenhuma dava `0` e a tela imprimia "0 kcal".
+ */
 function somar(itens: ItemDaRefeicao[]) {
-  return itens.reduce(
+  const comNumero = itens.filter((item) => item.kcal !== undefined);
+  if (comNumero.length === 0) return undefined;
+  return comNumero.reduce(
     (total, item) => ({
       kcal: total.kcal + (item.kcal ?? 0),
       protein_g: total.protein_g + (item.protein_g ?? 0),

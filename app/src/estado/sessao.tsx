@@ -28,7 +28,7 @@ import {
 import { controleDeVigencia } from './vigencia';
 import { marcar } from './abertura';
 import { cancelarTudo } from '@/funcionalidades/lembretes/servico';
-import type { Chaves, RespostaDeEntrada, Usuario } from '@/api/tipos';
+import type { Chaves, FichaDoPaciente, RespostaDeEntrada, Usuario } from '@/api/tipos';
 
 /**
  * A sessão.
@@ -94,6 +94,16 @@ interface Sessao {
   usuario: Usuario | null;
   /** As chaves do paciente, vindas da entrada. `null` para nutricionista. */
   chaves: Chaves | null;
+  /**
+   * A ficha do paciente, como ela veio da entrada. `null` para o
+   * nutricionista — e também para o paciente antes de a sessão ser lida.
+   *
+   * Existe porque três telas precisam de campos que não estão em `chaves`: o
+   * nome de quem assina a conclusão (`registeredBy`), a data de nascimento
+   * (que decide o aniversário) e a altura. Buscá-los de novo em cada tela
+   * seria um `GET /me` a mais por abertura, e eles já vieram na entrada.
+   */
+  ficha: FichaDoPaciente | null;
   /** `'intake'` quando o servidor quer a triagem antes da tela inicial. */
   proximoPasso: 'intake' | 'home' | null;
   entrar: (email: string, senha: string) => Promise<Usuario>;
@@ -361,6 +371,7 @@ export function ProvedorDeSessao({ children }: { children: ReactNode }) {
       token,
       usuario,
       chaves: paciente.ficha?.settings ?? null,
+      ficha: paciente.ficha,
       proximoPasso: paciente.proximoPasso,
       entrar,
       aceitarResposta,

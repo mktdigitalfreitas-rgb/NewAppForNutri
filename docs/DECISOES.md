@@ -935,3 +935,58 @@ duas variantes que não foram separadas.
 O princípio: quando a confiança é baixa, o resultado aparece com a dúvida
 junto. Um rascunho plausível e sem bandeira é o que passa numa revisão
 apressada — e o desenho inteiro se apoia em "a nutricionista revisa".
+
+## §26 — O plano importado: a divergência entre as duas pontas, e o lado que cedeu
+
+`variantesParaOApp()` (servidor) e `escolha-de-equivalentes.tsx` (tela) foram
+escritos para o mesmo plano alimentar, na mesma rodada, e **nunca tinham sido
+exercitados um contra o outro**. Os dois compilavam. São quatro divergências,
+e a quarta é a que estragava a tela sem quebrar nada:
+
+1. `opcoes` ↔ `equivalentes`; `semQuantidade` ↔ `aVontade`.
+2. Id numérico (chave do banco) ↔ id em texto (chave de objeto, para a escolha
+   do paciente sobreviver à recarga).
+3. A variante do servidor não tem `resumo`, e sem ele trocar de pílula faz a
+   lista encolher sem explicação — parece defeito.
+4. **`medida` quer dizer coisas diferentes nos dois lados.** No servidor,
+   `descricao` é o equivalente inteiro como estava no PDF — "2 escumadeiras
+   médias cheias de arroz tipo 1 cozido (170 g)" — e `medida` é a medida
+   caseira **extraída dela**: "2 escumadeiras médias cheias". É um pedaço do
+   texto. No componente, `textoDoEquivalente()` monta `"${texto} (${medida})"`,
+   porque lá `medida` é a quantidade: "170 g". Ligados sem tradução, cada linha
+   do plano sairia como
+
+       2 escumadeiras médias cheias de arroz tipo 1 cozido (170 g)
+         (2 escumadeiras médias cheias)
+
+   — em todas as linhas, sem erro de tipo, de teste nem de lint.
+
+**Consertado do lado do app**, em `src/funcionalidades/plano/do-servidor.ts`: a
+API já está documentada, testada e em uso, e um `tsc` verde dos dois lados não
+prova contrato nenhum. `separarMedida()` desfaz o que o PDF juntou e usa a
+unidade **como estava escrita** — o leitor do servidor guarda mililitro no
+campo `gramas`, que é um atalho dele, e confiar nesse campo transformaria
+"200 ml" em "200 g".
+
+## §27 — A foto do perfil fica no aparelho
+
+A API não tem rota de foto de perfil: `PATCH /auth/profile` aceita nome e
+e-mail. As duas saídas eram guardar no aparelho e dizer isso, ou pedir uma
+rota nova com armazenamento, remoção na exclusão de conta (LGPD), teto de
+tamanho e limpeza de EXIF — a mesma lista que a foto de refeição exigiu — e
+deixar a tela sem foto até lá.
+
+Retrato de perfil é enfeite com valor afetivo, não dado clínico. Trocar de
+celular e perder a foto é um preço pequeno; uma rota de imagem feita às
+pressas num sistema com dado de saúde é um preço grande. O texto da tela não
+promete o que não entrega: ele diz que a foto fica neste aparelho e não vai
+para o servidor.
+
+## §28 — As escolhas do paciente dentro do plano não viajam
+
+Qual variante do dia e qual equivalente em cada linha ficam no aparelho.
+Mandá-las para o servidor criaria duas coisas que ninguém pediu: um registro
+item a item do que a pessoa escolhe comer, e uma tela de plano que precisa de
+internet para abrir — justamente a tela que a spec 02 mandou funcionar na fila
+do mercado. Sem escolha gravada vale a primeira alternativa, que é a que a
+nutricionista escreveu primeiro.
