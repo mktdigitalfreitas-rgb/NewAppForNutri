@@ -55,6 +55,7 @@ import {
   fotosNaFilaDeExclusao,
   tamanhoDaFilaDeFotos,
 } from '../data/remocoes.js';
+import { expurgarPdfsVencidos } from '../data/plano-importado.js';
 import { deletePhoto, type PhotoStorage } from '../lib/photos.js';
 import { esquecerFoto } from '../security/fotos.js';
 
@@ -68,6 +69,8 @@ export interface ResultadoDaManutencao {
   fotosApagadas: number;
   /** O que ficou para a próxima (fila maior que o teto, ou falha do armazenamento). */
   fotosNaFila: number;
+  /** PDFs de plano cujo prazo de guarda venceu e que saíram do banco. */
+  pdfsExpurgados: number;
 }
 
 const PARADO: ResultadoDaManutencao = {
@@ -76,6 +79,7 @@ const PARADO: ResultadoDaManutencao = {
   pesagens: 0,
   fotosApagadas: 0,
   fotosNaFila: 0,
+  pdfsExpurgados: 0,
 };
 
 export interface OpcoesDaManutencao {
@@ -85,6 +89,10 @@ export interface OpcoesDaManutencao {
   expiracaoMinutos: number;
   /** Teto de fotos apagadas por corrida, para não demorar na requisição de alguém. */
   maxFotos: number;
+  /** Dias de guarda do PDF importado. Padrão: 180. */
+  pdfDias?: number;
+  /** Teto de PDFs expurgados por corrida. Padrão: 50. */
+  maxPdfs?: number;
   agora?: Date;
 }
 
@@ -190,6 +198,18 @@ export async function rodarManutencao(
   try {
     const expurgo = await expurgarRemocoesVencidas(db, { agora });
     const fotosApagadas = await drenarFilaDeFotos(db, photos, opcoes.maxFotos, aoFalhar);
+    /**
+     * O PDF do plano importado entra na mesma corrida.
+     *
+     * Ele é documento de TERCEIRO — nome, idade e às vezes a foto do rosto da
+     * pessoa para quem o plano foi escrito —, e ficava guardado para sempre:
+     * a manutenção que expurga foto de refeição não sabia que ele existe.
+     */
+    const pdfsExpurgados = await expurgarPdfsVencidos(db, {
+      dias: opcoes.pdfDias ?? 180,
+      limite: opcoes.maxPdfs ?? 50,
+      agora,
+    });
     await devolverOServico(db, null, new Date());
     return {
       rodou: true,
@@ -197,6 +217,7 @@ export async function rodarManutencao(
       pesagens: expurgo.pesagens,
       fotosApagadas,
       fotosNaFila: await tamanhoDaFilaDeFotos(db),
+      pdfsExpurgados,
     };
   } catch (erro) {
     // Devolve o serviço mesmo quebrado: senão a próxima corrida só aconteceria

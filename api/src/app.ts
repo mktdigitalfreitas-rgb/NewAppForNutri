@@ -59,7 +59,14 @@ export interface BuildOptions {
    * Os tempos da manutenção. Os testes encurtam o intervalo para provar o
    * batimento sem esperar uma hora.
    */
-  manutencao?: { intervaloMinutos?: number; expiracaoMinutos?: number; maxFotos?: number };
+  manutencao?: {
+    intervaloMinutos?: number;
+    expiracaoMinutos?: number;
+    maxFotos?: number;
+    /** Dias de guarda do PDF importado; o teste o encurta para zero. */
+    pdfDias?: number;
+    maxPdfs?: number;
+  };
 }
 
 export async function buildApp(options: BuildOptions = {}): Promise<FastifyInstance> {
@@ -117,6 +124,8 @@ export async function buildApp(options: BuildOptions = {}): Promise<FastifyInsta
       intervaloMinutos: options.manutencao?.intervaloMinutos ?? config.manutencaoIntervaloMinutos,
       expiracaoMinutos: options.manutencao?.expiracaoMinutos ?? config.manutencaoExpiracaoMinutos,
       maxFotos: options.manutencao?.maxFotos ?? config.manutencaoMaxFotos,
+      pdfDias: options.manutencao?.pdfDias ?? config.pdfDoPlanoDias,
+      maxPdfs: options.manutencao?.maxPdfs ?? config.pdfDoPlanoMaxPorCorrida,
     };
     // Um minuto de folga entre duas perguntas ao banco, por processo. Com o
     // intervalo em 60 min isso é, no pior caso, uma consulta por minuto —

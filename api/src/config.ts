@@ -143,6 +143,18 @@ export const config = {
    * corrida seguinte, e ninguém espera por uma faxina grande.
    */
   manutencaoMaxFotos: int(env.MANUTENCAO_MAX_FOTOS, 20),
+  /**
+   * Por quantos dias o PDF importado fica guardado.
+   *
+   * O arquivo existe para conferir a transcrição contra a fonte, e isso
+   * acontece nos primeiros dias. Passado o prazo, o que sobra é o documento
+   * de OUTRA pessoa (nome, idade, às vezes a foto do rosto) parado num banco,
+   * sem finalidade — e sem finalidade não há base legal para guardar. A linha
+   * da importação fica; os bytes saem.
+   */
+  pdfDoPlanoDias: int(env.PDF_DO_PLANO_DIAS, 180),
+  /** Teto de PDFs expurgados por corrida, pelo mesmo motivo do teto de fotos. */
+  pdfDoPlanoMaxPorCorrida: int(env.PDF_DO_PLANO_MAX, 50),
 
   /**
    * Supabase Storage, onde ficam as fotos das refeições.

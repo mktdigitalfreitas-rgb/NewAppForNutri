@@ -23,6 +23,7 @@ import { z } from 'zod';
 import {
   acharImportacao,
   aprovarImportacao,
+  ImportacaoJaResolvida,
   arquivoDaImportacao,
   criarImportacao,
   descartarImportacao,
@@ -142,6 +143,13 @@ function paraOApp(importacao: ImportacaoCompleta): unknown {
       paginas: linha.pages,
       /** A impressão digital do arquivo: dois envios do mesmo PDF batem. */
       impressao: linha.file_sha256.slice(0, 12),
+      /**
+       * Falso quando o PDF já saiu do banco — descartado ou vencido o prazo
+       * de guarda. A tela usa isto para não oferecer um botão "ver o PDF"
+       * que só pode dar erro.
+       */
+      disponivel: linha.file_purged_at === null,
+      expurgadoEm: linha.file_purged_at,
     },
     /**
      * O que o PDF diz do paciente — para CONFERIR, nunca para gravar. A tela
@@ -324,7 +332,27 @@ export function registrarRotasDePlanoImportado(
     const { patientId, importId } = idDaRota(request);
     const paciente = await owned(request, patientId);
     const arquivo = await arquivoDaImportacao(app.db, paciente.id, importId);
-    if (!arquivo) throw notFound('Importação não encontrada.');
+    if (arquivo.estado === 'ausente') throw notFound('Importação não encontrada.');
+    /**
+     * 410, e a frase diz por quê.
+     *
+     * O PDF tem prazo: ele sai do banco ao ser descartado e ao vencer o
+     * prazo de guarda, porque é documento de OUTRA pessoa (nome, idade, às
+     * vezes a foto do rosto). Devolver 404 aqui mandaria a nutricionista
+     * caçar um defeito que não existe — o rascunho continua inteiro, só o
+     * arquivo foi embora, de propósito.
+     */
+    if (arquivo.estado === 'expurgado') {
+      return reply.code(410).send({
+        error: 'arquivo_expurgado',
+        message:
+          'O PDF original desta importação não está mais guardado: ele sai do sistema ' +
+          'quando a importação é descartada e quando vence o prazo de guarda, porque é ' +
+          'o documento de outra pessoa. O rascunho transcrito continua aqui. Se precisar ' +
+          'conferir contra a fonte, envie o arquivo de novo.',
+        expurgadoEm: arquivo.em,
+      });
+    }
     return reply
       .header('content-type', 'application/pdf')
       // `inline` e não `attachment`: a tela de revisão mostra o PDF ao lado
@@ -397,12 +425,15 @@ export function registrarRotasDePlanoImportado(
     if (existente.linha.kind === 'explicacao') {
       const conclusao = (body.conclusao ?? existente.conclusao) as ConclusaoDoPlano | null;
       if (!conclusao) throw badRequest('Não há conclusão nesta importação para aprovar.');
-      await salvarConclusao(app.db, paciente.id, conclusao, importId);
-      await app.db.run(
+      // A mesma trava de corrida do plano: quem não encontrar o rascunho no
+      // estado que exige não aprovou nada.
+      const tomou = await app.db.run(
         `UPDATE plan_imports SET status = 'aprovado', approved_at = now(), approved_by = @quem
-          WHERE id = @id`,
+          WHERE id = @id AND status = 'rascunho'`,
         { id: importId, quem: request.auth.sub },
       );
+      if (tomou === 0) throw badRequest('Esta importação já foi aprovada ou descartada.');
+      await salvarConclusao(app.db, paciente.id, conclusao, importId);
       const depois = await acharImportacao(app.db, paciente.id, importId);
       return { importacao: paraOApp(depois!), variantes: [] };
     }
@@ -412,12 +443,20 @@ export function registrarRotasDePlanoImportado(
       throw badRequest('Não há nenhuma variante para aprovar. Revise o rascunho primeiro.');
     }
 
-    const variantes = await aprovarImportacao(app.db, {
-      patientId: paciente.id,
-      importId,
-      aprovadoPor: request.auth.sub,
-      rascunho,
-    });
+    let variantes;
+    try {
+      variantes = await aprovarImportacao(app.db, {
+        patientId: paciente.id,
+        importId,
+        aprovadoPor: request.auth.sub,
+        rascunho,
+      });
+    } catch (erro) {
+      // A outra instância chegou primeiro entre a conferência acima e a
+      // gravação. Nada foi escrito: a transação voltou atrás inteira.
+      if (erro instanceof ImportacaoJaResolvida) throw badRequest(erro.message);
+      throw erro;
+    }
     const depois = await acharImportacao(app.db, paciente.id, importId);
     return { importacao: paraOApp(depois!), variantes };
   });

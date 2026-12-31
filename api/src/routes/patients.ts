@@ -58,6 +58,7 @@ import { listIntakeAnswers } from '../data/intake.js';
 import { registrarRotasDePlanoImportado } from './plano-importado.js';
 import { listarMarcos } from '../data/marcos.js';
 import { expurgarRemocoesVencidas, tamanhoDaFilaDeFotos } from '../data/remocoes.js';
+import { expurgarPdfsVencidos } from '../data/plano-importado.js';
 import { drenarFilaDeFotos } from '../automations/manutencao.js';
 import { lerResumo, listarResumos, segundaDaSemana } from '../data/resumo-da-carteira.js';
 import { parseItems, type PatientWithUser } from '../data/types.js';
@@ -545,6 +546,19 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
         request.log.error({ err: erro }, 'falha ao apagar foto de refeição expurgada'),
     );
 
+    /**
+     * O PDF importado também tem prazo, e ele vence aqui.
+     *
+     * Sem recorte por consultório: o prazo é o mesmo para todo mundo, e o
+     * arquivo é documento de terceiro. Quem bate nesta rota está varrendo o
+     * que venceu; não varrer o PDF deixaria o documento de alguém parado no
+     * banco até que a manutenção automática passasse.
+     */
+    const pdfsExpurgados = await expurgarPdfsVencidos(app.db, {
+      dias: config.pdfDoPlanoDias,
+      limite: config.pdfDoPlanoMaxPorCorrida,
+    });
+
     return {
       ...resultado,
       expurgo: {
@@ -552,6 +566,7 @@ export async function nutritionistRoutes(app: FastifyInstance): Promise<void> {
         pesagens: expurgo.pesagens,
         fotosApagadas,
         fotosNaFila: await tamanhoDaFilaDeFotos(app.db),
+        pdfsExpurgados,
       },
     };
   });

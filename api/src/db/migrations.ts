@@ -1053,6 +1053,47 @@ ALTER TABLE patients
 UPDATE patients SET registered_by_user_id = nutritionist_id WHERE registered_by_user_id IS NULL;
 `,
   },
+  {
+    version: 15,
+    name: 'prazo_do_pdf_importado',
+    sql: `
+-- ===========================================================================
+-- O PDF IMPORTADO GANHA PRAZO DE VALIDADE
+-- ===========================================================================
+--
+-- \`plan_imports.file_bytes\` guarda o PDF inteiro, e ele é DADO PESSOAL DE
+-- TERCEIRO: traz o nome, a idade e às vezes a foto do rosto da pessoa para
+-- quem aquele plano foi escrito — que pode nem ser a paciente desta ficha,
+-- porque o erro mais provável do mundo real é importar o arquivo errado.
+--
+-- Até aqui esse arquivo ficava guardado para sempre. Descartar a importação
+-- só trocava o \`status\` para 'descartado' e deixava os bytes no banco: um
+-- rascunho RECUSADO, que ninguém mais vai abrir, continuava carregando o
+-- documento de alguém. E a manutenção automática, que expurga foto de
+-- refeição vencida, não sabia que este arquivo existe.
+--
+-- Agora o arquivo some em dois momentos, e os dois são automáticos:
+--
+--   • ao DESCARTAR, na hora — rascunho recusado não tem por que guardar nada;
+--   • ao vencer o PRAZO (PDF_DO_PLANO_DIAS, 180 dias por padrão), contado da
+--     importação, mesmo para o que foi aprovado. O arquivo existe para
+--     conferir a transcrição contra a fonte, e essa conferência acontece nos
+--     primeiros dias; passado meio ano, o que resta é risco.
+--
+-- A LINHA FICA. Ela é o histórico de que aquele plano veio de um PDF, com
+-- nome do arquivo, impressão digital e data — e o rascunho transcrito, que é
+-- o que virou comida. O que sai são os bytes do documento de terceiro.
+
+ALTER TABLE plan_imports ALTER COLUMN file_bytes DROP NOT NULL;
+ALTER TABLE plan_imports ADD COLUMN IF NOT EXISTS file_purged_at timestamptz;
+
+-- O expurgo procura por isto: importação que ainda tem arquivo. O índice
+-- parcial é pequeno de propósito — ele encolhe à medida que os arquivos saem.
+CREATE INDEX IF NOT EXISTS idx_plan_imports_com_arquivo
+  ON plan_imports (created_at)
+  WHERE file_bytes IS NOT NULL;
+`,
+  },
 ];
 
 /**

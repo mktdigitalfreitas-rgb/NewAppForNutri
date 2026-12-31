@@ -14,6 +14,18 @@ import type { CabecalhoDoDocumento, AvisoDeConferencia } from '../plano-importad
 import type { RascunhoDoPlano, TrechoNaoEntendido } from '../plano-importado/transcrever.js';
 import type { ConclusaoDoPlano } from '../plano-importado/conclusao.js';
 
+/**
+ * Alguém já aprovou (ou descartou) esta importação enquanto esta aprovação
+ * corria. A transação volta atrás inteira e a rota devolve um 400 com a
+ * frase — nunca um plano gravado duas vezes.
+ */
+export class ImportacaoJaResolvida extends Error {
+  constructor() {
+    super('Esta importação já foi aprovada ou descartada.');
+    this.name = 'ImportacaoJaResolvida';
+  }
+}
+
 export type TipoDeImportacao = 'plano' | 'explicacao';
 export type EstadoDaImportacao = 'rascunho' | 'aprovado' | 'descartado';
 
@@ -33,6 +45,8 @@ export interface LinhaDeImportacao {
   unparsed_json: string | null;
   conclusion_json: string | null;
   read_ms: number | null;
+  /** Quando os bytes do PDF saíram do banco. Nulo = o arquivo ainda está lá. */
+  file_purged_at: string | null;
   created_at: string;
   approved_at: string | null;
   approved_by: number | null;
@@ -49,7 +63,7 @@ export interface ImportacaoCompleta {
 
 const COLUNAS_SEM_O_ARQUIVO = `id, patient_id, nutritionist_id, kind, status, file_name,
   file_size, file_sha256, pages, header_json, warnings_json, draft_json, unparsed_json,
-  conclusion_json, read_ms, created_at, approved_at, approved_by`;
+  conclusion_json, read_ms, file_purged_at, created_at, approved_at, approved_by`;
 
 const ler = <T>(texto: string | null): T | null => {
   if (!texto) return null;
@@ -154,13 +168,32 @@ export async function arquivoDaImportacao(
   db: Db,
   patientId: number,
   id: number,
-): Promise<{ nome: string; bytes: Buffer } | undefined> {
-  const linha = await db.get<{ file_name: string; file_bytes: Buffer | Uint8Array }>(
-    'SELECT file_name, file_bytes FROM plan_imports WHERE id = @id AND patient_id = @patientId',
+): Promise<
+  | { estado: 'ok'; nome: string; bytes: Buffer }
+  | { estado: 'expurgado'; nome: string; em: string | null }
+  | { estado: 'ausente' }
+> {
+  const linha = await db.get<{
+    file_name: string;
+    file_bytes: Buffer | Uint8Array | null;
+    file_purged_at: string | null;
+  }>(
+    `SELECT file_name, file_bytes, file_purged_at FROM plan_imports
+      WHERE id = @id AND patient_id = @patientId`,
     { id, patientId },
   );
-  if (!linha) return undefined;
-  return { nome: linha.file_name, bytes: Buffer.from(linha.file_bytes) };
+  if (!linha) return { estado: 'ausente' };
+  /**
+   * Arquivo expurgado NÃO é "não encontrado".
+   *
+   * São duas respostas diferentes, e dar a errada manda a pessoa procurar um
+   * defeito que não existe: o arquivo saiu de propósito, no prazo, porque é
+   * documento de outra pessoa. A linha continua aqui com o rascunho inteiro.
+   */
+  if (!linha.file_bytes) {
+    return { estado: 'expurgado', nome: linha.file_name, em: linha.file_purged_at };
+  }
+  return { estado: 'ok', nome: linha.file_name, bytes: Buffer.from(linha.file_bytes) };
 }
 
 /** Grava a revisão da nutricionista por cima do que a transcrição produziu. */
@@ -189,17 +222,61 @@ export async function salvarRascunho(
   return linha ? montarImportacao(linha) : undefined;
 }
 
+/**
+ * Descartar APAGA O PDF, e não só troca o estado.
+ *
+ * Antes isto escrevia `status = 'descartado'` e deixava os bytes no banco —
+ * para sempre. O arquivo é dado pessoal de TERCEIRO: nome, idade e às vezes a
+ * foto do rosto da pessoa para quem o plano foi escrito, que pode nem ser a
+ * paciente desta ficha. Guardar o documento de alguém dentro de um rascunho
+ * RECUSADO, que ninguém vai abrir de novo, não tem finalidade nenhuma — e sem
+ * finalidade não há base legal (LGPD art. 15, III e art. 16).
+ *
+ * A linha fica, com nome do arquivo, impressão digital e data: é o histórico
+ * de que alguém tentou importar aquilo. O documento, não.
+ */
 export async function descartarImportacao(
   db: Db,
   patientId: number,
   id: number,
 ): Promise<boolean> {
   const mexeu = await db.run(
-    `UPDATE plan_imports SET status = 'descartado'
+    `UPDATE plan_imports
+        SET status = 'descartado', file_bytes = NULL, file_purged_at = now()
       WHERE id = @id AND patient_id = @patientId AND status = 'rascunho'`,
     { id, patientId },
   );
   return mexeu > 0;
+}
+
+/**
+ * O PRAZO do PDF: passado ele, os bytes saem, aprovado ou não.
+ *
+ * O arquivo é guardado por um motivo só — conferir a transcrição contra a
+ * fonte quando ela estiver errada —, e essa conferência acontece nos
+ * primeiros dias. Depois de meio ano o que resta é um documento de terceiro
+ * parado num banco, que é risco sem contrapartida. A manutenção automática
+ * chama isto junto com o expurgo das remoções vencidas; não há segundo
+ * relógio para alguém esquecer de dar corda.
+ */
+export async function expurgarPdfsVencidos(
+  db: Db,
+  opcoes: { dias: number; agora?: Date; limite?: number } = { dias: 180 },
+): Promise<number> {
+  const agora = opcoes.agora ?? new Date();
+  const limite = new Date(agora.getTime() - opcoes.dias * 24 * 60 * 60_000).toISOString();
+  return db.run(
+    `UPDATE plan_imports
+        SET file_bytes = NULL, file_purged_at = @agora
+      WHERE file_bytes IS NOT NULL
+        AND id IN (
+          SELECT id FROM plan_imports
+           WHERE file_bytes IS NOT NULL AND created_at <= @limite
+           ORDER BY created_at
+           LIMIT @teto
+        )`,
+    { agora: agora.toISOString(), limite, teto: opcoes.limite ?? 50 },
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -314,11 +391,21 @@ export async function aprovarImportacao(
       }
     }
 
-    await tx.run(
+    /**
+     * `AND status = 'rascunho'` dentro da transação é o que fecha a corrida.
+     *
+     * A rota confere o estado antes (ler-e-depois-escrever), e entre a leitura
+     * e a escrita cabe a outra instância: duas aprovações simultâneas da mesma
+     * importação arquivavam as variantes duas vezes e gravavam o plano em
+     * dobro. Com a condição aqui, a segunda não encontra mais a linha no
+     * estado que exige, e a transação inteira volta atrás.
+     */
+    const tomou = await tx.run(
       `UPDATE plan_imports SET status = 'aprovado', approved_at = now(), approved_by = @quem
-        WHERE id = @id`,
+        WHERE id = @id AND status = 'rascunho'`,
       { id: entrada.importId, quem: entrada.aprovadoPor },
     );
+    if (tomou === 0) throw new ImportacaoJaResolvida();
 
     return gravadas;
   });

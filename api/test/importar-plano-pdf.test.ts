@@ -44,6 +44,11 @@ import {
   type Nutricionista,
   type Paciente,
 } from './apoio.js';
+import {
+  aprovarImportacao,
+  expurgarPdfsVencidos,
+  ImportacaoJaResolvida,
+} from '../src/data/plano-importado.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PDFS = path.join(RAIZ, 'test', 'pdfs');
@@ -166,6 +171,157 @@ describe('o PDF vira RASCUNHO, e rascunho não alimenta ninguém', () => {
         { token: c.nutri.token, body: {} },
       );
       expect(aprovar.status).toBe(400);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+/**
+ * ===========================================================================
+ * O PDF guardado é DOCUMENTO DE TERCEIRO, e por isso tem prazo
+ * ===========================================================================
+ *
+ * O arquivo traz o nome, a idade e às vezes a foto do rosto da pessoa para
+ * quem aquele plano foi escrito — que pode nem ser a paciente desta ficha,
+ * porque importar o arquivo errado é o erro mais provável do mundo real.
+ * Guardá-lo para sempre dentro de um rascunho RECUSADO não tem finalidade
+ * nenhuma, e sem finalidade não há base legal (LGPD art. 15 e 16).
+ */
+/**
+ * A rota confere o estado e DEPOIS grava. Entre uma coisa e outra cabe a
+ * outra instância — e em produção há mais de uma. Sem a condição dentro da
+ * transação, duas aprovações da mesma importação arquivavam as variantes
+ * duas vezes e gravavam o plano em dobro.
+ */
+describe('aprovar duas vezes ao mesmo tempo', () => {
+  it('a segunda não grava nada, e o plano não sai dobrado', async () => {
+    const c = await cenario();
+    try {
+      const enviado = await enviar(c, 'plano-consultorio-a.pdf');
+      const importacao = enviado.body.importacao;
+      const entrada = {
+        patientId: c.paciente.id,
+        importId: importacao.id,
+        aprovadoPor: c.nutri.id,
+        rascunho: importacao.rascunho,
+      };
+
+      const resultados = await Promise.allSettled([
+        aprovarImportacao(c.h.db, entrada),
+        aprovarImportacao(c.h.db, entrada),
+      ]);
+      expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const recusada = resultados.find((r) => r.status === 'rejected');
+      expect((recusada as PromiseRejectedResult).reason).toBeInstanceOf(ImportacaoJaResolvida);
+
+      const variantes = await c.h.db.all(
+        'SELECT id FROM plan_variants WHERE patient_id = @p AND archived_at IS NULL',
+        { p: c.paciente.id },
+      );
+      expect(variantes).toHaveLength(4);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+describe('o PDF não fica guardado para sempre', () => {
+  it('descartar apaga os bytes do PDF na hora, e a linha fica', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      const antes = await c.h.db.get<{ tem: boolean }>(
+        'SELECT file_bytes IS NOT NULL AS tem FROM plan_imports WHERE id = @id',
+        { id },
+      );
+      expect(antes!.tem).toBe(true);
+
+      await chamar(c.h.app, 'DELETE', `/patients/${c.paciente.id}/plan-imports/${id}`, {
+        token: c.nutri.token,
+      });
+
+      const depois = await c.h.db.get<{ tem: boolean; status: string; nome: string }>(
+        `SELECT file_bytes IS NOT NULL AS tem, status, file_name AS nome
+           FROM plan_imports WHERE id = @id`,
+        { id },
+      );
+      expect(depois!.tem).toBe(false);
+      // A linha fica: é o histórico de que alguém tentou importar aquilo.
+      expect(depois!.status).toBe('descartado');
+      expect(depois!.nome).toBe('plano-consultorio-a.pdf');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('e pedir o arquivo depois disso devolve 410 com a frase, não 404', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      await chamar(c.h.app, 'DELETE', `/patients/${c.paciente.id}/plan-imports/${id}`, {
+        token: c.nutri.token,
+      });
+      const arquivo = await chamar(
+        c.h.app,
+        'GET',
+        `/patients/${c.paciente.id}/plan-imports/${id}/arquivo`,
+        { token: c.nutri.token },
+      );
+      expect(arquivo.status).toBe(410);
+      expect(arquivo.body.message).toContain('prazo de guarda');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('vencido o prazo, o arquivo sai mesmo da importação APROVADA', async () => {
+    const c = await cenario();
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      await chamar(c.h.app, 'POST', `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`, {
+        token: c.nutri.token,
+        body: {},
+      });
+
+      // Seis meses atrás, que é o prazo padrão.
+      await c.h.db.run(
+        `UPDATE plan_imports SET created_at = now() - interval '200 days' WHERE id = @id`,
+        { id },
+      );
+      const quantos = await expurgarPdfsVencidos(c.h.db, { dias: 180 });
+      expect(quantos).toBe(1);
+
+      const linha = await c.h.db.get<{ tem: boolean; quando: string | null }>(
+        `SELECT file_bytes IS NOT NULL AS tem, file_purged_at AS quando
+           FROM plan_imports WHERE id = @id`,
+        { id },
+      );
+      expect(linha!.tem).toBe(false);
+      expect(linha!.quando).toBeTruthy();
+
+      // O plano aprovado continua de pé: o que saiu foi o documento.
+      const plano = await chamar(c.h.app, 'GET', '/me/plan', { token: c.paciente.token });
+      expect(plano.body.variantes.length).toBe(4);
+
+      // E a tela de revisão sabe que não adianta oferecer o botão do PDF.
+      const importacao = await chamar(
+        c.h.app,
+        'GET',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token },
+      );
+      expect(importacao.body.importacao.arquivo.disponivel).toBe(false);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('dentro do prazo, nada é expurgado', async () => {
+    const c = await cenario();
+    try {
+      await enviar(c, 'plano-consultorio-a.pdf');
+      expect(await expurgarPdfsVencidos(c.h.db, { dias: 180 })).toBe(0);
     } finally {
       await c.h.close();
     }
