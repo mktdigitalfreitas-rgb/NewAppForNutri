@@ -783,9 +783,9 @@ mudou, e isso também é coisa de conferir: o item 21.5 é só isso.
 
 ## 22. Importar o plano de um PDF, e o aniversário (20 minutos)
 
-A API já faz tudo isto; a **tela ainda não existe** (está pedida ao designer
-no BOARD). Então este roteiro tem duas partes: o que dá para conferir hoje
-pelo terminal, e o que conferir no celular quando a tela chegar.
+> **A tela existe desde a Rodada 12.** O roteiro do celular é o **23**, logo
+> abaixo. O que vem aqui continua valendo como conferência pelo terminal,
+> para separar defeito de tela de defeito de servidor.
 
 ### 22.0 Antes: um aviso sobre os seus PDFs
 
@@ -905,3 +905,170 @@ curl -s -X POST localhost:3333/automations/run \
 3. Leia o texto: ele não fala de peso, de meta nem de dieta, e não "libera"
    nada. Se falar, é defeito.
 4. Na tela de bloqueio, a notificação não diz o nome de ninguém.
+
+---
+
+## 23. A Rodada 12: as telas que ligaram o que já existia (25 minutos)
+
+Até agora, doze rotas da API e cinco componentes prontos não tinham uma
+única tela que os usasse. Este roteiro é a conferência de que passaram a ter.
+Faça na ordem: o 23.1 produz o plano que o 23.2 lê.
+
+### 23.1 Importar o plano de um PDF, no celular (nutricionista)
+
+Antes: gere os PDFs de exemplo, como no passo 22.1
+(`cd api && node scripts/gerar-pdfs-de-exemplo.mjs`) e deixe um deles num
+lugar que o celular alcance — mande para você mesmo pelo WhatsApp ou pelo
+e-mail, e salve nos Arquivos do aparelho. **Os dois PDFs que você mandou não
+passam**, e o porquê está no 22.0.
+
+1. Entre como nutricionista, abra um paciente e toque em **Importar de PDF**
+   (é o segundo atalho da ficha, ao lado de "Plano e rotina").
+   *Tem de acontecer:* a tela abre dizendo que nenhum arquivo foi importado
+   ainda, com dois botões: o do plano e o da explicação.
+2. Toque em **Enviar o PDF do plano** e escolha o arquivo.
+   *Tem de acontecer:* a gaveta de arquivos do sistema abre **mostrando só
+   PDFs**; depois de escolher, o botão fica "Enviando o arquivo…" por alguns
+   segundos e a tela de revisão abre sozinha.
+   *Se não acontecer:* anote se travou na gaveta (problema do seletor) ou se
+   voltou com um aviso (a frase do aviso é o que interessa).
+3. Na revisão, confira nesta ordem:
+   - a **tarja âmbar** no topo diz que é rascunho e **quantos trechos pedem
+     conferência**. Nada disto vale para o paciente ainda;
+   - logo abaixo, a **conferência de destinatário**: "o arquivo diz ser de
+     Joana Ribeiro da Silva" contra o nome da ficha. Se você importou na
+     ficha errada de propósito, ela fica **vermelha** e oferece trocar de
+     ficha. Faça esse teste uma vez — é o erro mais caro desta função;
+   - cada refeição é um cartão com o selo "Entendido" / "Em dúvida" / "Não
+     entendido" **escrito**, não só colorido, e com **o trecho original do
+     PDF colado embaixo**. Compare duas ou três linhas com o papel;
+   - os equivalentes aparecem todos ("• arroz … / ou batata … / ou
+     macarrão …"). Aqui é de propósito: quem revisa precisa ver todos.
+4. Toque em **Só o que preciso conferir**.
+   *Tem de acontecer:* ficam só os cartões com pendência. Se não houver
+   nenhum, aparece "Nada pendente".
+5. Toque em **Abrir o PDF original**.
+   *Tem de acontecer:* o PDF abre no visualizador do aparelho. (Este é o
+   passo mais provável de falhar em aparelho sem leitor de PDF instalado —
+   anote o modelo se falhar.)
+6. Role até o fim: **Trechos que ficaram de fora**, cada um com a página e o
+   motivo. Eles não vão para o paciente, e a tela diz isso.
+7. Toque em **Publicar para o paciente**.
+   *Tem de acontecer:* a tarja some, o estado vira "publicado", e o botão de
+   publicar desaparece.
+8. Volte, importe outro e toque em **Descartar o rascunho**.
+   *Tem de acontecer:* ele pergunta antes ("Descartar este rascunho?") e só
+   descarta depois do segundo toque.
+
+### 23.2 O plano de verdade, do lado do paciente
+
+Entre como o paciente em cuja ficha você publicou, e abra **Meu plano**.
+
+1. *Tem de acontecer:* no topo, uma **fileira de pílulas** com os nomes
+   inteiros das variantes ("DIA A DIA OPÇÃO 1", "2 REFS (JEJUM)"…), e abaixo
+   dela uma linha dizendo quantas refeições aquela variante tem.
+2. Toque em outra pílula. *Tem de acontecer:* a lista de refeições troca
+   inteira, e a linha de resumo muda junto. Feche o app e abra de novo: a
+   variante escolhida continua escolhida.
+3. Numa linha com várias opções, repare na legenda **"ou mais 5 opções"** com
+   o ícone de troca. Ela **nunca** pode sumir numa linha que tem alternativa:
+   uma linha que parece uma ordem quando é uma escolha tira do paciente a
+   liberdade que a nutricionista escreveu.
+4. Toque na linha. *Tem de acontecer:* abre uma folha com as alternativas
+   como botões grandes, a atual marcada com um círculo **preenchido e com
+   visto** (forma, não só cor). Escolha outra: a folha fecha, a linha mostra
+   a nova e ganha "· sua escolha".
+5. **Compare a linha com o PDF.** Ela tem de estar escrita igual —
+   "2 escumadeiras médias cheias de arroz tipo 1 cozido (170 g)". Se aparecer
+   a medida **duas vezes**, ou "200 g" onde o papel diz "200 ml", é defeito
+   de tradução: anote a linha inteira.
+6. Desligue as redes do celular (modo avião) e abra "Meu plano" de novo.
+   *Tem de acontecer:* o plano continua lá, com a tarja dizendo de quando é.
+
+### 23.3 O botão "Conclusão" (é o que você consegue testar primeiro)
+
+Importe o **PDF da explicação** pelo segundo botão do 23.1 e publique.
+
+1. No app do paciente, em "Meu plano": *tem de acontecer:* aparece um botão
+   **Conclusão** acima das refeições. Sem explicação importada, ele **não
+   existe** — não é para abrir uma folha vazia.
+2. Toque. *Tem de acontecer:* a folha mostra a meta de água ("3,5 litros por
+   dia"), o texto da justificativa com o nome de quem assina, e os totais do
+   dia quando eles existem.
+3. **O teste que importa:** na ficha desse paciente, desligue **"mostrar
+   calorias"**, volte ao app do paciente e abra a Conclusão de novo.
+   *Tem de acontecer:* nenhum número de caloria nem de macro, em lugar
+   nenhum da folha — nem "0 kcal", nem campo vazio com a palavra. O texto da
+   justificativa vem com os números apagados pelo servidor e uma frase
+   dizendo isso. Se aparecer **qualquer** número de energia, é defeito grave.
+
+### 23.4 Desfazer com recibo
+
+1. No diário do paciente, toque em **Remover esta refeição**.
+   *Tem de acontecer:* a refeição some da lista e aparece um aviso no topo:
+   "Removido. Almoço de …", com o botão **Trazer de volta**. O aviso **não
+   some sozinho** — é essa a diferença entre um desfazer que existe e um que
+   não existe.
+2. Toque em **Trazer de volta**. *Tem de acontecer:* a refeição volta, com a
+   foto e os comentários.
+3. Remova de novo e **feche o aviso**. Toque em **Removidos recentemente**
+   (no fim do diário).
+   *Tem de acontecer:* a remoção está lá, com o dia e o "removido há X", e o
+   botão de trazer de volta.
+4. Em Progresso, registre um peso e toque em **Remover a pesagem de …**.
+   Mesmo comportamento. *Repare:* o recibo diz "Pesagem de 30/12" e **não
+   diz o valor** — de propósito.
+
+### 23.5 Registrar pelo texto
+
+Em "Registrar", toque em **Escrever o que comi** e escreva algo com uma parte
+boa e uma parte impossível:
+
+> almoço: 2 conchas de feijão, 100 g de arroz, uma coisa que não existe
+
+1. *Tem de acontecer, nesta ordem:* **primeiro** o aviso do servidor sobre o
+   que a leitura é, **depois** a lista de itens. Se a lista vier antes, é
+   defeito.
+2. Os itens que o servidor não teve certeza aparecem com um **ponto de
+   interrogação âmbar e o motivo escrito**. Nenhum palpite é apresentado como
+   leitura.
+3. "uma coisa que não existe" aparece em **O que não reconhecemos**. Ela
+   **não pode** simplesmente sumir.
+4. Ajuste as gramas de um item, salve, e confira no diário.
+5. Com **"mostrar calorias" desligada**: nenhum número de energia em lugar
+   nenhum desta tela — nem na linha do item, nem no total.
+
+### 23.6 Lista de compras
+
+Ligue a chave "lista de compras" na ficha do paciente. Em "Meu plano", no
+fim, toque em **Lista de compras da semana**.
+
+1. *Tem de acontecer:* os itens vêm agrupados por **corredor do mercado**
+   (Hortifrúti, Açougue, …), na ordem em que se anda pela loja. O que o
+   leitor não reconheceu cai em **Conferir** — e isso é melhor do que um
+   chute.
+2. Toque numa linha inteira (não no quadradinho). *Tem de acontecer:* ela
+   marca na hora, com visto **e** texto riscado, e o contador no topo sobe.
+3. Ponha o celular em modo avião e marque outra. *Tem de acontecer:* ela
+   marca e **volta atrás** com um aviso dizendo o que houve. Um visto que
+   ficou só na tela faria você não comprar o que não comprou.
+4. Ande para a **semana anterior** e volte. As marcações são por semana.
+
+### 23.7 Perfil e aniversário
+
+1. No Perfil do paciente, toque no retrato.
+   *Tem de acontecer:* a galeria abre, você recorta quadrado, e a foto fica.
+   Feche e abra o app: ela continua.
+   *Repare na frase abaixo:* ela diz que a foto fica **neste aparelho** e não
+   vai para o servidor. É a verdade — a API não tem rota de foto de perfil
+   (ver `docs/DECISOES.md` §27).
+2. Abaixo do e-mail: **data de nascimento** e **nutricionista responsável**,
+   em leitura. Quem os altera é o nutricionista, na ficha.
+3. **Aniversário:** na ficha, ponha a data de nascimento do paciente como
+   hoje. No app do paciente, abra a tela Hoje.
+   *Tem de acontecer:* uma faixa "Feliz aniversário, Fulano!" no topo, sem
+   número nenhum e sem a idade. Feche-a: ela não volta hoje.
+4. *O teste que importa:* desligue o incentivo e confira que a faixa de
+   **aniversário** continua aparecendo. Aniversário não é prêmio por
+   comportamento — é a régua de `src/ui/comemoracao.ts` que manda, e ela é a
+   mesma para quem está em acompanhamento de risco alimentar.
