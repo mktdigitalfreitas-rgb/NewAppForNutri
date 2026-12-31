@@ -289,13 +289,13 @@ export async function variantesParaOApp(
      * 820 KCAL" são como o PDF batiza as coisas, e o número vazava pelo
      * título enquanto o corpo já saía filtrado.
      */
-    nome: semNumero(variante.name),
+    nome: semNumero(variante.name) ?? variante.name,
     padrao: variante.is_default === 1,
     refeicoes: refeicoes
       .filter((refeicao) => refeicao.variant_id === variante.id)
       .map((refeicao) => ({
         id: refeicao.id,
-        nome: semNumero(refeicao.name),
+        nome: semNumero(refeicao.name) ?? refeicao.name,
         horario: refeicao.time,
         notas: esconderNumerosSeNecessario(refeicao.description, mostraCalorias),
         ...(mostraCalorias ? { kcal: refeicao.kcal } : {}),

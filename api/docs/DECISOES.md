@@ -904,3 +904,105 @@ semana qualquer: um paciente podia gravar linhas sem teto em `shopping_checks`
 tem de ser uma segunda-feira dentro de uma janela em volta de hoje, e há um
 teto de marcações por semana. Nenhuma lista de compras de verdade chega perto
 desses números; o que chega é quem está enchendo a tabela de propósito.
+## 38. A família inteira do vazamento de caloria, e o teste que morde
+
+Em três rodadas, quatro vazamentos do mesmo tipo: a chave `show_calories`
+escondia o CAMPO e devolvia o TEXTO inteiro, com o número escrito dentro. O
+quarto foi `GET /me/shopping-list`, que monta a lista a partir do texto cru do
+plano e devolvia "Café de 400 kcal com 30 g de proteína" como nome — e como
+chave — de item, na mesma semana em que `/me/plan` filtrava certo.
+
+**A regra agora é uma só, e vale para todo campo:** se o texto veio do plano
+ou da nutricionista, ele passa por `esconderNumerosSeNecessario` antes de sair.
+Isso inclui o que não parecia texto do plano: o NOME da refeição e o da
+variante (os PDFs batizam a refeição de "ALMOÇO 820 KCAL"), a seção do item, a
+medida caseira e as variações do equivalente (que são recortes da descrição), o
+rótulo da rotina, o objetivo no perfil, e a mensagem escrita pela profissional.
+
+**A lista de compras filtra na ENTRADA**, antes de separar os itens, e não na
+saída: o número contamina o nome, a chave normalizada e `foraDoPlano`. O preço
+é que a chave muda quando a chave da conta muda, e uma marcação feita antes
+reaparece em `foraDoPlano` em vez de continuar marcada. Vale a troca: a chave
+raramente é mexida, e uma marcação perdida custa um toque.
+
+**A mensagem que o paciente escreveu NÃO é filtrada** — só a que chega até ele.
+Devolver as palavras dele com travessão no meio seria defeito, e ele não
+precisa ser protegido do que ele mesmo digitou.
+
+**E o aviso que vale mais que os consertos:** os testes antigos de "não vaza
+número" não mordiam. Dava para forçar `mostrarCalorias = true` e a suíte
+inteira passava. Um teste de ausência é fácil de ser inútil: corpo vazio não
+contém número nenhum. `test/nenhum-numero-em-rota-nenhuma.test.ts` exercita
+cada rota do paciente NOS DOIS ESTADOS com o mesmo dado — ligada, o número tem
+de aparecer; desligada, não pode. Apagar qualquer filtro deixa uma metade
+vermelha; esconder o campo sempre deixa a outra. Foi provado apagando cinco
+guardas, uma a uma. **Quem acrescentar rota do paciente acrescenta uma linha
+em `ROTAS`.**
+
+## 39. Descartar uma importação apaga o conteúdo, não só o arquivo
+
+"Peguei o arquivo errado, descarta" é o caso mais provável do mundo real: os
+arquivos se chamam todos "plano.pdf". Zerar só `file_bytes` deixava
+`header_json` (nome completo, idade, profissional, e-mail, telefone) e
+`draft_json` (o plano inteiro) guardados para sempre — de alguém que **não é
+paciente daquele consultório**. Sem vínculo não há finalidade, e sem finalidade
+não há base legal (LGPD art. 15, III e art. 16).
+
+O expurgo de 180 dias leva o mesmo, **aprovado ou não**. A tentação era poupar
+`draft_json` da importação aprovada ("o plano já vive no banco"), e ela está
+errada: dentro do rascunho vai `linhasDeCabecalho`, o topo do documento copiado
+cru, com nome, idade, e-mail e telefone. O dado voltava por outra coluna. O
+plano em vigor não depende disso — a aprovação já copiou tudo para
+`plan_variants`/`diet_meals`.
+
+`limparRestosDeImportacoes()` roda na manutenção e limpa o que o caminho antigo
+deixou gravado: consertar o caminho novo não limpa o passado.
+
+## 40. Os avisos de conferência são recalculados, não congelados
+
+Eles comparam dois lados ("o PDF diz 34 anos e o cadastro diz 41"), e um dos
+lados muda: a profissional corrige a data de nascimento depois de importar. O
+aviso congelado no envio segue acusando uma divergência que já não existe —
+parece defeito do produto, e quem aprende que o aviso mente para de ler o aviso
+que importa. `warnings_json` continua gravado só como lastro para a linha cujo
+cabeçalho já foi expurgado.
+
+## 41. O banco local tem trava: dois processos nele não dão erro, e é pior
+
+O PGlite é Postgres dentro do processo. Dois processos no mesmo diretório não
+reclamam: cada um lê as páginas para a sua memória e escreve por cima do outro.
+Com a API no ar, `npm run seed` semeava, imprimia a lista de senhas e saía
+dizendo que deu certo — e o processo da API passava por cima no flush seguinte.
+Quem rodou vai para o celular, entra com a senha que acabou de ler, não existe
+conta nenhuma, e procura o defeito no aplicativo.
+
+Agora `createPgliteDb(dataDir)` toma uma trava com o pid. O segundo processo é
+recusado com a frase que diz o que fazer; trava de processo morto é tomada sem
+perguntar (senão o conserto viraria "apague este arquivo escondido"). Vale para
+`seed`, `migrate`, `import:foods` e `eval` de uma vez: todos passam por
+`openDatabase`. Com `DATABASE_URL` apontando para um banco de verdade, nada
+disso existe — lá os dois processos são bem-vindos.
+
+## 42. O que ficou PENDENTE no aplicativo (não é do servidor)
+
+Duas coisas foram apuradas aqui e **o conserto é do lado do app**, que esta
+cópia não toca:
+
+1. **A quantidade impressa duas vezes.** `separarMedida()` (em
+   `app/src/funcionalidades/plano/do-servidor.ts`) cai no campo `gramas`
+   quando a descrição não termina em "(N g)" — e cola a quantidade no fim
+   mesmo quando ela já está escrita no começo: "100 gramas de peito de frango
+   **(100 g)**". Nos PDFs de exemplo são 11 opções em 75 (7 no consultório A,
+   2 no B, 2 no C). O conserto é não colar o que o texto já diz: só usar
+   `gramas` quando o número não aparecer na descrição.
+2. **A premissa falsa no comentário do mesmo arquivo**: "o leitor do servidor
+   guarda mililitro em `gramas`, que é um atalho dele". Não guarda. `gramasDe()`
+   devolve `null` para mililitro de propósito (volume não é massa, e a conversão
+   depende do alimento), e o volume continua visível no texto com a unidade que
+   o plano escreveu. As duas metades do contrato estão presas por teste em
+   `test/importar-plano-pdf.test.ts` → "o contrato de quantidade que o app lê",
+   para o próximo conserto não nascer de uma justificativa inventada.
+
+E dois acabamentos de tela, também do app: o painel de conferência escreve
+"1 páginas", e a importação **descartada** aparece sob o título "Já publicados"
+(o estado `descartado` vem separado de `aprovado` na API desde sempre).

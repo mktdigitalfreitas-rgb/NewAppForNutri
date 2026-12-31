@@ -350,6 +350,85 @@ describe('o PDF não fica guardado para sempre', () => {
  * aqui, em vez de passar porque ninguém lembrou de citá-la.
  */
 /**
+ * O CONTRATO de `gramas` e `medida` — o que quem desenha a linha pode supor.
+ *
+ * Este bloco existe por causa de uma premissa falsa escrita num comentário do
+ * aplicativo ("o leitor do servidor guarda mililitro em `gramas`, que é um
+ * atalho dele"). Não guarda, e nunca guardou: volume e massa são grandezas
+ * diferentes e a conversão depende do alimento, então `gramas` vem NULO
+ * quando o plano fala em mililitro, e o volume continua visível no texto, com
+ * a unidade que o plano escreveu. Premissa falsa documentada é pior do que
+ * nenhuma: ela vira a justificativa do próximo conserto, e o conserto sai
+ * errado.
+ *
+ * E a outra metade do contrato, que é onde nasce a duplicação da linha: as
+ * gramas PODEM vir escritas dentro da própria descrição ("100 gramas de peito
+ * de frango"), com `gramas: 100` repetindo o mesmo número em campo. Quem
+ * monta a linha não pode colar a quantidade de novo no fim — sai "100 gramas
+ * de peito de frango (100 g)".
+ */
+describe('o contrato de quantidade que o app lê', () => {
+  /** Todas as opções dos PDFs de exemplo, como a API as devolve. */
+  async function opcoesDeVerdade(
+    c: Cenario,
+    arquivo: string,
+  ): Promise<Array<{ descricao: string; gramas: number | null; medida: string | null }>> {
+    const enviado = await enviar(c, arquivo);
+    const opcoes: Array<{ descricao: string; gramas: number | null; medida: string | null }> =
+      [];
+    for (const variante of enviado.body.importacao.rascunho.variantes) {
+      for (const refeicao of variante.refeicoes) {
+        for (const secao of refeicao.secoes) {
+          for (const item of secao.itens) opcoes.push(...item.opcoes);
+        }
+      }
+    }
+    return opcoes;
+  }
+
+  it('mililitro NUNCA entra em `gramas` — e o volume não some do texto', async () => {
+    const c = await cenario();
+    try {
+      const opcoes = [
+        ...(await opcoesDeVerdade(c, 'plano-consultorio-a.pdf')),
+        ...(await opcoesDeVerdade(c, 'plano-consultorio-b.pdf')),
+      ];
+      const comMl = opcoes.filter((opcao) => /\bml\b/i.test(opcao.descricao));
+      // Se o corpo de exemplo deixar de ter mililitro, este teste vira
+      // decoração — então ele cobra que o caso exista.
+      expect(comMl.length).toBeGreaterThan(0);
+      for (const opcao of comMl) {
+        expect([opcao.descricao, opcao.gramas]).toEqual([opcao.descricao, null]);
+      }
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('as gramas podem vir escritas na descrição, com `gramas` repetindo o número', async () => {
+    const c = await cenario();
+    try {
+      const opcoes = await opcoesDeVerdade(c, 'plano-consultorio-a.pdf');
+      const jaEscritas = opcoes.filter(
+        (opcao) =>
+          opcao.gramas !== null &&
+          new RegExp(`${opcao.gramas}\\s*(?:g\\b|gr\\b|gramas?)`, 'i').test(opcao.descricao) &&
+          !/\(\s*\d+(?:[.,]\d+)?\s*(?:g|gr|gramas?|ml)\s*\)\s*$/i.test(opcao.descricao),
+      );
+      /**
+       * São sete neste PDF ("50 gramas de tapioca de goma", "100 gramas de
+       * peito de frango…"). Quem desenhar a linha colando `gramas` no fim
+       * imprime a quantidade duas vezes em todas elas.
+       */
+      expect(jaEscritas.length).toBeGreaterThan(0);
+      expect(jaEscritas[0]!.descricao).toMatch(/^\d+\s*gramas?\s+de\s+/i);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+/**
  * O aviso de conferência fala do CADASTRO DE AGORA.
  *
  * Ele é uma comparação entre dois lados ("o PDF diz 33 anos e o cadastro diz

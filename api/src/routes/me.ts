@@ -261,7 +261,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
          * como metade dos PDFs nomeia a refeição — o número vazava pelo
          * título, com a descrição já filtrada logo abaixo.
          */
-        name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1),
+        name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1) ?? meal.name,
         time: meal.time,
         /**
          * O TEXTO também respeita a chave, não só o campo `kcal`.
@@ -298,7 +298,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         return {
           id: task.id,
           kind: task.kind,
-          label: esconderNumerosSeNecessario(task.label, settings.show_calories === 1),
+          label: esconderNumerosSeNecessario(task.label, settings.show_calories === 1) ?? task.label,
           target: task.target,
           unit: task.unit,
           done: check?.done === 1,
@@ -355,7 +355,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
         id: meal.id,
         // O mesmo filtro do nome em "Hoje": o número escrito no título da
         // refeição é número de caloria igual.
-        name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1),
+        name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1) ?? meal.name,
         time: meal.time,
         // O mesmo filtro da tela "Hoje": o número de caloria escrito no meio
         // do texto é número de caloria igual.
@@ -378,7 +378,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
       routine: tasks.map((task) => ({
         id: task.id,
         kind: task.kind,
-        label: esconderNumerosSeNecessario(task.label, settings.show_calories === 1),
+        label: esconderNumerosSeNecessario(task.label, settings.show_calories === 1) ?? task.label,
         target: task.target,
         unit: task.unit,
       })),
@@ -1372,7 +1372,7 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
            * aparelho: "ALMOÇO 820 KCAL" apareceria sem a pessoa nem abrir o
            * app, e sem nenhuma tela para esconder nada.
            */
-          name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1),
+          name: esconderNumerosSeNecessario(meal.name, settings.show_calories === 1) ?? meal.name,
           time: meal.time,
           weekday: meal.weekday,
         })),
