@@ -62,6 +62,8 @@ export interface FichaDoPaciente {
   birthDate: string | null;
   heightCm: number | null;
   goal: string | null;
+  /** Quem cuida de mim: o nome do nutricionista que cadastrou a ficha. */
+  registeredBy?: string | null;
   settings: Chaves;
   startWeightKg?: number | null;
   targetWeightKg?: number | null;

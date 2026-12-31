@@ -1,21 +1,41 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { chamarApi } from '@/api/cliente';
-import type { RefeicaoDoPlano, TarefaDaRotina } from '@/api/tipos';
+import type { ConclusaoDoPlanoApi, FichaDoPaciente, RespostaDoPlano } from '@/api/tipos';
 import { Aviso, Botao, Carregando, Cartao, Etiqueta, Linha, Tela, Txt, Vazio } from '@/componentes/base';
 import { useRecursoComCache } from '@/estado/recurso';
-import { useToken } from '@/estado/sessao';
-import { dataHoraCurta, inteiro, nomeDoDiaDaSemana } from '@/formato';
+import { useSessao, useToken } from '@/estado/sessao';
+import {
+  contextoDaLinha,
+  varianteInicial,
+  variantesDoServidor,
+} from '@/funcionalidades/plano/do-servidor';
+import { escolhasDeItens, useEscolhasDoPlano } from '@/funcionalidades/plano/escolhas';
+import { dataHoraCurta, inteiro, nomeDoDiaDaSemana, numero } from '@/formato';
 import { t } from '@/i18n';
-import { BotaoDeAjustes } from '@/ui';
+import {
+  BotaoDeAjustes,
+  BotaoDeConclusao,
+  EscolhaDeEquivalentes,
+  VariantesDoDia,
+  type MacroDaConclusao,
+} from '@/ui';
 import { espaco, useCores } from '@/tema';
 
 interface Resposta {
-  meals: RefeicaoDoPlano[];
-  routine: TarefaDaRotina[];
+  plano: RespostaDoPlano;
+  /** `null` quando não há conclusão importada — e aí o botão não aparece. */
+  conclusao: ConclusaoDoPlanoApi | null;
+  /**
+   * A ficha vem junto por dois motivos concretos: o nome de quem assina a
+   * conclusão (`registeredBy`) e a chave da lista de compras. Sem ela, a
+   * conclusão viraria bula sem autor e o botão da lista de compras não teria
+   * como saber se a função está ligada para este paciente.
+   */
+  ficha: FichaDoPaciente | null;
 }
 
 /** Acima disto, a tarja de desatualizado fica mais visível (spec 02). */
@@ -31,16 +51,60 @@ const HORAS_ATE_FICAR_VELHO = 24;
  * quando ele é. Sumir com o plano é o defeito que isto conserta, então nunca
  * há expiração silenciosa: a tarja é a proteção, não o apagamento.
  *
- * As refeições sem dia da semana valem todos os dias, e as que têm um dia
- * aparecem com a etiqueta dele.
+ * ===========================================================================
+ * Dois planos diferentes, na mesma tela
+ * ===========================================================================
+ *
+ * **Plano montado à mão** (`meals`): uma refeição por cartão, com horário,
+ * descrição e o campo livre de substituições. É o que todo paciente que já
+ * existia tem, e nada mudou para ele.
+ *
+ * **Plano importado de PDF** (`variantes`): o dia inteiro tem até quatro
+ * versões ("DIA A DIA OPÇÃO 1", "2 REFS (JEJUM)"…) e, dentro de cada
+ * refeição, cada linha é um conjunto de equivalentes ligados por "ou". Aí a
+ * tela ganha o seletor de variante no topo e cada linha vira uma
+ * `EscolhaDeEquivalentes` — que mostra UMA alternativa e guarda as outras
+ * atrás de um toque. O porquê desse desenho está escrito por extenso em
+ * `src/ui/equivalentes.ts`; o que o liga ao servidor está em
+ * `src/funcionalidades/plano/do-servidor.ts`.
+ *
+ * Quando as duas coisas existem, as duas aparecem: as refeições sem variante
+ * continuam listadas abaixo. Esconder metade do plano porque a outra metade
+ * veio de um PDF seria o pior defeito possível aqui.
+ *
+ * A "Conclusão" (a explicação do plano) fica atrás de um botão, separada das
+ * refeições: o plano se consulta todo dia com fome e pressa; a explicação se
+ * lê uma vez. Pedido do dono, e a razão se sustenta sozinha.
  */
 export default function Plano() {
   const cores = useCores();
   const router = useRouter();
   const token = useToken();
-  const buscar = useCallback(() => chamarApi<Resposta>('/me/plan', { token }), [token]);
+  const { usuario } = useSessao();
+
+  const buscar = useCallback(async (): Promise<Resposta> => {
+    const [plano, conclusao, eu] = await Promise.all([
+      chamarApi<RespostaDoPlano>('/me/plan', { token }),
+      chamarApi<{ conclusao: ConclusaoDoPlanoApi | null }>('/me/plan/conclusao', { token }),
+      chamarApi<{ patient: FichaDoPaciente }>('/me', { token }),
+    ]);
+    return { plano, conclusao: conclusao.conclusao, ficha: eu.patient ?? null };
+  }, [token]);
+
   const { dados, origem, guardadoEm, erro, semRede, carregando, atualizando, recarregar } =
     useRecursoComCache<Resposta>('plano.cache', buscar);
+
+  const { escolhas, prontas, escolherVariante, escolherEquivalente } = useEscolhasDoPlano(
+    usuario?.id ?? null,
+  );
+
+  const variantes = useMemo(
+    () => variantesDoServidor(dados?.plano.variantes),
+    [dados?.plano.variantes],
+  );
+  const idDaVariante = varianteInicial(variantes, escolhas.variante);
+  const varianteAberta = variantes.find((variante) => variante.seletor.id === idDaVariante) ?? null;
+  const escolhasDeLinha = escolhasDeItens(escolhas);
 
   // Só há indicador de carregamento quando NÃO há nada para mostrar.
   if (carregando && !dados) return <Carregando />;
@@ -49,6 +113,9 @@ export default function Plano() {
     guardadoEm ? (Date.now() - new Date(guardadoEm).getTime()) / 3_600_000 : null;
   const mostrandoCache = origem === 'cache' && semRede;
   const velho = horasDeIdade !== null && horasDeIdade >= HORAS_ATE_FICAR_VELHO;
+
+  const refeicoesSoltas = dados?.plano.meals ?? [];
+  const temPlano = variantes.length > 0 || refeicoesSoltas.length > 0;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
@@ -79,6 +146,32 @@ export default function Plano() {
         {/* Erro que não é falta de rede, e sem nada guardado para mostrar. */}
         {erro && !mostrandoCache && !dados ? <Aviso texto={erro} /> : null}
 
+        {/*
+          A Conclusão, atrás de um botão. Vem ANTES das refeições porque é a
+          leitura de uma vez só; quem abre o plano com fome rola direto para a
+          comida. O componente some sozinho quando não há conclusão.
+        */}
+        {dados?.conclusao ? (
+          <BotaoDeConclusao
+            justificativa={dados.conclusao.texto}
+            metaDeAgua={metaDeAgua(dados.conclusao.aguaMl)}
+            energia={
+              dados.conclusao.kcal != null
+                ? t('plano.kcalDoPlano', { kcal: inteiro(dados.conclusao.kcal) })
+                : null
+            }
+            macros={macrosDaConclusao(dados.conclusao)}
+            /*
+              A chave "mostrar calorias" é a AUSÊNCIA do campo na resposta, e
+              não um booleano separado: a API omite `kcal` e os macros para
+              quem não os vê. Esta linha é a tradução disso — sem ela, o
+              componente desenharia o bloco "O QUE O PLANO SOMA POR DIA" vazio.
+            */
+            mostrarNumeros={dados.conclusao.kcal != null || dados.conclusao.proteinaG != null}
+            assinadoPor={dados.ficha?.registeredBy ?? null}
+          />
+        ) : null}
+
         {!dados ? (
           <Vazio
             icone="cloud-offline-outline"
@@ -86,15 +179,106 @@ export default function Plano() {
             texto={t('plano.textoSemCacheOffline')}
             acao={{ titulo: t('comum.tentarDeNovo'), onPress: recarregar }}
           />
-        ) : dados.meals.length === 0 ? (
+        ) : !temPlano ? (
           <Vazio
             icone="restaurant-outline"
             titulo={t('plano.naoMontado')}
             texto={t('plano.textoNaoMontado')}
           />
-        ) : (
+        ) : null}
+
+        {/*
+          O seletor das variantes do dia. Ele some sozinho quando há menos de
+          duas — e um plano importado com uma variante só é exatamente isso:
+          um plano, sem escolha de dia.
+
+          `prontas` espera o disco: desenhar a variante padrão e trocá-la pela
+          escolhida um instante depois parece defeito para quem está olhando.
+        */}
+        {prontas && variantes.length > 0 ? (
+          <VariantesDoDia
+            variantes={variantes.map((variante) => variante.seletor)}
+            escolhida={idDaVariante}
+            onEscolher={escolherVariante}
+          />
+        ) : null}
+
+        {varianteAberta
+          ? varianteAberta.refeicoes.map((refeicao) => (
+              <Cartao key={refeicao.id} style={{ gap: espaco.sm }}>
+                <Linha style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <View style={{ flex: 1, gap: espaco.hair }}>
+                    <Linha gap={espaco.sm}>
+                      <Txt tipo="corpoForte">{refeicao.nome}</Txt>
+                      {refeicao.horario ? (
+                        <Txt tipo="legenda" cor="apagado">
+                          {refeicao.horario}
+                        </Txt>
+                      ) : null}
+                    </Linha>
+                    {/*
+                      `!= null` e não `??`: com a chave de calorias desligada a
+                      API OMITE o campo, e `refeicao.kcal ?? 0` imprimiria
+                      "0 kcal previstas" — o número que a nutricionista
+                      decidiu não mostrar, zerado.
+                    */}
+                    {refeicao.kcal != null ? (
+                      <Txt tipo="legenda" cor="apagado">
+                        {t('plano.kcalPrevistas', { kcal: inteiro(refeicao.kcal) })}
+                      </Txt>
+                    ) : null}
+                  </View>
+                </Linha>
+
+                {refeicao.secoes.map((secao, indice) => (
+                  <View key={`${refeicao.id}-${secao.nome ?? indice}`} style={{ gap: espaco.hair }}>
+                    {secao.nome ? (
+                      <Txt tipo="micro" cor="apagado">
+                        {secao.nome.toUpperCase()}
+                      </Txt>
+                    ) : null}
+                    {secao.itens.map((item) => (
+                      <View key={item.id}>
+                        <EscolhaDeEquivalentes
+                          item={item}
+                          escolhas={escolhasDeLinha}
+                          onEscolher={escolherEquivalente}
+                          contexto={contextoDaLinha(refeicao.nome, secao.nome)}
+                        />
+                        {/*
+                          A linha que o leitor do PDF NÃO entendeu aparece do
+                          jeito que estava escrita, e dizendo que é isso. O
+                          contrário — sumir com ela — seria o app decidir que
+                          um pedaço do plano da pessoa não existe.
+                        */}
+                        {refeicao.naoEntendidos.includes(item.id) ? (
+                          <Txt tipo="legenda" cor="apagado">
+                            {t('plano.comoEstavaNoArquivo', {
+                              texto: refeicao.originais[item.id] ?? '',
+                            })}
+                          </Txt>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                ))}
+
+                {refeicao.notas ? <Txt cor="fraco">{refeicao.notas}</Txt> : null}
+              </Cartao>
+            ))
+          : null}
+
+        {/*
+          As refeições sem variante: o plano montado à mão. Quando há
+          variantes E refeições soltas, as duas aparecem, com um título que
+          diz de onde a segunda metade vem.
+        */}
+        {refeicoesSoltas.length > 0 ? (
           <View style={{ gap: espaco.md }}>
-            {dados.meals.map((refeicao) => (
+            {variantes.length > 0 ? (
+              <Txt tipo="secao">{t('plano.tambemNoSeuPlano')}</Txt>
+            ) : null}
+            {refeicoesSoltas.map((refeicao) => (
               <Cartao key={refeicao.id} style={{ gap: espaco.sm }}>
                 <Linha style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <View style={{ flex: 1, gap: espaco.hair }}>
@@ -138,12 +322,12 @@ export default function Plano() {
               </Cartao>
             ))}
           </View>
-        )}
+        ) : null}
 
-        {dados && dados.routine.length > 0 ? (
+        {dados && dados.plano.routine.length > 0 ? (
           <View style={{ gap: espaco.md }}>
             <Txt tipo="secao">{t('plano.rotinaCombinada')}</Txt>
-            {dados.routine.map((tarefa) => (
+            {dados.plano.routine.map((tarefa) => (
               <Cartao key={tarefa.id}>
                 <Linha style={{ justifyContent: 'space-between' }}>
                   <Txt tipo="corpo">{tarefa.label}</Txt>
@@ -158,8 +342,50 @@ export default function Plano() {
           </View>
         ) : null}
 
+        {dados?.ficha?.settings.shoppingListEnabled ? (
+          <Botao
+            titulo={t('compras.abrir')}
+            variante="secundario"
+            icone="cart-outline"
+            onPress={() => router.push('/(paciente)/compras')}
+          />
+        ) : null}
+
         <Botao titulo={t('plano.atualizar')} onPress={recarregar} variante="texto" />
       </Tela>
     </SafeAreaView>
   );
+}
+
+/**
+ * A meta de água, em litro quando passa de mil mililitros.
+ *
+ * "3,5 litros" é o que a nutricionista escreveu no PDF; "3500 ml" é o que o
+ * banco guarda. A tela lê como a pessoa lê.
+ */
+function metaDeAgua(ml: number | null): string | null {
+  if (ml === null || !Number.isFinite(ml) || ml <= 0) return null;
+  return ml >= 1000
+    ? t('plano.aguaEmLitros', { litros: numero(ml / 1000, ml % 1000 === 0 ? 0 : 1) })
+    : t('plano.aguaEmMl', { ml: inteiro(ml) });
+}
+
+/**
+ * Os macros da conclusão, só quando a API os mandou.
+ *
+ * Campo ausente = chave "mostrar calorias" desligada. Nenhum `?? 0` aqui: um
+ * zero inventado é um número em tela, e o critério do PRD §8 é que não haja
+ * nenhum.
+ */
+function macrosDaConclusao(conclusao: ConclusaoDoPlanoApi): MacroDaConclusao[] {
+  const linhas: MacroDaConclusao[] = [];
+  const por = (valor: number | null | undefined, rotulo: string) => {
+    if (valor == null) return;
+    linhas.push({ rotulo, valor: t('plano.emGramas', { valor: numero(valor, 1) }) });
+  };
+  por(conclusao.proteinaG, t('plano.proteinas'));
+  por(conclusao.carboidratoG, t('plano.carboidratos'));
+  por(conclusao.lipidioG, t('plano.gorduras'));
+  por(conclusao.fibraG, t('plano.fibras'));
+  return linhas;
 }

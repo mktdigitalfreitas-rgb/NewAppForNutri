@@ -9,6 +9,10 @@ import { CartaoDeRefeicaoRegistrada } from '@/funcionalidades/diario/cartao-refe
 import { SegmentoDaCasa } from '@/funcionalidades/diario/segmento-da-casa';
 import { useExigeChave } from '@/funcionalidades/conta/chave-obrigatoria';
 import { useRecurso } from '@/estado/recurso';
+import {
+  AvisoDeRemocao,
+  useRemocaoComRecibo,
+} from '@/funcionalidades/remocoes/usar-remocao';
 import { useSessao, useToken } from '@/estado/sessao';
 import { dataRelativa, somarDias, hoje } from '@/formato';
 import { t } from '@/i18n';
@@ -46,6 +50,7 @@ export default function Diario() {
     [token, de, ate],
   );
   const { dados, erro, carregando, atualizando, recarregar } = useRecurso(buscar);
+  const remocao = useRemocaoComRecibo(token);
 
   const porDia = useMemo(() => {
     const mapa = new Map<string, Refeicao[]>();
@@ -66,6 +71,15 @@ export default function Diario() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} edges={['top']}>
+      {/*
+        O "Desfazer" da refeição removida. O aviso fica no topo e NÃO some
+        sozinho enquanto houver o que trazer de volta: um desfazer de três
+        segundos não existe para quem lê devagar.
+      */}
+      <AvisoDeRemocao
+        estado={remocao}
+        aoDesfazer={(recibo) => void remocao.desfazer(recibo, recarregar)}
+      />
       <Tela atualizando={atualizando} onAtualizar={recarregar}>
         {/*
           O cabeçalho da casa (Rodada 7): o Diário é uma das duas faces de
@@ -142,11 +156,32 @@ export default function Diario() {
                       ))}
                     </View>
                   ) : null}
+                  {/*
+                    Remover a refeição. `DELETE /me/meals/:id` devolve o
+                    recibo, e é ele que sustenta o "Desfazer" do aviso lá em
+                    cima — a rota existia e nenhuma tela a chamava.
+                  */}
+                  <Botao
+                    titulo={t('removidos.removerRefeicao')}
+                    variante="texto"
+                    icone="trash-outline"
+                    carregando={remocao.ocupado}
+                    onPress={() =>
+                      void remocao.remover(`/me/meals/${refeicao.id}`, recarregar)
+                    }
+                  />
                 </CartaoDeRefeicaoRegistrada>
               ))}
             </View>
           ))
         )}
+
+        <Botao
+          titulo={t('removidos.abrir')}
+          variante="texto"
+          icone="time-outline"
+          onPress={() => router.push('/(paciente)/removidos')}
+        />
       </Tela>
     </SafeAreaView>
   );
