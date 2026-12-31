@@ -82,6 +82,14 @@ const PORCOES = ['150 g de arroz integral', '60 gramas de cuscuz'];
  *
  * `/me/shopping-list` carrega o marcador da descrição porque a lista nasce
  * dela: o nome do item é um pedaço do texto do plano.
+ *
+ * **O que esta varredura NÃO alcança, e é honesto dizer:**
+ * `POST /me/analyze-photo`. O texto de risco ali (`notes` e `questions`) é
+ * escrito pelo MODELO, e sem chave de IA o servidor devolve uma nota fixa
+ * sem número nenhum — não há como injetar o marcador sem dublar a IA. O
+ * filtro está aplicado na rota e o filtro em si é testado em
+ * `numeros-escondidos.test.ts`; o que falta é o laço de ponta a ponta, e
+ * ele depende de um dublê de análise que hoje não existe.
  */
 const ROTAS: Array<{ rota: string; marcadores: string[] }> = [
   { rota: '/me', marcadores: [M.objetivo] },

@@ -867,15 +867,28 @@ export async function patientRoutes(app: FastifyInstance): Promise<void> {
     await registerAnalysis(app.db, patient.user_id, today);
     const settings = await getSettings(app.db, patient.id);
 
+    const mostraNumeros = settings.show_calories === 1;
     return {
       photoFile,
       simulated: result.simulated,
-      questions: result.questions,
-      notes: result.notes,
+      /**
+       * `notes` e `questions` são TEXTO ESCRITO PELO MODELO, e vão para a
+       * tela de revisão do paciente. O pedido feito a ele não manda falar de
+       * caloria, mas pedir não é garantir: um "parece ter umas 600 kcal" na
+       * nota entrega, pela porta da revisão, o número que a chave esconde em
+       * todo o resto do app. O filtro aqui custa nada e não depende de o
+       * modelo obedecer.
+       */
+      questions: mostraNumeros
+        ? result.questions
+        : result.questions.map(
+            (pergunta) => esconderNumerosSeNecessario(pergunta, false) ?? pergunta,
+          ),
+      notes: esconderNumerosSeNecessario(result.notes, mostraNumeros),
       unmatchedCount: result.unmatchedCount,
       // Mesmo na revisão, sem a chave de calorias não mostramos números.
       items:
-        settings.show_calories === 1
+        mostraNumeros
           ? result.items
           : result.items.map((item) => ({ name: item.name, grams: item.grams, source: item.source })),
     };
