@@ -55,7 +55,7 @@ import {
   fotosNaFilaDeExclusao,
   tamanhoDaFilaDeFotos,
 } from '../data/remocoes.js';
-import { expurgarPdfsVencidos } from '../data/plano-importado.js';
+import { expurgarPdfsVencidos, limparRestosDeImportacoes } from '../data/plano-importado.js';
 import { deletePhoto, type PhotoStorage } from '../lib/photos.js';
 import { esquecerFoto } from '../security/fotos.js';
 
@@ -71,6 +71,11 @@ export interface ResultadoDaManutencao {
   fotosNaFila: number;
   /** PDFs de plano cujo prazo de guarda venceu e que saíram do banco. */
   pdfsExpurgados: number;
+  /**
+   * Importações já sem arquivo que ainda guardavam o cabeçalho e o rascunho
+   * lidos dele — o resto que o caminho antigo de "descartar" deixava.
+   */
+  restosLimpos: number;
 }
 
 const PARADO: ResultadoDaManutencao = {
@@ -80,6 +85,7 @@ const PARADO: ResultadoDaManutencao = {
   fotosApagadas: 0,
   fotosNaFila: 0,
   pdfsExpurgados: 0,
+  restosLimpos: 0,
 };
 
 export interface OpcoesDaManutencao {
@@ -210,6 +216,12 @@ export async function rodarManutencao(
       limite: opcoes.maxPdfs ?? 50,
       agora,
     });
+    /**
+     * E os RESTOS do caminho velho: importação já sem arquivo que ainda
+     * guarda o cabeçalho (nome, idade, contato) e o rascunho de alguém que
+     * pode nem ser paciente daqui. Roda sempre, de graça quando não há nada.
+     */
+    const restosLimpos = await limparRestosDeImportacoes(db, { limite: opcoes.maxPdfs ?? 50 });
     await devolverOServico(db, null, new Date());
     return {
       rodou: true,
@@ -218,6 +230,7 @@ export async function rodarManutencao(
       fotosApagadas,
       fotosNaFila: await tamanhoDaFilaDeFotos(db),
       pdfsExpurgados,
+      restosLimpos,
     };
   } catch (erro) {
     // Devolve o serviço mesmo quebrado: senão a próxima corrida só aconteceria

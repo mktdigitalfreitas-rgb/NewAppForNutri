@@ -48,6 +48,7 @@ import {
   aprovarImportacao,
   expurgarPdfsVencidos,
   ImportacaoJaResolvida,
+  limparRestosDeImportacoes,
 } from '../src/data/plano-importado.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -322,6 +323,170 @@ describe('o PDF não fica guardado para sempre', () => {
     try {
       await enviar(c, 'plano-consultorio-a.pdf');
       expect(await expurgarPdfsVencidos(c.h.db, { dias: 180 })).toBe(0);
+    } finally {
+      await c.h.close();
+    }
+  });
+});
+
+/**
+ * ===========================================================================
+ * Descartar APAGA O CONTEÚDO, e não só os bytes
+ * ===========================================================================
+ *
+ * O caso real, e é o mais provável do mundo: os arquivos se chamam todos
+ * "plano.pdf", a nutricionista pega o errado, vê na tela de conferência que
+ * aquele PDF é de OUTRA pessoa e toca "descartar". Essa pessoa não é paciente
+ * daquele consultório — não há consulta, não há vínculo, não há finalidade
+ * nenhuma (LGPD art. 15, III e art. 16).
+ *
+ * Apagar só `file_bytes` deixava `header_json` (nome completo, idade,
+ * profissional, e-mail, telefone) e `draft_json` (o plano alimentar inteiro)
+ * no banco, para sempre. Apagar o continente e guardar o conteúdo não é
+ * apagar nada.
+ *
+ * O teste não procura coluna: procura O NOME DA PESSOA na linha inteira,
+ * convertida em texto. Assim uma coluna nova que volte a guardar o dado cai
+ * aqui, em vez de passar porque ninguém lembrou de citá-la.
+ */
+describe('descartar apaga o que foi LIDO do PDF, não só o arquivo', () => {
+  /** O nome que está escrito dentro do PDF de exemplo. */
+  const NO_DOCUMENTO = 'Joana Ribeiro da Silva';
+
+  /** A linha inteira como texto, para procurar o dado em qualquer coluna. */
+  async function linhaComoTexto(c: Cenario, id: number): Promise<string> {
+    const linha = await c.h.db.get<{ tudo: string }>(
+      `SELECT plan_imports::text AS tudo FROM plan_imports WHERE id = @id`,
+      { id },
+    );
+    return linha!.tudo;
+  }
+
+  it('o nome, a idade e o rascunho somem da linha', async () => {
+    const c = await cenario({ nome: 'Helena Martins Duarte' });
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      // Antes: o dado da outra pessoa está mesmo lá — senão o teste não prova nada.
+      expect(await linhaComoTexto(c, id)).toContain(NO_DOCUMENTO);
+
+      const apagou = await chamar(
+        c.h.app,
+        'DELETE',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token },
+      );
+      expect(apagou.status).toBe(200);
+
+      const depois = await linhaComoTexto(c, id);
+      expect(depois).not.toContain(NO_DOCUMENTO);
+      const colunas = await c.h.db.get<Record<string, unknown>>(
+        `SELECT status, file_bytes, header_json, warnings_json, draft_json,
+                unparsed_json, conclusion_json, file_name
+           FROM plan_imports WHERE id = @id`,
+        { id },
+      );
+      expect(colunas!.status).toBe('descartado');
+      for (const coluna of [
+        'file_bytes',
+        'header_json',
+        'warnings_json',
+        'draft_json',
+        'unparsed_json',
+        'conclusion_json',
+      ]) {
+        expect([coluna, colunas![coluna]]).toEqual([coluna, null]);
+      }
+      // O histórico de que alguém tentou importar aquilo FICA.
+      expect(colunas!.file_name).toBe('plano-consultorio-a.pdf');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('e a tela não mostra mais o bloco "este PDF diz ser de…"', async () => {
+    const c = await cenario({ nome: 'Helena Martins Duarte' });
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      await chamar(c.h.app, 'DELETE', `/patients/${c.paciente.id}/plan-imports/${id}`, {
+        token: c.nutri.token,
+      });
+      const lida = await chamar(
+        c.h.app,
+        'GET',
+        `/patients/${c.paciente.id}/plan-imports/${id}`,
+        { token: c.nutri.token },
+      );
+      expect(lida.status).toBe(200);
+      expect(JSON.stringify(lida.body)).not.toContain(NO_DOCUMENTO);
+      expect(lida.body.importacao.documento).toBeNull();
+      expect(lida.body.importacao.rascunho).toBeNull();
+      expect(lida.body.importacao.status).toBe('descartado');
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  it('o prazo de 180 dias leva o cabeçalho e o rascunho, e o plano fica de pé', async () => {
+    const c = await cenario({ nome: 'Helena Martins Duarte' });
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      await chamar(c.h.app, 'POST', `/patients/${c.paciente.id}/plan-imports/${id}/aprovar`, {
+        token: c.nutri.token,
+        body: {},
+      });
+      await c.h.db.run(
+        `UPDATE plan_imports SET created_at = now() - interval '200 days' WHERE id = @id`,
+        { id },
+      );
+      expect(await expurgarPdfsVencidos(c.h.db, { dias: 180 })).toBe(1);
+
+      expect(await linhaComoTexto(c, id)).not.toContain(NO_DOCUMENTO);
+      const colunas = await c.h.db.get<{ cabecalho: string | null; rascunho: string | null }>(
+        `SELECT header_json AS cabecalho, draft_json AS rascunho
+           FROM plan_imports WHERE id = @id`,
+        { id },
+      );
+      expect(colunas!.cabecalho).toBeNull();
+      /**
+       * O RASCUNHO sai junto, mesmo aprovado — e esta linha é a lição.
+       *
+       * A primeira versão deste expurgo poupava `draft_json` da importação
+       * aprovada, com o argumento de que o plano já vive no banco. Só que
+       * dentro do rascunho vai `linhasDeCabecalho`: o topo do documento
+       * copiado cru, com "Joana Ribeiro da Silva", "IDADE 34 anos", o e-mail
+       * e o telefone. O argumento estava certo sobre a comida e errado sobre
+       * a pessoa, e o dado voltava por outra coluna.
+       */
+      expect(colunas!.rascunho).toBeNull();
+      const plano = await chamar(c.h.app, 'GET', '/me/plan', { token: c.paciente.token });
+      expect(plano.body.variantes.length).toBe(4);
+    } finally {
+      await c.h.close();
+    }
+  });
+
+  /**
+   * O que o caminho ANTIGO deixou gravado. Em produção há linhas descartadas
+   * sem bytes e com o cabeçalho inteiro: consertar o caminho novo não limpa o
+   * passado, e é a manutenção que tem de limpar — sem ninguém lembrar.
+   */
+  it('a manutenção limpa o resto que o descarte antigo deixou', async () => {
+    const c = await cenario({ nome: 'Helena Martins Duarte' });
+    try {
+      const id = (await enviar(c, 'plano-consultorio-a.pdf')).body.importacao.id;
+      // Exatamente o que o código antigo fazia: só os bytes.
+      await c.h.db.run(
+        `UPDATE plan_imports
+            SET status = 'descartado', file_bytes = NULL, file_purged_at = now()
+          WHERE id = @id`,
+        { id },
+      );
+      expect(await linhaComoTexto(c, id)).toContain(NO_DOCUMENTO);
+
+      expect(await limparRestosDeImportacoes(c.h.db)).toBe(1);
+      expect(await linhaComoTexto(c, id)).not.toContain(NO_DOCUMENTO);
+      // E a segunda corrida não tem o que fazer: não é trabalho sem fim.
+      expect(await limparRestosDeImportacoes(c.h.db)).toBe(0);
     } finally {
       await c.h.close();
     }

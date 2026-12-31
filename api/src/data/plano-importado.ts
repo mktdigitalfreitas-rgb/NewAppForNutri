@@ -223,17 +223,30 @@ export async function salvarRascunho(
 }
 
 /**
- * Descartar APAGA O PDF, e não só troca o estado.
+ * Descartar APAGA O CONTEÚDO — os bytes do PDF **e o que foi lido dele**.
  *
- * Antes isto escrevia `status = 'descartado'` e deixava os bytes no banco —
- * para sempre. O arquivo é dado pessoal de TERCEIRO: nome, idade e às vezes a
- * foto do rosto da pessoa para quem o plano foi escrito, que pode nem ser a
- * paciente desta ficha. Guardar o documento de alguém dentro de um rascunho
- * RECUSADO, que ninguém vai abrir de novo, não tem finalidade nenhuma — e sem
- * finalidade não há base legal (LGPD art. 15, III e art. 16).
+ * Duas correções, e a segunda é a que importava:
  *
- * A linha fica, com nome do arquivo, impressão digital e data: é o histórico
- * de que alguém tentou importar aquilo. O documento, não.
+ * **1. Os bytes.** Antes isto só escrevia `status = 'descartado'` e deixava o
+ * arquivo no banco, para sempre.
+ *
+ * **2. O que foi EXTRAÍDO do arquivo.** Depois da primeira correção, os bytes
+ * saíam e `header_json` e `draft_json` ficavam — e é neles que mora o dado
+ * que identifica alguém: nome completo, idade, profissional que assina,
+ * e-mail e telefone no cabeçalho; o plano alimentar inteiro no rascunho.
+ * Apagar o continente e guardar o conteúdo não é apagar nada.
+ *
+ * O caso real é o mais comum do mundo: os arquivos se chamam todos
+ * "plano.pdf", a nutricionista pega o errado, vê na tela de conferência que
+ * aquele PDF é de outra pessoa e toca "descartar". A pessoa do documento
+ * **não é paciente daquele consultório** — não há vínculo, não há consulta,
+ * não há finalidade nenhuma, e portanto não há base legal para guardar o dado
+ * de saúde dela nem por mais um dia (LGPD art. 15, III e art. 16).
+ *
+ * O que FICA, de propósito: nome do arquivo, tamanho, impressão digital
+ * (sha256), número de páginas, quem importou e quando. É o histórico de que
+ * alguém tentou importar aquilo — e é o que permite reconhecer o reenvio do
+ * mesmo arquivo. Nada disso descreve a pessoa do documento.
  */
 export async function descartarImportacao(
   db: Db,
@@ -242,11 +255,58 @@ export async function descartarImportacao(
 ): Promise<boolean> {
   const mexeu = await db.run(
     `UPDATE plan_imports
-        SET status = 'descartado', file_bytes = NULL, file_purged_at = now()
+        SET status = 'descartado',
+            file_bytes = NULL,
+            file_purged_at = now(),
+            header_json = NULL,
+            warnings_json = NULL,
+            draft_json = NULL,
+            unparsed_json = NULL,
+            conclusion_json = NULL
       WHERE id = @id AND patient_id = @patientId AND status = 'rascunho'`,
     { id, patientId },
   );
   return mexeu > 0;
+}
+
+/**
+ * Os RESTOS: linhas que já perderam o arquivo e guardaram o que foi lido dele.
+ *
+ * Existe por causa do que já está gravado. Enquanto "descartar" apagava só os
+ * bytes, toda importação descartada ficou no banco com `header_json` (nome
+ * completo, idade, profissional, e-mail, telefone) e `draft_json` (o plano
+ * alimentar inteiro) de uma pessoa que pode nem ser paciente do consultório.
+ * O conserto do caminho novo não limpa o que o caminho velho deixou — isto
+ * limpa, na mesma corrida da manutenção, sem ninguém precisar lembrar.
+ *
+ * Mexe só em linha que JÁ ESTÁ sem arquivo: é a prova de que ela foi
+ * descartada ou de que o prazo dela venceu. Linha com PDF ainda dentro do
+ * prazo não é resto, e é o expurgo por data que cuida dela.
+ */
+export async function limparRestosDeImportacoes(
+  db: Db,
+  opcoes: { limite?: number } = {},
+): Promise<number> {
+  return db.run(
+    `UPDATE plan_imports
+        SET header_json = NULL,
+            warnings_json = NULL,
+            draft_json = NULL,
+            unparsed_json = NULL,
+            conclusion_json = NULL
+      WHERE id IN (
+        SELECT id FROM plan_imports
+         WHERE file_bytes IS NULL
+           AND (header_json IS NOT NULL
+                OR warnings_json IS NOT NULL
+                OR draft_json IS NOT NULL
+                OR unparsed_json IS NOT NULL
+                OR conclusion_json IS NOT NULL)
+         ORDER BY id
+         LIMIT @teto
+      )`,
+    { teto: opcoes.limite ?? 200 },
+  );
 }
 
 /**
@@ -265,9 +325,36 @@ export async function expurgarPdfsVencidos(
 ): Promise<number> {
   const agora = opcoes.agora ?? new Date();
   const limite = new Date(agora.getTime() - opcoes.dias * 24 * 60 * 60_000).toISOString();
+  /**
+   * O prazo leva o CABEÇALHO junto, e o rascunho do que não foi aprovado.
+   *
+   * O expurgo mexia só nos bytes, e deixava `header_json` — nome completo,
+   * idade, profissional, e-mail e telefone da pessoa do documento — parado no
+   * banco para sempre. Esse bloco existe para UMA coisa: a tela de
+   * conferência dizer "este PDF diz ser de Fulano, 25 anos" antes de alguém
+   * aprovar. Passada a aprovação (ou passado meio ano sem ninguém olhar),
+   * essa finalidade acabou.
+   *
+   * **E o rascunho sai junto, aprovado ou não** — ele não é só a lista de
+   * comida. Dentro dele vai `linhasDeCabecalho`, que é o topo do documento
+   * COPIADO CRU: nome, "IDADE 34 anos", e-mail e telefone, as mesmas linhas
+   * do cabeçalho. Poupar `draft_json` "porque o plano aprovado já vive no
+   * banco" deixava o dado de identificação de volta, por outra coluna — este
+   * teste existe porque foi exatamente o que aconteceu ao escrever isto.
+   *
+   * O plano EM VIGOR não depende disto: a aprovação copia tudo para
+   * `plan_variants`/`diet_meals`, e é de lá que o app lê. O que sai daqui é a
+   * cópia de conferência, cuja finalidade acabou.
+   */
   return db.run(
     `UPDATE plan_imports
-        SET file_bytes = NULL, file_purged_at = @agora
+        SET file_bytes = NULL,
+            file_purged_at = @agora,
+            header_json = NULL,
+            draft_json = NULL,
+            unparsed_json = NULL,
+            conclusion_json = NULL,
+            warnings_json = NULL
       WHERE file_bytes IS NOT NULL
         AND id IN (
           SELECT id FROM plan_imports
